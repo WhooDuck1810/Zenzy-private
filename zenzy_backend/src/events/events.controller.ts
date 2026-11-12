@@ -1,29 +1,124 @@
-import { Controller, Get, HttpCode, Param, Post, Req, UseGuards } from '@nestjs/common';
-import type { Request } from 'express';
-import { JwtAuthGuard, userIdOf } from '../common/auth.js';
-import { EventsService } from './events.service.js';
+import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { z } from 'zod';
+import { CurrentUser, oid, parse, zDate, zLat, zLng } from '../common/http';
+import { IdempotencyService } from '../core/support.services';
+import { UserDoc } from '../core/types';
+import { EventsService } from './events.service';
+
+const zEventType = z.enum(['EVENT', 'SPORTS', 'STUDY', 'OTHER']);
+
+const eventFields = {
+  title: z.string().trim().min(3).max(80), // US-11: 3 to 80 characters
+  type: zEventType,
+  description: z.string().trim().max(1000),
+  latitude: zLat,
+  longitude: zLng,
+  place_name: z.string().trim().max(120),
+  start_time: zDate,
+  end_time: zDate,
+  max_participants: z.number().int().min(1).max(1000).nullable(),
+  audience: z.enum(['EVERYONE', 'CLOSE_FRIENDS']),
+};
+
+const zCreateEvent = z.object({
+  ...eventFields,
+  description: eventFields.description.default(''),
+  place_name: eventFields.place_name.default(''),
+  start_time: eventFields.start_time.optional(), // omitted = starts now (live pin)
+  max_participants: eventFields.max_participants.default(null),
+  audience: eventFields.audience.default('EVERYONE'),
+});
+
+const zUpdateEvent = z.object(eventFields).partial();
+
+export const zNearQuery = z.object({
+  latitude: zLat,
+  longitude: zLng,
+  radius: z.coerce.number().min(1).max(50000).default(5000),
+});
+
+@Controller('me/events')
+export class MyEventsController {
+  constructor(private readonly events: EventsService) {}
+
+  @Get()
+  mine(@CurrentUser() user: UserDoc) {
+    return this.events.mine(user);
+  }
+}
 
 @Controller('events')
 export class EventsController {
-  constructor(private readonly events: EventsService) {}
+  constructor(
+    private readonly events: EventsService,
+    private readonly idempotency: IdempotencyService,
+  ) {}
 
-  /** GET /v1/events */
   @Get()
-  list(@Req() req: Request) {
-    return this.events.list(userIdOf(req));
+  async list(@CurrentUser() user: UserDoc, @Query() query: unknown) {
+    const dto = parse(zNearQuery.extend({ type: zEventType.optional(), when: z.enum(['NOW', 'SCHEDULED']).optional() }), query);
+    return { items: await this.events.list(user, dto) };
   }
 
-  /** GET /v1/events/:id — dữ liệu màn Event & RSVP. */
-  @Get(':id')
-  get(@Param('id') id: string, @Req() req: Request) {
-    return this.events.get(id, userIdOf(req));
+  @Post()
+  create(@CurrentUser() user: UserDoc, @Body() body: unknown, @Headers('idempotency-key') key?: string) {
+    const dto = parse(zCreateEvent, body);
+    return this.idempotency.run(user._id, 'POST /events', key, () => this.events.create(user, dto));
   }
 
-  /** POST /v1/events/:id/join */
-  @Post(':id/join')
+  @Get(':event_id')
+  detail(@CurrentUser() user: UserDoc, @Param('event_id') eventId: string) {
+    return this.events.detail(user, oid(eventId));
+  }
+
+  @Patch(':event_id')
+  update(@CurrentUser() user: UserDoc, @Param('event_id') eventId: string, @Body() body: unknown) {
+    return this.events.update(user, oid(eventId), parse(zUpdateEvent, body));
+  }
+
+  @Post(':event_id/cancel')
   @HttpCode(200)
-  @UseGuards(JwtAuthGuard)
-  join(@Param('id') id: string, @Req() req: Request) {
-    return this.events.join(id, userIdOf(req)!);
+  cancel(@CurrentUser() user: UserDoc, @Param('event_id') eventId: string, @Body() body: unknown) {
+    const dto = parse(z.object({ reason: z.string().trim().max(300).optional() }), body);
+    return this.events.cancel(user, oid(eventId), dto.reason || null);
+  }
+
+  @Get(':event_id/participants')
+  participants(@CurrentUser() user: UserDoc, @Param('event_id') eventId: string, @Query() query: unknown) {
+    const dto = parse(
+      z.object({ status: z.enum(['PENDING', 'APPROVED', 'REJECTED', 'CANCELLED', 'LEFT', 'KICKED']).optional() }),
+      query,
+    );
+    return this.events.participants(user, oid(eventId), dto.status);
+  }
+
+  @Post(':event_id/requests')
+  requestJoin(@CurrentUser() user: UserDoc, @Param('event_id') eventId: string, @Headers('idempotency-key') key?: string) {
+    const id = oid(eventId);
+    return this.idempotency.run(user._id, `POST /events/${eventId}/requests`, key, () => this.events.requestJoin(user, id));
+  }
+
+  // Declared before ":request_id" so "me" is never read as a request id.
+  @Delete(':event_id/requests/me')
+  @HttpCode(204)
+  async withdraw(@CurrentUser() user: UserDoc, @Param('event_id') eventId: string): Promise<void> {
+    await this.events.withdraw(user, oid(eventId));
+  }
+
+  @Patch(':event_id/requests/:request_id')
+  decide(
+    @CurrentUser() user: UserDoc,
+    @Param('event_id') eventId: string,
+    @Param('request_id') requestId: string,
+    @Body() body: unknown,
+  ) {
+    const dto = parse(z.object({ status: z.enum(['APPROVED', 'REJECTED']) }), body);
+    return this.events.decide(user, oid(eventId), oid(requestId), dto.status);
+  }
+
+  @Delete(':event_id/members/:user_id')
+  @HttpCode(204)
+  async kick(@CurrentUser() user: UserDoc, @Param('event_id') eventId: string, @Param('user_id') userId: string): Promise<void> {
+    await this.events.kick(user, oid(eventId), oid(userId));
   }
 }

@@ -6,11 +6,15 @@ Repo gồm hai phần:
 
 | Thư mục | Nội dung | Công nghệ |
 |---|---|---|
-| `zenzy_frontend/` | App di động (25 màn hình theo Figma) | Flutter 3.47 / Dart 3.13, MapLibre, Provider, go_router, Dio |
-| `zenzy_backend/` | API server, chạy trong Docker | Node 22, NestJS 12, MongoDB (Atlas), JWT |
+| `zenzy_frontend/` | App di động Flutter, port 1-1 từ app Kotlin (`AndroidStudioProjects/zenzy/app`): cùng màn hình, cùng chức năng, cùng API | Flutter 3.47 / Dart 3.13, MapLibre, Dio, Socket.IO |
+| `zenzy_backend/` | API server theo `Zenzy_Specification`, **chính là bản đang chạy trên AWS** | Node 22+, NestJS 11, MongoDB Atlas, Socket.IO, JWT |
 
-Dữ liệu mẫu đúng như thiết kế nằm ở một file duy nhất, dùng chung cho cả hai phía:
-`zenzy_backend/seed/seed-data.json` (bản sao ở `zenzy_frontend/assets/sample/seed-data.json`).
+| Môi trường | Địa chỉ API |
+|---|---|
+| AWS (production) | `https://zenzy.dpdns.org/v1` (health check: `https://zenzy.dpdns.org/health`) |
+| Chạy trên máy | `http://localhost:3100/v1` |
+
+App Kotlin và app Flutter dùng chung một server.
 
 ---
 
@@ -23,8 +27,8 @@ Dữ liệu mẫu đúng như thiết kế nằm ở một file duy nhất, dùn
 5. [App hoạt động như thế nào](#5-app-hoạt-động-như-thế-nào)
 6. [Server hoạt động như thế nào](#6-server-hoạt-động-như-thế-nào)
 7. [Kiểm tra và build](#7-kiểm-tra-và-build)
-8. [Triển khai lên AWS](#8-triển-khai-lên-aws)
-9. [Chưa làm](#9-chưa-làm)
+8. [Deploy lên AWS](#8-deploy-lên-aws)
+9. [Khác với app Kotlin / chưa làm](#9-khác-với-app-kotlin--chưa-làm)
 
 ---
 
@@ -33,62 +37,65 @@ Dữ liệu mẫu đúng như thiết kế nằm ở một file duy nhất, dùn
 - **Flutter SDK** 3.47 trở lên (`flutter doctor` không báo lỗi phần Android).
 - **Android Studio** hoặc Android SDK + một emulator (ví dụ Pixel 8), hoặc điện thoại Android thật.
 - **VS Code** với extension *Dart* và *Flutter* (không bắt buộc, có thể dùng Android Studio).
-- **Node.js 22** và npm, hoặc **Docker Desktop** để chạy server.
-- Tài khoản **MongoDB Atlas** (chuỗi kết nối `mongodb+srv://...`).
+- **Node.js 22.9+** (khuyên dùng 24 LTS) và npm.
+- **Docker Desktop**: chạy MongoDB trên máy khi phát triển, và build image để deploy.
+- Để deploy: **AWS CLI v2** đã `aws configure`, quyền vào stack CloudFormation `zenzy` ở `ap-southeast-1`.
 
 ---
 
 ## 2. Chạy server
 
-App vẫn chạy được khi không có server (hiện dữ liệu mẫu), nhưng muốn đăng ký, đăng nhập, đăng pin, nhắn tin... thì cần server.
-
-### 2.1. Tạo file `.env`
+### 2.1. Chạy trên máy (dùng MongoDB trên máy, không đụng dữ liệu thật)
 
 ```bash
 cd zenzy_backend
-cp .env.example .env
+npm install
+cp .env.example .env                                     # rồi đặt JWT_SECRET (≥ 32 ký tự)
+docker compose -f docker-compose.dev.yml up -d --wait    # MongoDB 7 dạng replica set
+npm run start:dev                                        # http://localhost:3100/v1
 ```
 
-Điền vào `.env`:
+Kiểm tra: mở <http://localhost:3100/health>, thấy `{"status":"ok"}` là được.
 
-| Biến | Ý nghĩa |
-|---|---|
-| `MONGODB_URI` | Chuỗi kết nối MongoDB Atlas |
-| `MONGODB_DB` | Tên database, mặc định `Zenzy` |
-| `JWT_SECRET` | Chuỗi ngẫu nhiên dài để ký token |
-| `PORT` | Cổng lắng nghe (mặc định 8080) |
-| `JWT_EXPIRES_IN` | Thời hạn token, mặc định `30d` |
-| `CORS_ORIGIN` | Origin được phép, `*` = tất cả |
-| `SEED_ON_BOOT` | `false` để tắt tự nạp dữ liệu mẫu |
+Dữ liệu demo (người dùng, bạn bè, sự kiện, cửa hàng, bài đăng, tin nhắn quanh Thảo Điền):
+
+```bash
+npm run seed:demo              # tài khoản: minh, lan, vy.pham, hung, chloe, alex — mật khẩu password123; admin: thao
+npm run seed:demo -- --live    # như trên, và giữ cho bạn bè demo liên tục gửi vị trí (vị trí chỉ sống 15 phút)
+```
+
+Khác:
+
+```bash
+npm run db:init      # áp schema, tạo admin đầu tiên, nạp từ cấm
+```
+
+Trang quản trị: <http://localhost:3100/admin/>.
 
 Tạo `JWT_SECRET`:
 
 ```bash
-node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
+node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 ```
 
-> `.env` đã nằm trong `.gitignore`. Không commit file này.
+> **Đừng** đặt `MONGODB_URI` trong `.env` trên máy trỏ vào database production (`Zenzy` trên Atlas), trừ khi thật sự cần: mọi thao tác thử sẽ ghi thẳng vào dữ liệu thật.
 
-### 2.2. Chạy
+### 2.2. Biến môi trường chính
 
-App mặc định gọi server ở cổng **8787** của máy tính.
+| Biến | Ý nghĩa |
+|---|---|
+| `MONGODB_URI` | Chuỗi kết nối MongoDB (phải là replica set; Atlas ở production) |
+| `MONGODB_DB` | Tên database (production: `Zenzy`) |
+| `JWT_SECRET` | ≥ 32 ký tự ngẫu nhiên; production bắt buộc |
+| `PORT` | Cổng (`.env.example`: 3100) |
+| `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS` | Thời hạn token (900 giây, 30 ngày) |
+| `GOOGLE_CLIENT_IDS` | Client ID được chấp nhận khi đăng nhập Google |
+| `CORS_ORIGINS` | Origin trình duyệt được gọi (trang admin); app di động không cần |
+| `AWS_REGION`, `S3_BUCKET`, `MEDIA_PUBLIC_BASE_URL` | Upload ảnh lên S3 (để trống: lưu ảnh ra đĩa ở `media-local/`) |
+| `FCM_SERVICE_ACCOUNT_BASE64` | Push notification qua Firebase |
+| `JOBS_ENABLED` | Tác vụ nền: kết thúc sự kiện/deal hết hạn, tắt chia sẻ vị trí hết giờ |
 
-**Cách A – Docker** (cổng 8787 của máy → 8080 trong container):
-
-```bash
-docker compose up --build
-```
-
-**Cách B – Node trực tiếp** (PowerShell):
-
-```powershell
-npm install
-$env:PORT=8787; npm run dev
-```
-
-Kiểm tra: mở <http://localhost:8787/v1/health>, thấy `{"status":"ok"}` là được.
-
-Lần chạy đầu, nếu database còn trống, server tự nạp dữ liệu mẫu. Nạp lại bất cứ lúc nào bằng `npm run seed` (chỉ ghi đè dữ liệu mẫu, không xoá dữ liệu người dùng tạo).
+Danh sách đầy đủ: [`zenzy_backend/README.md`](zenzy_backend/README.md). `.env` đã nằm trong `.gitignore`. Trên AWS, bí mật nằm trong **SSM Parameter Store** (`/zenzy/prod/...`), không nằm trong file.
 
 ---
 
@@ -109,16 +116,17 @@ flutter pub get
 
 | Cấu hình | Dùng khi | App gọi server ở |
 |---|---|---|
-| **Zenzy (emulator)** | Chạy trên emulator Android | `http://10.0.2.2:8787/v1` (10.0.2.2 = máy tính, nhìn từ emulator) |
-| **Zenzy (điện thoại thật)** | Điện thoại cắm cáp hoặc gỡ lỗi qua Wi‑Fi | `http://127.0.0.1:8787/v1`, kèm task `adb reverse` tự chuyển cổng 8787 của điện thoại về máy tính |
+| **Zenzy (emulator)** | Emulator Android, server chạy trên máy | `http://10.0.2.2:3100/v1` (10.0.2.2 = máy tính, nhìn từ emulator) |
+| **Zenzy (điện thoại thật)** | Điện thoại cắm cáp hoặc gỡ lỗi qua Wi‑Fi, server chạy trên máy | `http://127.0.0.1:3100/v1`, kèm task `adb reverse` tự chuyển cổng 3100 của điện thoại về máy tính |
+| **Zenzy (server AWS)** | Emulator hoặc điện thoại | `https://zenzy.dpdns.org/v1` |
 
 Khi app đang chạy: lưu file là cập nhật ngay (hot reload), **Ctrl+Shift+F5** để khởi động lại.
 
 ### 3.3. Từ dòng lệnh
 
 ```bash
-flutter run                                    # emulator
-flutter run --dart-define=API_BASE_URL=http://127.0.0.1:8787/v1   # điện thoại (chạy adb reverse trước)
+flutter run                                                         # emulator, server trên máy
+flutter run --dart-define=API_BASE_URL=https://zenzy.dpdns.org/v1   # gọi server AWS
 ```
 
 ### 3.4. Chuẩn bị điện thoại thật
@@ -143,40 +151,37 @@ $adb = "$env:LOCALAPPDATA\Android\Sdk\platform-tools\adb.exe"
 & $adb connect 192.168.1.23:41567          # IP:cổng ở màn chính của Gỡ lỗi không dây
 ```
 
-4. Chạy cấu hình **Zenzy (điện thoại thật)**.
+4. Chạy cấu hình **Zenzy (điện thoại thật)** hoặc **Zenzy (server AWS)**.
 
-### 3.6. Mở thẳng một màn hình (để debug / chụp so sánh)
+### 3.6. Mở thẳng một màn hình (để debug / chụp màn hình)
 
 ```bash
 adb shell am start -S -n com.zenzy.zenzy_frontend/.MainActivity --es route /feed
 flutter run --dart-define=START_ROUTE=/feed
 ```
 
+Chưa đăng nhập thì chỉ mở được `/`, `/login`, `/register`. Đã đăng nhập:
+
 | Đường dẫn | Màn hình |
 |---|---|
-| `/` | 01 Splash |
-| `/login`, `/register` | 02 Login, Register |
-| `/home` | 03 Home Map |
-| `/nearby/loading`, `/nearby/ghost`, `/nearby/error` | 04–06 Nearby |
-| `/privacy` | 07 Location Privacy |
-| `/shop/zenzy-coffee` | 08 Shop & Flash Deals |
-| `/event/weekly-soccer-run` | 09 Event & RSVP |
-| `/feed` | 10 Newsfeed |
-| `/messages`, `/messages/empty` | 11 Messages, Messages empty |
-| `/conversation/zoe` | Conversation |
-| `/notifications` | 12 Notifications |
-| `/profile` | 13 Social Profile |
-| `/create-pin` | 14 Create Live Pin |
-| `/shop-create`, `/my-shop` | Create shop, My shop |
-| `/live/map`, `/live/create`, `/live/pin`, `/live/loading`, `/live/lost` | Luồng live pin, Loading, Connection lost |
+| `/` | Home Map |
+| `/nearby`, `/search`, `/privacy`, `/consent` | Bạn bè quanh đây, Tìm kiếm, Quyền riêng tư vị trí, Đồng ý của phụ huynh |
+| `/event/<id>`, `/new-event`, `/new-event/scheduled`, `/my-events` | Chi tiết sự kiện, Tạo Live Pin, Tạo sự kiện có lịch, Sự kiện của tôi |
+| `/shop/<id>`, `/new-shop`, `/my-shops` | Chi tiết cửa hàng, Tạo cửa hàng, Cửa hàng của tôi |
+| `/feed`, `/post/<id>`, `/new-post` | Bảng tin, Chi tiết bài, Tạo bài |
+| `/messages`, `/new-chat` | Tin nhắn, Tạo chat |
+| `/notifications`, `/notification-settings` | Thông báo, Cài đặt thông báo |
+| `/profile`, `/profile/<userId>`, `/edit-profile` | Hồ sơ của tôi / người khác, Sửa hồ sơ |
+| `/friends`, `/friends/1`, `/friends/2`, `/blocks` | Bạn bè, Lời mời, Tìm bạn, Người đã chặn |
+| `/settings`, `/password` | Cài đặt, Đổi mật khẩu |
 
 ### 3.7. Gửi bản demo
 
 ```bash
-flutter build apk --debug
+flutter build apk --debug --dart-define=API_BASE_URL=https://zenzy.dpdns.org/v1
 ```
 
-File: `zenzy_frontend/build/app/outputs/flutter-apk/app-debug.apk`. Không nối được server thì app tự hiện dữ liệu mẫu.
+File: `zenzy_frontend/build/app/outputs/flutter-apk/app-debug.apk`, gửi qua Zalo/Drive là cài được. Bản này gọi server AWS.
 
 ---
 
@@ -185,119 +190,121 @@ File: `zenzy_frontend/build/app/outputs/flutter-apk/app-debug.apk`. Không nối
 ```text
 Zenzycopy/
 ├── README_DUC.md                 ← file này
-├── FLUTTER_PORT_PROMPT.md        yêu cầu gốc khi port từ Kotlin sang Flutter
-├── UI Mockup/                    ảnh xuất từ Figma để so sánh
+├── FLUTTER_PORT_PROMPT.md        yêu cầu gốc khi dựng giao diện từ Figma
+├── UI Mockup/                    ảnh xuất từ Figma
+├── Zenzy_Specification (4).pdf   đặc tả hệ thống
 │
-├── zenzy_frontend/               APP FLUTTER
-│   ├── .vscode/                  launch.json (2 cấu hình chạy) + tasks.json (adb reverse)
+├── zenzy_frontend/               APP FLUTTER (port của app Kotlin)
+│   ├── .vscode/                  launch.json (3 cấu hình chạy) + tasks.json (adb reverse)
 │   ├── android/                  project Android (quyền Internet, vị trí)
 │   ├── assets/
 │   │   ├── svg/<màn hình>/       icon, minh hoạ xuất từ Figma (s01…s14, reg, conv, flow, …)
-│   │   ├── images/               ảnh PNG: avatar, ảnh quán, ảnh bài đăng, …
-│   │   ├── fonts/                Inter, Rubik, Gabarito (variable font)
-│   │   └── sample/seed-data.json dữ liệu mẫu (bản sao của server)
+│   │   ├── images/               ảnh PNG của thiết kế (quầng sáng màn Splash…)
+│   │   └── fonts/                Inter, Rubik, Gabarito (variable font)
 │   ├── tool/fix_masked_svgs.py   sửa SVG Figma bị mask che nét
-│   ├── test/widget_test.dart     kiểm tra dữ liệu mẫu parse đúng
+│   ├── test/widget_test.dart     kiểm tra đọc JSON của API
 │   └── lib/
-│       ├── main.dart             khởi động: edge-to-edge, khoá dọc, nạp dữ liệu mẫu
-│       ├── app.dart              MaterialApp + DI + router + scale 402px
-│       ├── core/
-│       │   ├── config/env.dart           địa chỉ API, tâm bản đồ, style bản đồ
-│       │   ├── constants/                đường dẫn API, khoá lưu trữ
-│       │   ├── data/sample_data.dart     đọc dữ liệu mẫu từ assets
-│       │   ├── design/design.dart        màu, font, chữ, SVG, ảnh, bóng đổ, scale
-│       │   ├── di/providers.dart         tạo ApiClient + các repository
-│       │   ├── error/app_exception.dart  lỗi API (mạng / mã HTTP)
-│       │   ├── network/                  Dio client + gắn Bearer token
-│       │   ├── router/                   go_router, danh sách route
-│       │   ├── ui_state/view_state.dart  LoadViewModel / Loader: mẫu trước, API sau
-│       │   └── widgets/                  bottom nav, khung màn hình, toast
-│       ├── features/<tính năng>/
-│       │   ├── model/                    lớp dữ liệu + fromJson
-│       │   ├── repository/               gọi API của tính năng
-│       │   └── view/                     màn hình
-│       └── services/secure_storage_service.dart   lưu JWT
+│       ├── main.dart             khởi động: edge-to-edge, ngôn ngữ, phiên đăng nhập
+│       ├── app.dart              MaterialApp, điều hướng, scale 402px, tiếng Việt/Anh
+│       ├── core/config/env.dart  địa chỉ API, tâm bản đồ, style bản đồ
+│       ├── data/                 ≈ data/ của app Kotlin
+│       │   ├── api.dart              HTTP: Bearer token, tự làm mới token, idempotency key, cache offline, upload ảnh
+│       │   ├── models.dart           dạng JSON của API (Me, Event, Shop, Post, Conversation…)
+│       │   ├── repositories.dart     mỗi miền một repository + hàng đợi chat offline
+│       │   ├── realtime.dart         Socket.IO: vị trí bạn bè, sự kiện, tin nhắn, thông báo
+│       │   ├── session.dart          phiên dùng chung (`app`): người dùng, quyền riêng tư, chia sẻ vị trí
+│       │   └── token_store.dart      lưu token mã hoá (flutter_secure_storage)
+│       └── ui/                   ≈ ui/ của app Kotlin
+│           ├── design/               token Figma (design.dart), thanh điều hướng, Splash, 3 trạng thái Nearby
+│           ├── components.dart       TopBar, nút, ô nhập, avatar, thẻ, trạng thái rỗng/lỗi/offline, sheet, hộp xác nhận
+│           ├── shell.dart            khung tab + bảng "Tạo", nén & tải ảnh
+│           ├── nav.dart              danh sách màn hình + điều hướng
+│           ├── state.dart            Loading / Ready / Failed cho từng màn
+│           ├── geo_map.dart          bản đồ MapLibre + pin + điều khiển camera
+│           ├── i18n.dart, strings_vi.dart   tiếng Việt (453 chuỗi, chuyển từ app Kotlin)
+│           ├── time.dart             định dạng ngày giờ theo múi giờ máy
+│           └── screens/              auth, map, event, shop, feed, chat, profile
 │
-└── zenzy_backend/                SERVER
-    ├── Dockerfile, docker-compose.yml
-    ├── deploy/docker-compose.aws.yml   API + Caddy (HTTPS) cho EC2
-    ├── seed/seed-data.json             dữ liệu mẫu
-    ├── README.md                       tài liệu API chi tiết
-    └── src/
-        ├── main.ts                     khởi động, prefix /v1, CORS, log request
-        ├── app.module.ts               ghép các module + /health
-        ├── seed.ts                     lệnh npm run seed
-        ├── common/                     config, kết nối MongoDB, JWT, tiện ích, nạp seed
-        └── auth/ users/ locations/ shops/ events/ posts/ chat/ notifications/
-                                        mỗi module = controller (route) + service (logic)
+└── zenzy_backend/                SERVER (giống hệt bản đang chạy trên AWS)
+    ├── src/
+    │   ├── main.ts, bootstrap.ts         khởi động, prefix /v1 (trừ /health), helmet, CORS
+    │   ├── app.module.ts                 ghép các module
+    │   ├── core/                         config, kết nối Mongo + schema/index, phân quyền tập trung
+    │   │                                 (access.service.ts), Socket.IO, thông báo/push, từ cấm,
+    │   │                                 idempotency, media S3, tác vụ nền
+    │   ├── common/http.ts                định dạng lỗi, guard xác thực, validate, phân trang
+    │   └── auth/ users/ location/ friends/ events/ shops/ posts/ chat/ notifications/ moderation/
+    ├── scripts/                      db-init (schema, admin, từ cấm), seed-demo (dữ liệu demo)
+    ├── test/                         45 test e2e (HTTP + Socket.IO thật, MongoDB trong bộ nhớ)
+    ├── admin/                        trang quản trị web (/admin/)
+    ├── deploy/aws/                   zenzy-stack.yaml (CloudFormation) + deploy.ps1
+    ├── docs/API.md                   tài liệu API đầy đủ (request/response)
+    ├── docs/DEPLOY-AWS.md            hướng dẫn dựng AWS từ đầu
+    ├── ci/github-actions.yml         workflow CI (copy vào .github/workflows/ để bật)
+    ├── Dockerfile, docker-compose.dev.yml
+    └── .env.example
 ```
 
-Các tính năng trong `lib/features/`: `auth`, `map`, `shops`, `events`, `feed`, `chat`, `notifications`, `privacy`, `profile`.
-
-> Repo còn khoảng 90 file Dart chỉ có dòng `// TODO` (viewmodel, service, friends, report, l10n, test trong `test/features/`) và các module server rỗng `friendships/`, `reports/`, `chat/chat.gateway.ts`. Đây là khung dựng sẵn từ trước, chưa dùng tới.
+> `zenzy_frontend/lib/features`, `lib/services`, `lib/models`, phần còn lại của `lib/core` và `test/features` còn khoảng 90 file chỉ có dòng `// TODO`. Đây là khung dựng sẵn từ trước, app không dùng tới.
 
 ---
 
 ## 5. App hoạt động như thế nào
 
-### 5.1. Giao diện giống Figma
+### 5.1. Giao diện theo Figma
 
-- **Scale 402px:** mọi frame Figma rộng 402px. `DesignScale` (trong `core/design/design.dart`) scale toàn bộ UI sao cho chiều rộng màn hình = 402 đơn vị, nên code dùng thẳng số px của Figma trên mọi điện thoại. Cỡ chữ hệ thống không ảnh hưởng.
-- **Widget dựng sẵn:** `T` (chữ theo Figma), `Svg`, `Img`, `Bx` (hộp có nền, bo góc, viền, bóng, bấm), `Col`/`Rw` (cột/hàng có khoảng cách), `zShadow` (bóng đổ đúng thông số Figma).
-- **Màu:** lớp `Z` (navy `#1A1B2F`, coral `#FF5C5C`, …), bảng màu riêng cho luồng live pin (ink, indigo, rose, …).
-- **Font:** Inter cho màn chính; Rubik + Gabarito cho luồng live pin và Messages empty.
-- **Status bar / navigation bar:** dùng của Android thật, không vẽ thanh "9:41" của iOS.
+- **Scale 402px:** mọi frame Figma rộng 402px. `DesignScale` (trong `ui/design/design.dart`) scale toàn bộ UI sao cho chiều rộng màn hình = 402 đơn vị, nên code dùng thẳng số px của Figma trên mọi điện thoại. Cỡ chữ hệ thống không ảnh hưởng.
+- **Widget dựng sẵn:** `T` (chữ theo Figma, tự dịch), `Svg`, `Bx` (hộp có nền, bo góc, viền, bóng, bấm), `Col`/`Rw` (cột/hàng có khoảng cách), `zShadow` (bóng đổ đúng thông số Figma).
+- **Màu:** lớp `Z` (navy `#1A1B2F`, coral `#FF5C5C`, purple, lavender…). **Font:** Inter.
+- **Status bar / navigation bar:** dùng của Android thật.
+- Splash, Login/Register, Home Map, Nearby (đang tải · ghost mode · lỗi), Location Privacy, thanh điều hướng dùng đúng thiết kế Figma; các màn chức năng mới (giống app Kotlin) dựng bằng cùng bộ token.
 
 ### 5.2. Luồng dữ liệu
 
 ```text
-Màn hình ──► Loader / LoadViewModel ──► Repository ──► ApiClient (Dio) ──► Server /v1
-                │
-                └─ hiện ngay dữ liệu mẫu (SampleData), có kết quả API thì thay vào;
-                   API lỗi / mất mạng → giữ dữ liệu mẫu
+Màn hình ──► LoadVM / Load (Loading · Ready · Failed) ──► Repository ──► Api (Dio) ──► Server /v1
+   ▲                                                                       │
+   └──────────── Realtime (Socket.IO): vị trí, sự kiện, tin nhắn, thông báo ◄──┘
 ```
 
-- Mỗi màn có dữ liệu tạo một `Loader` với `load` (hàm gọi repository) và `initial` (dữ liệu mẫu). Nhờ vậy màn hình luôn hiện đúng thiết kế, kể cả khi không có server.
-- `ApiClient` gắn `Authorization: Bearer <token>` nếu đã đăng nhập, đổi lỗi Dio thành `AppException` (`isNetwork` = không tới được máy chủ).
-- Repository được tạo một lần trong `core/di/providers.dart` và lấy ra bằng `context.read<...>()`.
+- **Api** (`data/api.dart`): gắn `Authorization: Bearer`; gặp 401 thì gọi `/auth/refresh` đúng một lần (refresh token xoay vòng) rồi thử lại; refresh hỏng thì kết thúc phiên và về màn đăng nhập.
+- **Offline (NFR-05):** các danh sách chính được lưu ra file; mất mạng thì hiện bản đã lưu kèm banner "Bạn đang ngoại tuyến".
+- **Không tạo trùng (NFR-06):** tạo sự kiện, xin tham gia, đăng bài, gửi tin, báo cáo đều kèm `Idempotency-Key`.
+- **Chat offline:** tin gửi lúc mất mạng vào hàng đợi trên máy, tự gửi lại mỗi 10 giây và khi socket kết nối lại.
+- **Lỗi:** mã lỗi của server (`EVENT_LIMIT`, `BANNED_KEYWORD`…) được dịch thành câu dễ hiểu (tiếng Anh/Việt).
 
-### 5.3. Đăng nhập
+### 5.3. Đăng nhập và phiên
 
-- Login / Register gọi `/auth/login`, `/auth/register`, lưu JWT vào Secure Storage.
-- Để trống các ô rồi bấm nút = vào app với tư cách **khách** (xem dữ liệu mẫu).
-- Không tới được server: vẫn vào app và báo "đang dùng dữ liệu mẫu".
-- Thao tác ghi (đăng pin, RSVP, gửi tin, lưu shop, đổi cài đặt riêng tư) khi là khách: chạy theo luồng giao diện, chỉ thay đổi trên máy.
+- Đăng ký bằng **username** (3–30 ký tự `a-z 0-9 _ .`), mật khẩu ≥ 8 ký tự, ngày sinh; đăng nhập bằng username + mật khẩu.
+- Token lưu mã hoá trên máy; mở lại app là vào thẳng bản đồ.
+- Sau khi đăng nhập: nối socket, đếm thông báo chưa đọc mỗi phút, bắt đầu đọc vị trí (nếu đã cho phép).
+- Nút "Continue with Google" báo chưa cấu hình (giống app Kotlin khi chưa có Web client ID).
 
-### 5.4. Bản đồ
+### 5.4. Bản đồ và vị trí
 
-- `features/map/view/widgets/zenzy_map.dart`: **MapLibre** + tile **OpenFreeMap** (style positron), miễn phí, không cần API key. Tâm Thảo Điền, TP.HCM (`10.8035, 106.7350`), zoom 15.2; tắt xoay/nghiêng, ẩn logo và la bàn, giữ nút attribution.
-- **Pin** là widget Flutter đặt lên trên bản đồ, gắn với toạ độ địa lý (tính bằng phép chiếu Web Mercator), nên di chuyển theo bản đồ khi kéo/zoom. Toạ độ pin lấy từ vị trí pixel trong Figma.
-- **Nút định vị:** lần đầu xin quyền vị trí (`geolocator`), sau đó hiện chấm vị trí và đưa camera về người dùng (zoom 16).
-- Dùng cho Home Map và bản đồ luồng live pin. Bản đồ nhỏ ở 3 màn Nearby và màn Event là hình minh hoạ như Figma.
+- `ui/geo_map.dart`: **MapLibre** + tile **OpenFreeMap** (miễn phí, không cần key). Pin là widget Flutter gắn theo toạ độ, đi theo bản đồ khi kéo/zoom.
+- **Home Map** tải bạn bè, sự kiện, cửa hàng trong 5 km quanh tâm bản đồ mỗi khi bản đồ dừng (`GET /map/nearby`); vị trí bạn bè cập nhật qua socket, socket mất thì 30 giây tải lại một lần.
+- Chip Friends / Events / Shops bật tắt từng loại; chạm marker hiện thẻ tóm tắt (nhắn tin, xem sự kiện, xem cửa hàng). Nút định vị xin quyền và đưa camera về chỗ người dùng.
+- **Chia sẻ vị trí** (`data/session.dart`): đọc GPS mỗi 15 giây, chỉ gửi lên server khi đang bật chia sẻ và không ở Ghost Mode, khi đi xa hơn 20 m hoặc mỗi 2 phút.
+- **Quyền riêng tư:** Ghost Mode, ai xem được (bạn bè / bạn thân), thời hạn (1 h, 8 h, 24 h, đến khi tắt), ẩn với từng người, vị trí chính xác hay ~1 km.
 
-### 5.5. Điều hướng
+### 5.5. Các chức năng
 
-- `go_router`; bottom nav dùng `go` (thay cả ngăn xếp), các màn con dùng `push`; nút back hệ thống quay lại màn trước.
-- Hai kiểu bottom nav: **Map · Feed · + · Chat · Profile** (màn chính) và **Home · Feed · Message · Alerts · Profile** kèm nút `+` nổi (luồng live pin). Tab đang mở được tô sáng.
+| Nhóm | Chức năng |
+|---|---|
+| Sự kiện / Live Pin | Tạo live pin (1–8 giờ) hoặc sự kiện có lịch, chọn vị trí trên bản đồ, giới hạn người, chỉ bạn thân; xin tham gia, huỷ yêu cầu, rời; người tổ chức duyệt / từ chối / mời ra, sửa, huỷ; chat sự kiện |
+| Cửa hàng | Tạo / sửa cửa hàng (ảnh bìa, menu có ảnh, vị trí), chờ admin duyệt; flash deal đếm ngược, kết thúc sớm |
+| Bảng tin | 3 tab (Cho bạn, Bạn bè, Gần đây), cuộn vô tận, like, lưu, bình luận, đăng tối đa 4 ảnh (nén ≤ 500 KB), sửa / xoá / báo cáo |
+| Tin nhắn | Chat 1-1, nhóm, chat sự kiện; realtime; giữ lâu để tắt tiếng / ẩn hội thoại |
+| Bạn bè | Tìm theo username, gửi / nhận / huỷ lời mời, bạn thân, chặn / bỏ chặn, báo cáo |
+| Thông báo | Danh sách realtime, đánh dấu đã đọc, chạm để mở đúng màn, bật/tắt từng loại |
+| Tài khoản | Sửa hồ sơ + ảnh đại diện, đổi mật khẩu, đổi ngôn ngữ, đăng xuất, xoá tài khoản, đồng ý của phụ huynh (< 16 tuổi) |
 
-```text
-Splash ─ Get Started ─► Register ─┐
-       └ I already have an account ► Login ─┴─► Home Map
-Home Map: pin cà phê/túi, chip Shops ► Shop · pin sự kiện, chip Events, Join ► Event
-          chip Friends, nút filter ► Nearby Loading ► Ghost Mode ► Connection Error ► (Retry) Loading
-          banner "You're offline" ► Connection lost · nút góc phải ► Location Privacy
-Event ─ Message ► Conversation ─ View on map ► Home Map
-Newsfeed ─ chuông ► Notifications
-Messages ─ dòng Zoe ► Conversation · tìm kiếm ► Messages empty ─ Find friends nearby ► Nearby
-Profile ─ Create shop ► Create shop ─► My shop ─ Edit shop ► Create shop · bánh răng ► Location Privacy
-Nút + ► Create Live Pin ─ Post to Map ► bản đồ live pin ("Your pin is live")
-Bản đồ live pin: + ► sheet Create Live Pin (Post chỉ bật khi có tiêu đề + mô tả) ► pin live
-                 Connection lost ─ Retry ► Loading ─ chạm ► bản đồ
-```
+Nút "+" ở thanh điều hướng mở bảng Tạo: Live Pin, Sự kiện có lịch, Bài đăng, Cửa hàng.
 
 ### 5.6. Asset
 
-- SVG và PNG copy từ project Kotlin (`AndroidStudioProjects/zenzy`), tên file theo màn hình (`s08_cafe.png`, `svg/s03/coffee.svg`, …).
+- SVG và PNG copy từ project Kotlin, tên file theo màn hình (`svg/s03/coffee.svg`, `images/s01_glow_navy_px.png`…).
 - Figma xuất nét viền dạng *mask*, khiến `flutter_svg` ẩn mất phần nét nằm ngoài hình (ví dụ cán kính lúp). `tool/fix_masked_svgs.py` tách các nét đó ra khỏi mask, hình dạng không đổi. Chạy lại sau khi copy SVG mới:
 
 ```bash
@@ -308,34 +315,30 @@ python tool/fix_masked_svgs.py
 
 ## 6. Server hoạt động như thế nào
 
-- **NestJS**, mọi route có prefix `/v1`. Mỗi tính năng là một module: controller khai báo route, service chứa logic và truy vấn MongoDB.
-- **MongoDB** qua driver chính thức (không dùng Mongoose). Các collection: `users`, `map_pins`, `activities`, `settings`, `shops`, `events`, `posts`, `conversations`, `messages`, `notifications`.
-- **Xác thực:** JWT ký bằng `JWT_SECRET`, mật khẩu băm bằng bcrypt.
-  - Route **đọc** cho phép khách (không token) và trả dữ liệu của người dùng mẫu (Clara).
-  - Route **ghi** cần token, thiếu hoặc sai trả `401`.
-- **Lỗi** luôn có dạng `{ code, message, timestamp }`.
-- **Live pin** tự hết hạn sau 2 giờ (TTL index trên `expires_at`). Pin "Close Friends" chỉ trả về cho chính chủ.
-- **RSVP** cập nhật nguyên tử: chỉ tăng số người khi còn chỗ và người đó chưa tham gia.
-- **Log:** mỗi request ghi một dòng `METHOD đường-dẫn mã thời-gian`.
+Server viết theo `Zenzy_Specification` (mục 2.3, 2.5, 3, 4, 5). Tài liệu API đầy đủ: [`zenzy_backend/docs/API.md`](zenzy_backend/docs/API.md).
 
-### API chính
+- **NestJS 11**, REST dưới `/v1` (riêng `/health` không có prefix), **Socket.IO** chạy cùng tiến trình cho realtime (vị trí bạn bè, tin nhắn, thông báo).
+- **MongoDB** (Atlas ở production): index 2dsphere cho toạ độ, TTL index (vị trí hết hạn sau 15 phút, refresh token), unique index, JSON Schema validator, transaction nhiều tài liệu.
+- **Xác thực:** đăng ký/đăng nhập bằng **username + mật khẩu** (bcrypt, lưu riêng ở collection `credentials`) hoặc **Google ID token**. Access token JWT 15 phút + refresh token 30 ngày (lưu dạng hash, xoay vòng mỗi lần dùng). Giới hạn 5 lần đăng nhập sai / 15 phút.
+- **Mọi route trừ auth và health đều cần token.** Lỗi có dạng `{ code, message, timestamp }` với `code` là chữ (`NOT_FOUND`, `UNAUTHENTICATED`, `INVALID_INPUT`…).
+- **Phân quyền tập trung** ở `src/core/access.service.ts`: ai được thấy vị trí, sự kiện, cửa hàng, bài đăng (Ghost Mode, chỉ bạn bè, bạn thân, chặn) — dùng chung cho REST và Socket.IO.
+- **Quy tắc nghiệp vụ:** tối đa 5 sự kiện đang hoạt động/người (BR-02), cửa hàng phải được admin duyệt (BR-04), bài bị 3 người khác nhau báo cáo tự ẩn (BR-03), từ cấm trả 422 (BR-01), nhật ký admin chỉ ghi thêm (BR-07).
+- **Live pin** = sự kiện tạo không có `start_time` (bắt đầu ngay, cần `end_time`).
+- **Media:** upload có chữ ký lên S3, đọc qua `MEDIA_PUBLIC_BASE_URL`.
 
-| Method | Đường dẫn | Màn hình | Cần token |
-|---|---|---|---|
-| GET | `/health` | health check | |
-| POST | `/auth/register`, `/auth/login` | Register, Login | |
-| GET | `/me`, `/me/profile` | Social Profile | |
-| GET / PUT | `/me/privacy` | Location Privacy | PUT ✔ |
-| GET | `/me/shop` | My shop | |
-| GET | `/map/pins?view=main\|flow` | Home Map, bản đồ live pin | |
-| POST | `/pins` | Create Live Pin | ✔ |
-| GET / POST | `/shops`, `/shops/:id` | Shop, Create shop | POST ✔ |
-| GET | `/events/:id` · POST `/events/:id/join` | Event & RSVP | join ✔ |
-| GET | `/posts` | Newsfeed | |
-| GET | `/conversations`, `/conversations/:id` · POST `/conversations/:id/messages` | Messages, Conversation | POST ✔ |
-| GET | `/notifications` | Notifications | |
+### Nhóm API chính
 
-Chi tiết body của từng route: `zenzy_backend/README.md`.
+| Nhóm | Ví dụ |
+|---|---|
+| Auth & tài khoản | `POST /auth/register` `{username, password, date_of_birth}`, `POST /auth/login`, `/auth/google`, `/auth/refresh`, `/auth/logout`, `GET/PATCH /me` |
+| Vị trí & bản đồ | `GET/PUT /me/privacy`, `PUT /me/location`, `GET /map/nearby`, `GET /search` |
+| Bạn bè & chặn | `/friends`, `/friends/requests`, `/blocks` |
+| Sự kiện & live pin | `/events`, `/events/:id`, `/events/:id/requests`, `/events/:id/participants`, `/me/events` |
+| Cửa hàng & flash deal | `POST /shops`, `GET /me/shops`, `/shops/:id`, `/shops/:id/deals` |
+| Bảng tin & upload | `/posts`, `/posts/:id/like`, `/posts/:id/comments`, `/me/saved-posts`, `POST /uploads/sign` |
+| Chat | `/conversations`, `/conversations/:id/messages`, `/conversations/:id/read` |
+| Thông báo | `/notifications`, `/notifications/read-all`, `/me/notification-settings`, `/me/device-tokens` |
+| Báo cáo & admin | `POST /reports`, `/admin/reports`, `/admin/shops`, `/admin/users` |
 
 ---
 
@@ -351,40 +354,47 @@ flutter build apk --debug
 # Server
 cd zenzy_backend
 npm run typecheck
+npm run lint
+npm test          # 45 test e2e, ~1 phút; lần đầu tải MongoDB (~100 MB)
 npm run build
 docker build -t zenzy-api .
 ```
 
 ---
 
-## 8. Triển khai lên AWS
+## 8. Deploy lên AWS
 
-Tóm tắt (chi tiết ở `zenzy_backend/README.md`):
+Hạ tầng đang chạy (dựng bằng CloudFormation, stack `zenzy`, vùng `ap-southeast-1`):
 
-1. Tạo máy **EC2**, Security Group mở cổng 22, 80, 443.
-2. Trỏ bản ghi DNS `A` của tên miền API (ví dụ `api.ten-mien.com`) về IP của máy.
-3. **MongoDB Atlas → Network Access:** thêm IP của máy EC2.
-4. Trên EC2: cài Docker, clone repo, tạo `zenzy_backend/.env`, rồi chạy:
-
-```bash
-cd zenzy_backend
-DOMAIN=api.ten-mien.com docker compose -f deploy/docker-compose.aws.yml up -d --build
+```text
+Điện thoại ──HTTPS──► zenzy.dpdns.org (Elastic IP 52.76.95.171)
+                        └─ EC2 t3.micro, Docker Compose ở /opt/zenzy
+                             ├─ caddy : HTTPS tự động (Let's Encrypt)
+                             └─ api   : image từ ECR (zenzy-api)
+                                  ├─ bí mật: SSM Parameter Store /zenzy/prod/*
+                                  ├─ ảnh: S3
+                                  └─ dữ liệu: MongoDB Atlas, database "Zenzy"
 ```
 
-Caddy tự xin chứng chỉ HTTPS. Kiểm tra `https://api.ten-mien.com/v1/health`.
+### Đưa bản mới lên (mỗi lần sửa code server)
 
-5. Build app trỏ về tên miền:
+Cần Docker Desktop đang chạy và AWS CLI đã đăng nhập:
 
-```bash
-flutter build apk --dart-define=API_BASE_URL=https://api.ten-mien.com/v1
+```powershell
+powershell -ExecutionPolicy Bypass -File zenzy_backend\deploy\aws\deploy.ps1 -Region ap-southeast-1 -StackName zenzy
 ```
+
+Script build image, đẩy lên ECR rồi khởi động lại container `api` trên EC2 qua SSM. Kiểm tra: `https://zenzy.dpdns.org/health`.
+
+> **Một nguồn code duy nhất:** server này đang phục vụ cả app Kotlin lẫn app Flutter. Bản code trong `AndroidStudioProjects/zenzy/server` và `zenzy_backend` hiện giống nhau; hãy chọn **một** nơi để sửa và deploy, nếu không hai bản sẽ lệch và lần deploy sau có thể làm hỏng app kia.
+
+Dựng hạ tầng từ đầu (tài khoản AWS mới): [`zenzy_backend/docs/DEPLOY-AWS.md`](zenzy_backend/docs/DEPLOY-AWS.md).
 
 ---
 
-## 9. Chưa làm
+## 9. Khác với app Kotlin / chưa làm
 
-- Realtime (Socket.IO): vị trí bạn bè và tin nhắn chưa cập nhật tức thời.
-- Bạn bè / chặn, báo cáo vi phạm, trang admin.
-- Upload ảnh, đăng nhập Google, refresh token, push notification, giới hạn tần suất request.
-- Các nút chưa có chức năng trong thiết kế: Edit Profile, POST ở My shop, Directions, View all, Mark all read, bookmark, like.
-- Chưa deploy lên AWS; chưa thử trên điện thoại thật.
+- **Thông báo hệ thống khi app chạy nền:** app Kotlin tự hiện notification Android khi có tin qua socket lúc app ở nền; bản Flutter chưa có (cần thêm `flutter_local_notifications`). Push FCM khi app đã đóng: cả hai bản đều chưa có (cần dự án Firebase).
+- **Xin quyền thông báo (Android 13+):** app Kotlin xin khi gửi lời mời kết bạn / xin tham gia; bản Flutter chưa xin vì chưa hiện notification.
+- **Đăng nhập Google:** cả hai bản đều chưa cấu hình client ID nên nút chỉ báo chưa cấu hình.
+- Chưa thử trên điện thoại thật; chưa thử upload ảnh với S3 thật (server local lưu ảnh ra đĩa).
