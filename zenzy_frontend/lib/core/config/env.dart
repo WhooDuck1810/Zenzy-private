@@ -1,13 +1,20 @@
-/// Cấu hình phía client. Đổi địa chỉ API khi build:
-/// `flutter run --dart-define=API_BASE_URL=https://api.ten-mien-cua-ban.com/v1`
+/// Cấu hình phía client, đổi khi build bằng `--dart-define`:
+///
+/// ```bash
+/// flutter run --dart-define=API_BASE_URL=https://zenzy.dpdns.org/v1
+/// ```
 class Env {
-  /// Mặc định trỏ về máy host khi chạy trên Android emulator.
-  static const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:8787/v1');
+  /// Địa chỉ REST API (server theo spec, prefix `/v1`). Mặc định: server chạy trên máy tính,
+  /// nhìn từ Android emulator (10.0.2.2 = máy tính), cổng 3100 như `zenzy_backend/.env.example`.
+  static const apiBaseUrl = String.fromEnvironment('API_BASE_URL', defaultValue: 'http://10.0.2.2:3100/v1');
 
-  /// Tâm bản đồ mặc định: Thảo Điền, TP.HCM.
+  /// Web OAuth client ID cho đăng nhập Google. Để trống = nút Google báo chưa cấu hình (giống app Kotlin).
+  static const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
+
+  /// Thảo Điền, TP.HCM: tâm bản đồ khi chưa biết vị trí thiết bị.
   static const homeLat = 10.8035;
   static const homeLng = 106.7350;
-  static const homeZoom = 15.2;
-  static const locateZoom = 16.0;
+
+  /// Tile OpenStreetMap miễn phí của OpenFreeMap (không cần API key).
   static const mapStyle = 'https://tiles.openfreemap.org/styles/positron';
 }

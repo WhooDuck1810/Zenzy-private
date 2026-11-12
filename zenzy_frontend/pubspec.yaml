@@ -4,23 +4,21 @@ publish_to: 'none'
 version: 1.0.0+1
 
 environment:
-  sdk: '>=3.4.0 <4.0.0'
+  sdk: '>=3.9.0 <4.0.0'
 
 dependencies:
   flutter:
     sdk: flutter
+  flutter_localizations:
+    sdk: flutter
   # Đa ngôn ngữ Tiếng Anh & Tiếng Việt (NFR-19)
-  # intl: ^0.20.2   # bật lại khi làm tính năng tương ứng
+  intl: ^0.20.3
 
-  # 1. State Management & DI (MVVM Pattern - Mục 4.4 & 4.5)
-  provider: ^6.1.2
-
-  # 2. Navigation / Routing
-  go_router: ^14.2.0
+  # 1-2. State & điều hướng: ChangeNotifier + Navigator của Flutter (không cần gói ngoài)
 
   # 3. Network: REST API & Real-time WebSocket (Mục 4.1 & 4.5)
   dio: ^5.5.0+1
-  # socket_io_client: ^2.0.3+1   # bật lại khi làm tính năng tương ứng
+  socket_io_client: ^3.1.6
   # connectivity_plus: ^6.0.3   # bật lại khi làm tính năng tương ứng
 
   # 4. Local Storage Strategy - 4 Tiers (Mục 5.2, NFR-05 -> NFR-08)
@@ -39,6 +37,10 @@ dependencies:
   # Bản đồ thật, miễn phí, không cần API key: MapLibre + tile OpenFreeMap
   maplibre_gl: ^0.28.0
   geolocator: ^12.0.0
+  # Mở chỉ đường / cài đặt hệ thống
+  url_launcher: ^6.3.3
+  # Bộ nhớ đệm offline (NFR-05)
+  path_provider: ^2.1.6
   # permission_handler: ^11.3.1   # bật lại khi làm tính năng tương ứng
 
   # 6. Authentication & Push Notifications (UC-01, UC-22)
@@ -47,9 +49,9 @@ dependencies:
   # firebase_messaging: ^15.0.2   # bật lại khi làm tính năng tương ứng
 
   # 7. Media & Utilities (Nén ảnh <= 500KB theo Mục 3.2, Idempotency Key theo NFR-06)
-  # image_picker: ^1.1.2   # bật lại khi làm tính năng tương ứng
-  # flutter_image_compress: ^2.3.0   # bật lại khi làm tính năng tương ứng
-  # uuid: ^4.4.0   # bật lại khi làm tính năng tương ứng
+  image_picker: ^1.2.4
+  flutter_image_compress: ^2.5.1
+  uuid: ^4.6.0
   # equatable: ^2.0.5   # bật lại khi làm tính năng tương ứng
 
   # 8. UI Helpers (Skeleton Loading theo Mục 3.3, Icons)
@@ -75,7 +77,6 @@ flutter:
 
   assets:
     - assets/images/
-    - assets/sample/
     - assets/svg/conv/
     - assets/svg/cshop/
     - assets/svg/flow/

@@ -1,34 +1,87 @@
-import { Body, Controller, Get, Param, Post, Req, UseGuards } from '@nestjs/common';
-import type { Request } from 'express';
-import { JwtAuthGuard, userIdOf } from '../common/auth.js';
-import { ShopsService } from './shops.service.js';
+import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { z } from 'zod';
+import { CurrentUser, oid, parse, zDate, zLat, zLng, zUrl } from '../common/http';
+import { UserDoc } from '../core/types';
+import { ShopsService } from './shops.service';
+
+const shopFields = {
+  name: z.string().trim().min(2).max(80),
+  description: z.string().trim().max(1000),
+  address: z.string().trim().min(3).max(200),
+  latitude: zLat,
+  longitude: zLng,
+  menu: z
+    .array(
+      z.object({
+        name: z.string().trim().min(1).max(80),
+        price: z.number().min(0).max(1_000_000_000),
+        photo_url: zUrl.nullable().optional(),
+      }),
+    )
+    .max(100),
+  hours: z.string().trim().max(60),
+  cover_url: zUrl.nullable(),
+};
+const zCreateShop = z.object({
+  ...shopFields,
+  description: shopFields.description.default(''),
+  menu: shopFields.menu.default([]),
+  hours: shopFields.hours.default(''),
+  cover_url: shopFields.cover_url.default(null),
+});
+const zUpdateShop = z.object(shopFields).partial();
+
+const dealFields = {
+  title: z.string().trim().min(2).max(80),
+  discount: z.string().trim().min(1).max(40),
+  start_time: zDate,
+  end_time: zDate,
+};
 
 @Controller()
 export class ShopsController {
   constructor(private readonly shops: ShopsService) {}
 
-  /** GET /v1/shops */
-  @Get('shops')
-  list() {
-    return this.shops.list();
+  @Get('me/shops')
+  mine(@CurrentUser() user: UserDoc) {
+    return this.shops.mine(user);
   }
 
-  /** GET /v1/me/shop — dữ liệu màn My shop. */
-  @Get('me/shop')
-  mine(@Req() req: Request) {
-    return this.shops.mine(userIdOf(req));
-  }
-
-  /** GET /v1/shops/:id — dữ liệu màn Shop & Flash Deals. */
-  @Get('shops/:id')
-  get(@Param('id') id: string) {
-    return this.shops.get(id);
-  }
-
-  /** POST /v1/shops { name, address, opening, closing, menu: [{ name, price }] } */
   @Post('shops')
-  @UseGuards(JwtAuthGuard)
-  save(@Req() req: Request, @Body() body: any) {
-    return this.shops.save(userIdOf(req)!, body);
+  create(@CurrentUser() user: UserDoc, @Body() body: unknown) {
+    return this.shops.create(user, parse(zCreateShop, body));
+  }
+
+  @Get('shops/:shop_id')
+  detail(@CurrentUser() user: UserDoc, @Param('shop_id') shopId: string) {
+    return this.shops.detail(user, oid(shopId));
+  }
+
+  @Patch('shops/:shop_id')
+  update(@CurrentUser() user: UserDoc, @Param('shop_id') shopId: string, @Body() body: unknown) {
+    return this.shops.update(user, oid(shopId), parse(zUpdateShop, body));
+  }
+
+  @Get('shops/:shop_id/deals')
+  listDeals(@CurrentUser() user: UserDoc, @Param('shop_id') shopId: string, @Query() query: unknown) {
+    const dto = parse(z.object({ status: z.enum(['ACTIVE', 'ENDED', 'CANCELLED']).default('ACTIVE') }), query);
+    return this.shops.listDeals(user, oid(shopId), dto.status);
+  }
+
+  @Post('shops/:shop_id/deals')
+  createDeal(@CurrentUser() user: UserDoc, @Param('shop_id') shopId: string, @Body() body: unknown) {
+    const dto = parse(z.object({ ...dealFields, start_time: dealFields.start_time.optional() }), body);
+    return this.shops.createDeal(user, oid(shopId), dto);
+  }
+
+  @Patch('shops/:shop_id/deals/:deal_id')
+  updateDeal(
+    @CurrentUser() user: UserDoc,
+    @Param('shop_id') shopId: string,
+    @Param('deal_id') dealId: string,
+    @Body() body: unknown,
+  ) {
+    const dto = parse(z.object({ ...dealFields, status: z.literal('CANCELLED') }).partial(), body);
+    return this.shops.updateDeal(user, oid(shopId), oid(dealId), dto);
   }
 }
