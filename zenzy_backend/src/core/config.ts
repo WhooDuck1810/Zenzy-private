@@ -44,6 +44,15 @@ export class AppConfig {
   /** Optional public origin of the API (e.g. https://api.example.com); otherwise taken from the request. */
   readonly publicBaseUrl = (process.env.PUBLIC_BASE_URL ?? '').replace(/\/+$/, '');
 
+  /** SMTP for outgoing e-mail (password-reset codes). Empty host = e-mail disabled. */
+  readonly smtpHost = process.env.SMTP_HOST ?? '';
+  readonly smtpPort = Number(process.env.SMTP_PORT ?? 587);
+  readonly smtpUser = process.env.SMTP_USER ?? '';
+  readonly smtpPass = process.env.SMTP_PASS ?? '';
+  readonly mailFrom = process.env.MAIL_FROM ?? (process.env.SMTP_USER ? `Zenzy <${process.env.SMTP_USER}>` : 'Zenzy <no-reply@zenzy.app>');
+  /** Minutes a password-reset code stays valid. */
+  readonly passwordResetTtlMinutes = Number(process.env.PASSWORD_RESET_TTL_MINUTES ?? 10);
+
   /** Base64 of the Firebase service-account JSON; push is disabled when empty. */
   readonly fcmServiceAccountB64 = process.env.FCM_SERVICE_ACCOUNT_BASE64 ?? '';
 

@@ -33,10 +33,25 @@ export interface UserDoc {
   date_of_birth: Date;
   guardian_consent: boolean;
   google_id?: string;
+  /** Lower-case e-mail used for password reset; optional (the Kotlin client never sends one). */
+  email?: string | null;
+  /** Wrong password-reset codes in the current 24-hour window (see AuthService.resetPassword). */
+  reset_failures?: { count: number; since: Date };
   /** Bumped inside the create-event transaction so concurrent creates conflict (BR-02). */
   event_writes: number;
   created_at: Date;
   updated_at: Date;
+}
+
+export interface PasswordResetDoc {
+  _id?: ObjectId;
+  user_id: ObjectId;
+  /** sha256 of the 6-digit code; the code itself is only in the e-mail. */
+  code_hash: string;
+  expires_at: Date;
+  /** Wrong codes entered so far; the code is discarded after 5. */
+  attempts: number;
+  created_at: Date;
 }
 
 export interface FriendshipDoc {

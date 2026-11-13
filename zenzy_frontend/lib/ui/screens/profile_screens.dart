@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/widgets.dart';
 
+import '../../data/google_auth.dart';
 import '../../data/api.dart' show online;
 import '../../data/models.dart';
 import '../../data/realtime.dart';
@@ -11,6 +12,7 @@ import '../design/bottom_nav.dart';
 import '../design/design.dart';
 import '../i18n.dart';
 import '../nav.dart';
+import 'auth_screens.dart' show validEmail;
 import '../shell.dart';
 import '../state.dart';
 import '../time.dart';
@@ -513,14 +515,65 @@ class EditProfilePage extends StatefulWidget {
 }
 
 class _EditProfilePageState extends State<EditProfilePage> {
+  /// Đổi email cần xác nhận lại (mật khẩu, hoặc đăng nhập Google lại với tài khoản chỉ dùng Google),
+  /// vì email nhận mã quên mật khẩu. Trả về (mật khẩu, id token) hoặc null nếu huỷ.
+  Future<(String?, String?)?> _confirmEmailChange(Me? me) async {
+    var password = '';
+    final google = me?.hasPassword == false;
+    final ok = await showConfirm(
+      tr('Confirm email change'),
+      tr('Your email receives password reset codes, so changing it needs confirmation.'),
+      tr('Confirm'),
+      danger: false,
+      content: google
+          ? const T('Google account: you will be asked to sign in with Google again to confirm.', 12, Z.secondary)
+          : Field('', (v) => password = v, 'Enter your password to confirm', password: true),
+    );
+    if (!ok) return null;
+    if (!google) return password.isEmpty ? null : (password, null);
+    try {
+      final g = await GoogleAuth.instance.signIn();
+      return g == null ? null : (null, g.idToken);
+    } on GoogleAuthException catch (e) {
+      toast(e.notConfigured ? tr(e.message) : e.message);
+      return null;
+    }
+  }
+
   late String name = app.me.value?.displayName ?? '';
   late String bio = app.me.value?.bio ?? '';
+  late String email = app.me.value?.email ?? '';
   late String? avatar = app.me.value?.avatarUrl;
   bool busy = false, uploading = false;
+  // Mở màn này lúc hồ sơ chưa tải xong (mở lạnh): điền lại các ô khi hồ sơ về, nếu người dùng chưa gõ gì.
+  bool _seeded = app.me.value != null;
+
+  @override
+  void initState() {
+    super.initState();
+    app.me.addListener(_meChanged);
+  }
+
+  @override
+  void dispose() {
+    app.me.removeListener(_meChanged);
+    super.dispose();
+  }
+
+  void _meChanged() {
+    if (mounted) setState(() {});
+  }
 
   @override
   Widget build(BuildContext context) {
     final me = app.me.value;
+    if (!_seeded && me != null) {
+      _seeded = true;
+      if (name.isEmpty) name = me.displayName;
+      if (bio.isEmpty) bio = me.bio;
+      if (email.isEmpty) email = me.email ?? '';
+      avatar ??= me.avatarUrl;
+    }
     final preview = me?.asPublic().copyWith(displayName: name.trim().isEmpty ? me.displayName : name, avatarUrl: avatar, clearAvatar: avatar == null);
     return Screen(
       bg: Z.white,
@@ -567,15 +620,32 @@ class _EditProfilePageState extends State<EditProfilePage> {
               Field(name, (v) => setState(() => name = v), 'Display name', label: tr('Display name'), maxLength: 50),
               Field(bio, (v) => setState(() => bio = v), 'A few words about you', label: tr('Bio'), singleLine: false, minHeight: 90, maxLength: 200),
               SizedBox(width: double.infinity, child: T('${bio.length}/200', 11, Z.secondary)),
+              Field(email, (v) => setState(() => email = v.trim()), 'Email', label: tr('Email'), keyboard: TextInputType.emailAddress, maxLength: 254,
+                  error: email.isNotEmpty && !validEmail(email) ? tr('Enter a valid email address.') : null,
+                  hint: tr('Used to reset your password if you forget it.')),
             ], gap: 16, cross: CrossAxisAlignment.center, fill: true),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
             child: Col([
               PrimaryButton(tr('Save'), () async {
+                final newEmail = email.trim().toLowerCase();
+                String? password, idToken;
+                if (newEmail != (me?.email ?? '')) {
+                  final reauth = await _confirmEmailChange(me);
+                  if (reauth == null) return;
+                  (password, idToken) = reauth;
+                }
                 setState(() => busy = true);
                 try {
-                  app.me.value = await app.auth.updateProfile(displayName: name.trim(), bio: bio.trim(), avatarUrl: avatar, clearAvatar: avatar == null);
+                  app.me.value = await app.auth.updateProfile(
+                      displayName: name.trim().isEmpty ? null : name.trim(),
+                      bio: bio.trim(),
+                      avatarUrl: avatar,
+                      clearAvatar: avatar == null,
+                      email: newEmail,
+                      currentPassword: password,
+                      idToken: idToken);
                   await app.refreshMe();
                   toast(tr('Profile saved'));
                   Nav.back();
@@ -584,7 +654,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                 } finally {
                   if (mounted) setState(() => busy = false);
                 }
-              }, enabled: name.trim().isNotEmpty && !uploading, loading: busy),
+              }, enabled: (name.trim().isNotEmpty || me != null) && !uploading && (email.isEmpty || validEmail(email)), loading: busy),
               const NavBarSpace(),
             ], fill: true),
           ),
@@ -826,19 +896,29 @@ class SettingsPage extends StatelessWidget {
 
   Future<void> _delete(Me? me) async {
     var password = '';
+    final google = me?.hasPassword == false;
     final ok = await showConfirm(
       tr('Delete your account?'),
       tr("Your profile, posts, events, shops, messages and photos are permanently deleted. This can't be undone."),
       tr('Delete'),
-      content: me?.hasPassword != false
-          ? Field('', (v) => password = v, 'Enter your password to confirm', password: true)
-          : const T('Google accounts: Google sign-in is needed to confirm. Contact support if it is not configured.', 12, Z.secondary),
+      content: google
+          ? const T('Google account: you will be asked to sign in with Google again to confirm.', 12, Z.secondary)
+          : Field('', (v) => password = v, 'Enter your password to confirm', password: true),
     );
     if (!ok) return;
     try {
-      await app.auth.deleteAccount(password.isEmpty ? null : password, null);
+      String? idToken;
+      if (google) {
+        final g = await GoogleAuth.instance.signIn();
+        if (g == null) return;
+        idToken = g.idToken;
+      }
+      await app.auth.deleteAccount(password.isEmpty ? null : password, idToken);
+      await GoogleAuth.instance.signOut();
       await app.endSession();
       Nav.root(const SplashRoute());
+    } on GoogleAuthException catch (e) {
+      toast(e.notConfigured ? tr(e.message) : e.message);
     } catch (e) {
       toast(errorText(e));
     }

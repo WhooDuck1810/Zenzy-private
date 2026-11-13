@@ -37,7 +37,25 @@ export class UsersService {
     };
   }
 
-  async updateProfile(user: UserDoc, patch: { display_name?: string; avatar_url?: string | null; bio?: string }) {
+  /**
+   * PATCH /me. Changing the e-mail needs the password (or a fresh Google ID token for Google-only
+   * accounts): the e-mail receives password-reset codes, so a stolen access token alone must not be
+   * enough to point it at another inbox and take the account over.
+   */
+  async updateProfile(
+    user: UserDoc,
+    patch: { display_name?: string; avatar_url?: string | null; bio?: string; email?: string | null },
+    reauth: { password?: string; idToken?: string } = {},
+  ) {
+    if (patch.avatar_url) this.media.assertOwnMediaUrls([patch.avatar_url]);
+    if (patch.email !== undefined && (patch.email ?? null) !== (user.email ?? null)) {
+      if (!(await this.auth.verifyOwner(user, reauth.password, reauth.idToken))) {
+        throw Err.forbidden('REAUTH_REQUIRED', 'Enter your password (or sign in with Google again) to change your e-mail');
+      }
+    }
+    if (patch.email && (await this.db.users.countDocuments({ email: patch.email, _id: { $ne: user._id } }, { limit: 1 }))) {
+      throw Err.conflict('EMAIL_TAKEN', 'This e-mail is already linked to another account');
+    }
     const updated = await this.db.users.findOneAndUpdate(
       { _id: user._id },
       { $set: { ...patch, updated_at: new Date() } },

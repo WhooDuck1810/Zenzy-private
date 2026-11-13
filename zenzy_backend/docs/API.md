@@ -63,14 +63,16 @@ from the Android emulator).
 
 | Method and path | Body / query | Success | Errors |
 |---|---|---|---|
-| `POST /auth/register` | `username` (3–30: a–z 0–9 `_` `.`, stored lower-case), `password` (8–128), `date_of_birth` | `201 { user: Me, tokens }` | 400, 409 `USERNAME_TAKEN` |
+| `POST /auth/register` | `username` (3–30: a–z 0–9 `_` `.`, stored lower-case), `password` (8–128), `date_of_birth`, `email` (optional) | `201 { user: Me, tokens }` | 400, 409 `USERNAME_TAKEN` / `EMAIL_TAKEN` |
 | `POST /auth/login` | `username`, `password` | `200 { user: Me, tokens }` (admin dashboard uses this too; check `user.role`) | 401 `INVALID_CREDENTIALS`, 403 `ACCOUNT_SUSPENDED` (message has the reason), 429 after 5 failures / 15 min per account and per IP |
 | `POST /auth/google` | `id_token`; first time also `username`, `date_of_birth` | `200 { user, tokens }` | 400 `PROFILE_REQUIRED` (ask for username + DOB, resend), 401 `INVALID_GOOGLE_TOKEN`, 409 `USERNAME_TAKEN` |
+| `POST /auth/password/forgot` | `login` (username or e-mail) | `200 { sent: true, expires_in }`, the same answer whether or not the account exists or has an e-mail; a 6-digit code is e-mailed when it does (development without SMTP also returns `dev_code`) | 429 after 10 requests / 15 min per IP, 503 `MAIL_NOT_CONFIGURED` (production without SMTP) |
+| `POST /auth/password/reset` | `login`, `code` (6 digits), `new_password` | `204`; every session is signed out | 400 `INVALID_RESET_CODE` (5 tries per code), 429 after 10 wrong codes / 24 h per account or 20 tries / 15 min per IP |
 | `POST /auth/refresh` | `refresh_token` | `200 Tokens` | 401 `INVALID_REFRESH_TOKEN` (send the user to login) |
 | `POST /auth/logout` | `refresh_token` | `204` | |
 | `GET /me` | | `200 { profile: Me + { friends_count, events_joined, posts_count }, privacy: Privacy, notification_settings: {TYPE: bool} }` | |
-| `PATCH /me` | any of `display_name` (1–50), `avatar_url` (from `/uploads/sign`) or `null`, `bio` (≤200) | `200 Me` | 400 |
-| `PUT /me/password` | `current_password`, `new_password` | `204` | 400 `WRONG_PASSWORD`, 409 `NO_PASSWORD` (Google-only: hide the option when `has_password` is false) |
+| `PATCH /me` | any of `display_name` (1–50), `avatar_url` (from `/uploads/sign`) or `null`, `bio` (≤200), `email` or `null`; changing the e-mail also needs `current_password` (or `id_token` for Google-only accounts) | `200 Me` | 400 (`INVALID_MEDIA_URL` for an image that is not an upload), 403 `REAUTH_REQUIRED`, 409 `EMAIL_TAKEN` |
+| `PUT /me/password` | `current_password`, `new_password`, `refresh_token` (optional: this session, which is kept) | `204`; every other session is signed out | 400 `WRONG_PASSWORD`, 409 `NO_PASSWORD` (Google-only: hide the option when `has_password` is false) |
 | `DELETE /me` | `password`, or `id_token` for Google accounts | `202 { status: "DELETION_ACCEPTED" }` (data and media deleted immediately) | 403 `REAUTH_FAILED` |
 | `PUT /me/guardian-consent` | `confirmed` (bool) | `200 { guardian_consent }` | |
 | `GET /users/{id}` | | `200 PublicUser + { bio, friends_count, events_joined, posts_count, friendship_status: NONE / FRIENDS / PENDING_OUTGOING / PENDING_INCOMING / BLOCKED / SELF, friend_request_id, close_friend }` | 404 (also when that user blocked you) |
@@ -155,7 +157,11 @@ served from `/media/...`; the client code is identical.
 
 Upload flow: compress the image to ≤ 500 KB, call `/uploads/sign`, send a `multipart/form-data` POST
 to `upload_url` with every entry of `fields` first and the file last (form field name `file`), then
-use `public_url` in `PATCH /me`, `POST /posts` or the shop menu.
+use `public_url` in `PATCH /me`, `POST /posts` or the shop menu. When media storage is configured, other image
+links are refused with 400 `INVALID_MEDIA_URL` (Google profile photos are accepted).
+
+Sockets: the server sends `connection:error` `{ code: "TOKEN_EXPIRED" }` and disconnects when the access
+token a socket connected with expires; refresh the token and connect again.
 
 ## Chat (UC-06)
 

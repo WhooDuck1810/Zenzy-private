@@ -110,11 +110,11 @@ export const CurrentUser = createParamDecorator(
   (_data: unknown, ctx: ExecutionContext): UserDoc => ctx.switchToHttp().getRequest().user,
 );
 
-export function verifyAccessToken(token: string, secret: string): { sub: string; role: Role } | null {
+export function verifyAccessToken(token: string, secret: string): { sub: string; role: Role; exp?: number } | null {
   try {
     const p = jwt.verify(token, secret, { algorithms: ['HS256'] }) as jwt.JwtPayload;
     if (p.typ !== 'access' || typeof p.sub !== 'string') return null;
-    return { sub: p.sub, role: p.role };
+    return { sub: p.sub, role: p.role, exp: p.exp };
   } catch {
     return null;
   }

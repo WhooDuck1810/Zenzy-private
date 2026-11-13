@@ -19,6 +19,7 @@ sealed class AppRoute {
 class SplashRoute extends AppRoute { const SplashRoute(); @override Widget build() => const SplashPage(); }
 class LoginRoute extends AppRoute { const LoginRoute(); @override Widget build() => const LoginPage(); }
 class RegisterRoute extends AppRoute { const RegisterRoute(); @override Widget build() => const RegisterPage(); }
+class ForgotPasswordRoute extends AppRoute { const ForgotPasswordRoute(); @override Widget build() => const ForgotPasswordPage(); }
 class GoogleProfileRoute extends AppRoute {
   const GoogleProfileRoute(this.idToken, this.suggestedName);
   final String idToken;
@@ -111,7 +112,12 @@ class Nav {
   /// `adb shell am start -n com.zenzy.zenzy_frontend/.MainActivity --es route /feed` (để chụp, debug).
   static AppRoute initial(String name) {
     if (!app.loggedIn) {
-      return switch (name) { '/login' => const LoginRoute(), '/register' => const RegisterRoute(), _ => const SplashRoute() };
+      return switch (name) {
+        '/login' => const LoginRoute(),
+        '/register' => const RegisterRoute(),
+        '/forgot' => const ForgotPasswordRoute(),
+        _ => const SplashRoute(),
+      };
     }
     final parts = name.split('/').where((p) => p.isNotEmpty).toList();
     final id = parts.length > 1 ? parts[1] : '';

@@ -1,11 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 
 import 'api.dart';
+import 'local_files.dart';
 import 'models.dart';
 
 // Repository (spec 4.5): mỗi miền một lớp, là nguồn dữ liệu duy nhất mà màn hình làm việc cùng.
@@ -15,14 +14,31 @@ class AuthRepository {
   AuthRepository(this.api);
   final Api api;
 
-  Future<AuthResponse> register(String username, String password, String dob) async => AuthResponse.fromJson(
-      await api.send('POST', 'auth/register', json: {'username': username, 'password': password, 'date_of_birth': dob}));
+  Future<AuthResponse> register(String username, String password, String dob, {String? email}) async =>
+      AuthResponse.fromJson(await api.send('POST', 'auth/register', json: {
+        'username': username,
+        'password': password,
+        'date_of_birth': dob,
+        if (email != null && email.isNotEmpty) 'email': email,
+      }));
+
+  /// Quên mật khẩu bước 1: server gửi mã 6 số về email của tài khoản.
+  Future<ResetCodeSent> forgotPassword(String login) async =>
+      ResetCodeSent.fromJson(await api.send('POST', 'auth/password/forgot', json: {'login': login}));
+
+  /// Quên mật khẩu bước 2: mã + mật khẩu mới, không cần mật khẩu cũ.
+  Future<void> resetPassword(String login, String code, String newPassword) =>
+      api.call('POST', 'auth/password/reset', json: {'login': login, 'code': code, 'new_password': newPassword});
 
   Future<AuthResponse> login(String username, String password) async =>
       AuthResponse.fromJson(await api.send('POST', 'auth/login', json: {'username': username, 'password': password}));
 
   Future<AuthResponse> google(String idToken, {String? username, String? dob}) async => AuthResponse.fromJson(
-      await api.send('POST', 'auth/google', json: {'id_token': idToken, 'username': username, 'date_of_birth': dob}));
+      await api.send('POST', 'auth/google', json: {
+        'id_token': idToken,
+        if (username != null) 'username': username,
+        if (dob != null) 'date_of_birth': dob,
+      }));
 
   Future<void> logout(String refreshToken) async {
     try {
@@ -32,8 +48,13 @@ class AuthRepository {
 
   Future<Fetched<MeResponse>> me() => api.getCached('me', 'me', MeResponse.fromJson);
 
-  Future<Me> updateProfile({String? displayName, String? bio, String? avatarUrl, bool clearAvatar = false}) async {
+  /// [currentPassword] / [idToken]: xác nhận lại, server chỉ đòi khi email thay đổi (email nhận mã quên mật khẩu).
+  Future<Me> updateProfile(
+      {String? displayName, String? bio, String? avatarUrl, bool clearAvatar = false, String? email, String? currentPassword, String? idToken}) async {
     final body = <String, dynamic>{
+      if (email != null) 'email': email.isEmpty ? null : email,
+      if (currentPassword != null && currentPassword.isNotEmpty) 'current_password': currentPassword,
+      if (idToken != null) 'id_token': idToken,
       if (displayName != null) 'display_name': displayName,
       if (bio != null) 'bio': bio,
       if (clearAvatar) 'avatar_url': null else if (avatarUrl != null) 'avatar_url': avatarUrl,
@@ -41,8 +62,12 @@ class AuthRepository {
     return Me.fromJson(await api.send('PATCH', 'me', json: body));
   }
 
-  Future<void> changePassword(String current, String next) =>
-      api.call('PUT', 'me/password', json: {'current_password': current, 'new_password': next});
+  /// Gửi kèm refresh token của phiên này để server giữ lại nó và đăng xuất mọi phiên khác.
+  Future<void> changePassword(String current, String next) => api.call('PUT', 'me/password', json: {
+        'current_password': current,
+        'new_password': next,
+        if (api.tokens.refresh != null) 'refresh_token': api.tokens.refresh,
+      });
 
   Future<void> deleteAccount(String? password, String? idToken) =>
       api.call('DELETE', 'me', json: {'password': password, 'id_token': idToken});
@@ -171,12 +196,10 @@ class ChatRepository {
   List<_Queued> _queue = [];
   Future<void>? _lock;
 
-  Future<File> _queueFile() async => File('${(await getApplicationSupportDirectory()).path}/chat-queue.json');
-
   Future<void> loadQueue() async {
     try {
-      final f = await _queueFile();
-      if (f.existsSync()) _queue = [for (final e in asJsonList(jsonDecode(await f.readAsString()))) _Queued.fromJson(e)];
+      final saved = await readLocal('chat-queue.json');
+      if (saved != null) _queue = [for (final e in asJsonList(jsonDecode(saved))) _Queued.fromJson(e)];
     } catch (_) {
       _queue = [];
     }
@@ -187,7 +210,7 @@ class ChatRepository {
     _queue = list;
     queued.value = [for (final q in list) q.asMessage()];
     try {
-      await (await _queueFile()).writeAsString(jsonEncode([for (final q in list) q.toJson()]));
+      await writeLocal('chat-queue.json', jsonEncode([for (final q in list) q.toJson()]));
     } catch (_) {}
   }
 

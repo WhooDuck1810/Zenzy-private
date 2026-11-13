@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'data/session.dart';
 import 'ui/design/design.dart';
+import 'ui/design/phone_frame.dart';
 import 'ui/i18n.dart';
 import 'ui/nav.dart';
 
@@ -52,7 +53,7 @@ class _ZenzyAppState extends State<ZenzyApp> {
                 selectionHandleColor: Z.coral,
               ),
             ),
-            builder: DesignScale.wrap,
+            builder: (context, child) => PhoneFrame(child: Builder(builder: (context) => DesignScale.wrap(context, child))),
             onGenerateRoute: (s) => Nav.page(Nav.initial(s.name ?? '/')),
             onGenerateInitialRoutes: (name) => [Nav.page(Nav.initial(const String.fromEnvironment('START_ROUTE').isNotEmpty
                 ? const String.fromEnvironment('START_ROUTE')

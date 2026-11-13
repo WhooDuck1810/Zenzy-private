@@ -1,6 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { zPassword } from '../auth/auth.controller';
+import { zEmail, zPassword } from '../auth/auth.controller';
 import { AuthService } from '../auth/auth.service';
 import { CurrentUser, oid, parse, zUrl } from '../common/http';
 import { UserDoc } from '../core/types';
@@ -26,18 +26,27 @@ export class UsersController {
           display_name: z.string().trim().min(1).max(50),
           avatar_url: zUrl.nullable(),
           bio: z.string().trim().max(200),
+          email: zEmail.nullable(),
+          // Re-authentication, required only when the e-mail changes (it is the password-reset address).
+          current_password: z.string().min(1).max(128),
+          id_token: z.string().min(1),
         })
         .partial(),
       body,
     );
-    return this.users.updateProfile(user, dto);
+    const { current_password, id_token, ...patch } = dto;
+    return this.users.updateProfile(user, patch, { password: current_password, idToken: id_token });
   }
 
   @Put('me/password')
   @HttpCode(204)
   async changePassword(@CurrentUser() user: UserDoc, @Body() body: unknown): Promise<void> {
-    const dto = parse(z.object({ current_password: z.string().min(1), new_password: zPassword }), body);
-    await this.auth.changePassword(user._id, dto.current_password, dto.new_password);
+    const dto = parse(
+      // refresh_token (optional): the caller's own session, kept while every other session is signed out.
+      z.object({ current_password: z.string().min(1), new_password: zPassword, refresh_token: z.string().min(1).optional() }),
+      body,
+    );
+    await this.auth.changePassword(user._id, dto.current_password, dto.new_password, dto.refresh_token);
   }
 
   @Delete('me')

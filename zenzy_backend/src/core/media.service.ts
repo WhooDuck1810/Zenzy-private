@@ -69,6 +69,23 @@ export class MediaService {
     };
   }
 
+  /**
+   * Image links saved on profiles, posts and shops must point at this server's own media storage, so
+   * nobody can make other users' apps load a tracking image from an outside server (which would reveal
+   * their IP address). Google profile photos are also accepted. When no media URL is configured
+   * (development and tests) any http(s) link is accepted.
+   */
+  assertOwnMediaUrls(urls: Array<string | null | undefined>): void {
+    const bases = [this.config.mediaPublicBaseUrl, this.config.publicBaseUrl].filter(Boolean).map((b) => `${b}/media/`);
+    if (!bases.length) return;
+    const allowed = [...bases, 'https://lh3.googleusercontent.com/'];
+    for (const url of urls) {
+      if (url && !allowed.some((prefix) => url.startsWith(prefix))) {
+        throw Err.badRequest('INVALID_MEDIA_URL', 'Images must be uploaded through POST /uploads/sign');
+      }
+    }
+  }
+
   /** Stores a file uploaded with the fields from [signUpload] in the local media folder. */
   async storeLocal(fields: Record<string, string>, file: { buffer: Buffer; size: number } | undefined): Promise<void> {
     if (!this.localDir) throw Err.notFound();

@@ -47,7 +47,7 @@ export class NotificationsController {
 
   @Put('me/notification-settings')
   async putSettings(@CurrentUser() user: UserDoc, @Body() body: unknown) {
-    const dto = parse(z.record(z.enum(NOTIFICATION_TYPES), z.boolean()), body);
+    const dto = parse(z.partialRecord(z.enum(NOTIFICATION_TYPES), z.boolean()), body);
     const set: Record<string, boolean> = {};
     for (const [k, v] of Object.entries(dto)) set[`notification_settings.${k}`] = v;
     const updated = await this.db.users.findOneAndUpdate(

@@ -1,5 +1,5 @@
 import { Logger } from '@nestjs/common';
-import { OnGatewayConnection, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
+import { OnGatewayConnection, OnGatewayDisconnect, WebSocketGateway, WebSocketServer } from '@nestjs/websockets';
 import { ObjectId } from 'mongodb';
 import { Server, Socket } from 'socket.io';
 import { verifyAccessToken } from '../common/http';
@@ -15,7 +15,7 @@ const convRoom = (id: ObjectId | string) => `conv:${id.toString()}`;
  * services after the authorisation layer has decided who may receive them.
  */
 @WebSocketGateway({ cors: { origin: true, credentials: true } })
-export class RealtimeGateway implements OnGatewayConnection {
+export class RealtimeGateway implements OnGatewayConnection, OnGatewayDisconnect {
   private readonly log = new Logger('Realtime');
 
   @WebSocketServer()
@@ -41,10 +41,23 @@ export class RealtimeGateway implements OnGatewayConnection {
         .toArray();
       if (conversations.length) await client.join(conversations.map((c) => convRoom(c._id)));
       client.emit('connection:ready', { user_id: payload.sub });
+      // A socket must not outlive its access token: when the token expires the client is told and
+      // disconnected, and reconnects with a fresh token (so a suspension or sign-out also ends it).
+      if (payload.exp) {
+        const ms = Math.max(0, payload.exp * 1000 - Date.now());
+        client.data.expiryTimer = setTimeout(() => {
+          client.emit('connection:error', { code: 'TOKEN_EXPIRED', message: 'access token expired' });
+          client.disconnect(true);
+        }, ms);
+      }
     } catch (e) {
       client.emit('connection:error', { code: 'UNAUTHENTICATED', message: (e as Error).message });
       client.disconnect(true);
     }
+  }
+
+  handleDisconnect(client: Socket): void {
+    if (client.data?.expiryTimer) clearTimeout(client.data.expiryTimer);
   }
 
   emitToUser(userId: ObjectId, event: string, payload: unknown): void {

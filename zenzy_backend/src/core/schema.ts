@@ -21,6 +21,7 @@ export const COLLECTIONS: CollectionDef[] = [
     indexes: [
       { key: { username: 1 }, unique: true },
       { key: { google_id: 1 }, unique: true, partialFilterExpression: { google_id: { $type: 'string' } } },
+      { key: { email: 1 }, unique: true, partialFilterExpression: { email: { $type: 'string' } } },
     ],
     required: ['username', 'role', 'status', 'ghost_mode', 'location_sharing', 'date_of_birth'],
     enums: { role: ['USER', 'ADMIN'], status: ['ACTIVE', 'SUSPENDED'] },
@@ -146,6 +147,12 @@ export const COLLECTIONS: CollectionDef[] = [
     name: 'login_attempts',
     indexes: [{ key: { key: 1, created_at: 1 } }, { key: { created_at: 1 }, expireAfterSeconds: 900 }],
   },
+  {
+    // Forgot password: one pending 6-digit code per user, removed by TTL when it expires.
+    name: 'password_resets',
+    indexes: [{ key: { user_id: 1 }, unique: true }, { key: { expires_at: 1 }, expireAfterSeconds: 0 }],
+    required: ['user_id', 'code_hash', 'expires_at'],
+  },
 ];
 
 function validatorOf(def: CollectionDef): Record<string, unknown> | null {
@@ -168,6 +175,15 @@ export async function ensureSchema(db: MongoDb, log: (msg: string) => void = () 
         log(`could not update validator of ${def.name}: ${(e as Error).message}`);
       }
     }
-    if (def.indexes?.length) await db.collection(def.name).createIndexes(def.indexes);
+    if (def.indexes?.length) {
+      // A database shared with another deployment may already index the same keys with other options
+      // (name or uniqueness); MongoDB rejects a second index on the same keys, so keep what exists.
+      const coll = db.collection(def.name);
+      const present = new Set((await coll.indexes()).map((i) => JSON.stringify(i.key)));
+      const wanted = def.indexes.filter((i) => !present.has(JSON.stringify(i.key)));
+      const skipped = def.indexes.length - wanted.length;
+      if (skipped) log(`${def.name}: ${skipped} index(es) already exist with other options; left as they are`);
+      if (wanted.length) await coll.createIndexes(wanted);
+    }
   }
 }

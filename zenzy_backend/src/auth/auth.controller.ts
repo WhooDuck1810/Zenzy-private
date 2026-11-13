@@ -13,6 +13,8 @@ export const zUsername = z
 
 export const zPassword = z.string().min(8, 'must be at least 8 characters').max(128);
 
+export const zEmail = z.string().trim().toLowerCase().email('must be a valid e-mail').max(254);
+
 export const zDateOfBirth = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, 'must be YYYY-MM-DD')
@@ -26,8 +28,8 @@ export class AuthController {
   @Public()
   @Post('register')
   register(@Body() body: unknown) {
-    const dto = parse(z.object({ username: zUsername, password: zPassword, date_of_birth: zDateOfBirth }), body);
-    return this.auth.register(dto.username, dto.password, dto.date_of_birth);
+    const dto = parse(z.object({ username: zUsername, password: zPassword, date_of_birth: zDateOfBirth, email: zEmail.optional() }), body);
+    return this.auth.register(dto.username, dto.password, dto.date_of_birth, dto.email);
   }
 
   @Public()
@@ -38,12 +40,34 @@ export class AuthController {
     return this.auth.login(dto.username, dto.password, req.ip ?? 'unknown');
   }
 
+  /** Forgot password step 1: e-mail a 6-digit code to the account's address. */
+  @Public()
+  @Post('password/forgot')
+  @HttpCode(200)
+  forgotPassword(@Body() body: unknown, @Req() req: Request) {
+    const dto = parse(z.object({ login: z.string().trim().min(1).max(254) }), body);
+    return this.auth.forgotPassword(dto.login, req.ip ?? 'unknown');
+  }
+
+  /** Forgot password step 2: the code plus the new password; the old password is not needed. */
+  @Public()
+  @Post('password/reset')
+  @HttpCode(204)
+  async resetPassword(@Body() body: unknown, @Req() req: Request): Promise<void> {
+    const dto = parse(
+      z.object({ login: z.string().trim().min(1).max(254), code: z.string().regex(/^\d{6}$/, 'must be 6 digits'), new_password: zPassword }),
+      body,
+    );
+    await this.auth.resetPassword(dto.login, dto.code, dto.new_password, req.ip ?? 'unknown');
+  }
+
   @Public()
   @Post('google')
   @HttpCode(200)
   google(@Body() body: unknown) {
     const dto = parse(
-      z.object({ id_token: z.string().min(1), username: zUsername.optional(), date_of_birth: zDateOfBirth.optional() }),
+      // username is optional: without it the server derives one from the Google e-mail.
+      z.object({ id_token: z.string().min(1), username: zUsername.nullish(), date_of_birth: zDateOfBirth.nullish() }),
       body,
     );
     return this.auth.googleSignIn(dto.id_token, dto.username, dto.date_of_birth);

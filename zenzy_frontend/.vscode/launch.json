@@ -7,7 +7,8 @@
       "name": "Zenzy (emulator)",
       "request": "launch",
       "type": "dart",
-      "program": "lib/main.dart"
+      "program": "lib/main.dart",
+      "toolArgs": ["--dart-define=GOOGLE_WEB_CLIENT_ID=295741052942-88iii8ju97el1jaoik478jrtmqm21pva.apps.googleusercontent.com"]
     },
     {
       // Điện thoại thật, nối qua cáp USB hoặc gỡ lỗi không dây (Wi-Fi):
@@ -17,7 +18,10 @@
       "type": "dart",
       "program": "lib/main.dart",
       "preLaunchTask": "adb reverse 3100",
-      "toolArgs": ["--dart-define=API_BASE_URL=http://127.0.0.1:3100/v1"]
+      "toolArgs": [
+        "--dart-define=API_BASE_URL=http://127.0.0.1:3100/v1",
+        "--dart-define=GOOGLE_WEB_CLIENT_ID=295741052942-88iii8ju97el1jaoik478jrtmqm21pva.apps.googleusercontent.com"
+      ]
     },
     {
       // Server trên AWS (emulator hoặc điện thoại thật đều được, không cần adb reverse).
@@ -25,7 +29,11 @@
       "request": "launch",
       "type": "dart",
       "program": "lib/main.dart",
-      "toolArgs": ["--dart-define=API_BASE_URL=https://zenzy.dpdns.org/v1"]
+      // Đăng nhập Google: GOOGLE_WEB_CLIENT_ID là Web OAuth client ID ("Zenzy Web"), server phải có cùng ID trong GOOGLE_CLIENT_IDS.
+      "toolArgs": [
+        "--dart-define=API_BASE_URL=https://zenzy.dpdns.org/v1",
+        "--dart-define=GOOGLE_WEB_CLIENT_ID=295741052942-88iii8ju97el1jaoik478jrtmqm21pva.apps.googleusercontent.com"
+      ]
     }
   ]
 }
