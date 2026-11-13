@@ -1,0 +1,18 @@
+# App icon = the logo of the first screen (lib/ui/design/splash_design.dart): coral tile with a white map pin
+# inside a white rounded square. Sources in assets/icon/ are rendered at 1024 px.
+# Regenerate after changing them:  dart run flutter_launcher_icons
+flutter_launcher_icons:
+  android: "ic_launcher"
+  image_path: "assets/icon/icon.png"
+  min_sdk_android: 21
+  # Android 8+: navy background like the splash screen, logo inside the safe zone.
+  adaptive_icon_background: "#1A1B2F"
+  adaptive_icon_foreground: "assets/icon/icon_foreground.png"
+  # The foreground PNG already keeps the logo inside the safe zone, so no extra inset.
+  adaptive_icon_foreground_inset: 0
+  ios: false
+  web:
+    generate: true
+    image_path: "assets/icon/icon_maskable.png"
+    background_color: "#1A1B2F"
+    theme_color: "#FF5C5C"
