@@ -89,7 +89,9 @@ node -e "console.log(require('crypto').randomBytes(48).toString('base64url'))"
 | `JWT_SECRET` | ≥ 32 ký tự ngẫu nhiên; production bắt buộc |
 | `PORT` | Cổng (`.env.example`: 3100) |
 | `ACCESS_TOKEN_TTL_SECONDS`, `REFRESH_TOKEN_TTL_DAYS` | Thời hạn token (900 giây, 30 ngày) |
-| `GOOGLE_CLIENT_IDS` | Client ID được chấp nhận khi đăng nhập Google |
+| `GOOGLE_CLIENT_IDS` | Client ID được chấp nhận khi đăng nhập Google (Web client ID, cách nhau bằng dấu phẩy) |
+| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `MAIL_FROM` | Gửi email mã quên mật khẩu qua SMTP (Gmail App Password, SES SMTP, Brevo...). Trống: server dev ghi mã ra log và trả `dev_code`; production trả 503 `MAIL_NOT_CONFIGURED` |
+| `PASSWORD_RESET_TTL_MINUTES` | Mã quên mật khẩu có hiệu lực bao lâu (10 phút) |
 | `CORS_ORIGINS` | Origin trình duyệt được gọi (trang admin); app di động không cần |
 | `AWS_REGION`, `S3_BUCKET`, `MEDIA_PUBLIC_BASE_URL` | Upload ảnh lên S3 (để trống: lưu ảnh ra đĩa ở `media-local/`) |
 | `FCM_SERVICE_ACCOUNT_BASE64` | Push notification qua Firebase |
@@ -178,10 +180,35 @@ Chưa đăng nhập thì chỉ mở được `/`, `/login`, `/register`. Đã đ
 ### 3.7. Gửi bản demo
 
 ```bash
-flutter build apk --debug --dart-define=API_BASE_URL=https://zenzy.dpdns.org/v1
+flutter build apk --release --dart-define=API_BASE_URL=https://zenzy.dpdns.org/v1 --dart-define=GOOGLE_WEB_CLIENT_ID=<web-client-id>
 ```
 
-File: `zenzy_frontend/build/app/outputs/flutter-apk/app-debug.apk`, gửi qua Zalo/Drive là cài được. Bản này gọi server AWS.
+File: `zenzy_frontend/build/app/outputs/flutter-apk/app-release.apk` (thêm `--target-platform android-arm,android-arm64` để bỏ bản x86 cho emulator, nhẹ hơn). Bản này gọi server AWS. Bỏ `GOOGLE_WEB_CLIENT_ID` nếu chưa có.
+
+**Khoá ký release:** `android/key.properties` + `android/app/zenzy-release.jks` (không commit). Không có hai file này thì Gradle ký bằng debug key. **Sao lưu cả hai file** (Drive riêng, password manager): mất khoá thì máy đã cài APK không cập nhật được nữa, phải gỡ ra cài lại. Đăng nhập Google trên APK cần thêm SHA-1 của khoá này vào Android OAuth client (xem 5.3); lấy SHA-1 bằng `keytool -list -v -keystore android/app/zenzy-release.jks -alias zenzy`.
+
+### 3.8. Bản web và trang tải APK (https://zenzy.dpdns.org)
+
+Cùng tên miền với API, Caddy trên EC2 chia đường dẫn (`zenzy_backend/deploy/site/Caddyfile`):
+
+| Đường dẫn | Nội dung |
+|---|---|
+| `/` | Bản web Flutter: chỉ giao diện điện thoại; mở trên PC thì app nằm trong khung điện thoại ở giữa (`lib/ui/design/phone_frame.dart`). Dành cho người dùng iPhone. |
+| `/download/` | Trang tải APK (`deploy/site/download/index.html`), file `/download/zenzy.apk` với `Content-Type: application/vnd.android.package-archive` |
+| `/v1`, `/socket.io`, `/health`, `/admin`, `/media` | API như trước |
+
+Đưa bản mới lên (build web + APK, tải lên, cập nhật Caddy):
+
+```powershell
+powershell -ExecutionPolicy Bypass -File zenzy_backend\deploy\aws\deploy-site.ps1
+```
+
+Bản web gọi API ở cùng tên miền (`/v1`) nên không cần CORS cho API. Cần làm một lần:
+
+- Google Cloud Console → Web client → **Authorized JavaScript origins** thêm `https://zenzy.dpdns.org` (nút Google trên web).
+- Upload ảnh từ trình duyệt cần **CORS trên bucket S3** (đã có trong `zenzy-stack.yaml`, áp dụng bằng lệnh `aws cloudformation deploy` ở mục 8).
+
+Khác app Android: dữ liệu offline lưu trong localStorage của trình duyệt; xoá tài khoản Google trên web chưa hỗ trợ xác nhận lại bằng Google (dùng app Android).
 
 ---
 
@@ -275,10 +302,12 @@ Màn hình ──► LoadVM / Load (Loading · Ready · Failed) ──► Reposi
 
 ### 5.3. Đăng nhập và phiên
 
-- Đăng ký bằng **username** (3–30 ký tự `a-z 0-9 _ .`), mật khẩu ≥ 8 ký tự, ngày sinh; đăng nhập bằng username + mật khẩu.
+- Đăng ký bằng **username** (3–30 ký tự `a-z 0-9 _ .`), mật khẩu ≥ 8 ký tự, ngày sinh và **email** (bản Flutter bắt buộc; API vẫn cho phép bỏ trống để app Kotlin chạy được); đăng nhập bằng username + mật khẩu. Email sửa được ở *Edit Profile*.
+- **Quên mật khẩu:** ở màn đăng nhập bấm *Quên mật khẩu?* → nhập username hoặc email → server gửi **mã 6 số** về email (`POST /auth/password/forgot`, hiệu lực 10 phút, tối đa 3 lần/15 phút mỗi tài khoản; server trả lời giống nhau dù tài khoản có tồn tại hay không) → nhập mã + mật khẩu mới (`POST /auth/password/reset`), không cần mật khẩu cũ; mọi phiên cũ bị đăng xuất. Chống dò mã: 5 lần sai mỗi mã, 10 lần sai mỗi tài khoản trong 24 giờ, 20 lần thử mỗi IP trong 15 phút.
+- **Đổi email** ở *Edit Profile* phải nhập lại mật khẩu (tài khoản chỉ dùng Google: đăng nhập Google lại), vì email là nơi nhận mã quên mật khẩu. **Đổi mật khẩu** đăng xuất mọi máy khác, giữ phiên hiện tại. Khi server không có SMTP (local), mã được điền sẵn vào ô nhập để thử.
 - Token lưu mã hoá trên máy; mở lại app là vào thẳng bản đồ.
 - Sau khi đăng nhập: nối socket, đếm thông báo chưa đọc mỗi phút, bắt đầu đọc vị trí (nếu đã cho phép).
-- Nút "Continue with Google" báo chưa cấu hình (giống app Kotlin khi chưa có Web client ID).
+- **Đăng nhập Google** (`google_sign_in` 7, Credential Manager): cần `--dart-define=GOOGLE_WEB_CLIENT_ID=<Web client ID>` khi build và `GOOGLE_CLIENT_IDS` cùng giá trị ở server. Lần đầu server trả `PROFILE_REQUIRED` → màn chọn username + ngày sinh. Chưa có client ID thì nút báo chưa cấu hình. Tạo client ID ở Google Cloud Console → *APIs & Services → Credentials*: một **Android** client (package `com.zenzy.zenzy_frontend`, SHA-1 của keystore ký app) và một **Web** client (giá trị dùng cho app và server).
 
 ### 5.4. Bản đồ và vị trí
 
@@ -330,7 +359,7 @@ Server viết theo `Zenzy_Specification` (mục 2.3, 2.5, 3, 4, 5). Tài liệu 
 
 | Nhóm | Ví dụ |
 |---|---|
-| Auth & tài khoản | `POST /auth/register` `{username, password, date_of_birth}`, `POST /auth/login`, `/auth/google`, `/auth/refresh`, `/auth/logout`, `GET/PATCH /me` |
+| Auth & tài khoản | `POST /auth/register` `{username, password, date_of_birth, email?}`, `POST /auth/login`, `/auth/google`, `POST /auth/password/forgot` `{login}`, `POST /auth/password/reset` `{login, code, new_password}`, `/auth/refresh`, `/auth/logout`, `GET/PATCH /me` |
 | Vị trí & bản đồ | `GET/PUT /me/privacy`, `PUT /me/location`, `GET /map/nearby`, `GET /search` |
 | Bạn bè & chặn | `/friends`, `/friends/requests`, `/blocks` |
 | Sự kiện & live pin | `/events`, `/events/:id`, `/events/:id/requests`, `/events/:id/participants`, `/me/events` |
@@ -396,5 +425,5 @@ Dựng hạ tầng từ đầu (tài khoản AWS mới): [`zenzy_backend/docs/DE
 
 - **Thông báo hệ thống khi app chạy nền:** app Kotlin tự hiện notification Android khi có tin qua socket lúc app ở nền; bản Flutter chưa có (cần thêm `flutter_local_notifications`). Push FCM khi app đã đóng: cả hai bản đều chưa có (cần dự án Firebase).
 - **Xin quyền thông báo (Android 13+):** app Kotlin xin khi gửi lời mời kết bạn / xin tham gia; bản Flutter chưa xin vì chưa hiện notification.
-- **Đăng nhập Google:** cả hai bản đều chưa cấu hình client ID nên nút chỉ báo chưa cấu hình.
+- **Đăng nhập Google:** bản Flutter đã nối `google_sign_in`, chỉ còn thiếu client ID (xem 5.3). **Quên mật khẩu** qua email là tính năng thêm so với app Kotlin.
 - Chưa thử trên điện thoại thật; chưa thử upload ảnh với S3 thật (server local lưu ảnh ra đĩa).

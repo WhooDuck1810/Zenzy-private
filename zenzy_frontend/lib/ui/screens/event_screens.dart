@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart' show TimeOfDay, showDatePicker, showTimePicker;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -175,7 +176,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     Bx(
                       minH: 44,
                       align: Alignment.center,
-                      onTap: () => launchUrl(Uri.parse('geo:${e.latitude},${e.longitude}?q=${e.latitude},${e.longitude}')),
+                      // Trình duyệt không hiểu `geo:`, nên bản web mở Google Maps.
+                      onTap: () => launchUrl(Uri.parse(kIsWeb
+                          ? 'https://www.google.com/maps/dir/?api=1&destination=${e.latitude},${e.longitude}'
+                          : 'geo:${e.latitude},${e.longitude}?q=${e.latitude},${e.longitude}')),
                       child: const T('Directions', 11, Z.coral, w: semiBold),
                     ),
                   ], gap: 10, fill: true),

@@ -55,6 +55,7 @@ class Me {
     this.dateOfBirth = '',
     this.guardianConsent = false,
     this.hasPassword = true,
+    this.email,
     this.friendsCount = 0,
     this.eventsJoined = 0,
     this.postsCount = 0,
@@ -68,6 +69,8 @@ class Me {
   final String dateOfBirth;
   final bool guardianConsent;
   final bool hasPassword;
+  /// Email nhận mã quên mật khẩu; null nếu chưa thêm.
+  final String? email;
   final int friendsCount;
   final int eventsJoined;
   final int postsCount;
@@ -84,10 +87,20 @@ class Me {
         dateOfBirth: str(j['date_of_birth']),
         guardianConsent: boolOf(j['guardian_consent']),
         hasPassword: boolOf(j['has_password'], true),
+        email: strOrNull(j['email']),
         friendsCount: intOf(j['friends_count']),
         eventsJoined: intOf(j['events_joined']),
         postsCount: intOf(j['posts_count']),
       );
+}
+
+/// Kết quả `POST /auth/password/forgot`: thời hạn mã và (chỉ server dev, không có SMTP) mã để thử.
+/// Server trả cùng một câu trả lời dù tài khoản có tồn tại hay không, nên không có email đã che.
+class ResetCodeSent {
+  const ResetCodeSent(this.expiresIn, this.devCode);
+  final int expiresIn;
+  final String? devCode;
+  factory ResetCodeSent.fromJson(Json j) => ResetCodeSent(intOf(j['expires_in'], 600), strOrNull(j['dev_code']));
 }
 
 class AuthResponse {

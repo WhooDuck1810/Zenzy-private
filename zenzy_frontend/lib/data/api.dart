@@ -1,12 +1,11 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
+import 'local_files.dart';
 import 'models.dart';
 import 'token_store.dart';
 
@@ -152,39 +151,28 @@ class Api {
 
   // ---- bộ nhớ đệm offline -------------------------------------------------------------------
 
-  Directory? _cacheDir;
-
-  Future<Directory> _cache() async {
-    if (_cacheDir != null) return _cacheDir!;
-    final dir = Directory('${(await getApplicationSupportDirectory()).path}/api-cache');
-    if (!dir.existsSync()) dir.createSync(recursive: true);
-    return _cacheDir = dir;
-  }
-
-  Future<File> _cacheFile(String key) async {
+  String _cacheName(String key) {
     final safe = '${tokens.userId}_$key'.replaceAll(RegExp(r'[^A-Za-z0-9_.-]'), '_');
-    return File('${(await _cache()).path}/$safe.json');
+    return 'api-cache/$safe.json';
   }
 
   /// GET có bản sao trên máy: dữ liệu mới khi có mạng, bản lưu gần nhất (đánh dấu offline) khi không.
   Future<Fetched<T>> getCached<T>(String cacheKey, String path, T Function(Json) parse, [Map<String, dynamic>? query]) async {
-    final file = await _cacheFile(cacheKey);
+    final name = _cacheName(cacheKey);
     try {
       final json = await get(path, query);
-      unawaited(file.writeAsString(jsonEncode(json)).catchError((_) => file));
+      unawaited(Future(() => writeLocal(name, jsonEncode(json))).catchError((_) {}));
       return Fetched(parse(json));
     } on OfflineException {
-      if (!file.existsSync()) rethrow;
-      return Fetched(parse(asJson(jsonDecode(await file.readAsString()))), offline: true);
+      final saved = await readLocal(name).catchError((_) => null);
+      if (saved == null) rethrow;
+      return Fetched(parse(asJson(jsonDecode(saved))), offline: true);
     }
   }
 
   Future<void> clearCache() async {
     try {
-      final dir = await _cache();
-      for (final f in dir.listSync()) {
-        f.deleteSync();
-      }
+      await clearLocal('api-cache/');
     } catch (_) {}
   }
 

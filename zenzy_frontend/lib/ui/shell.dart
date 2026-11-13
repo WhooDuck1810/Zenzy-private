@@ -1,10 +1,9 @@
-import 'dart:typed_data';
 
 import 'package:flutter/widgets.dart';
-import 'package:flutter_image_compress/flutter_image_compress.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../data/session.dart';
+import '../platform/image_compress.dart';
 import 'components.dart';
 import 'design/bottom_nav.dart';
 import 'design/design.dart';
@@ -89,28 +88,13 @@ class OfflineAware extends StatelessWidget {
 
 // ---- ảnh (spec 3.2: nén còn tối đa 500 KB trước khi tải lên) -----------------------------------
 
-Future<Uint8List> compressImage(String path, {int maxBytes = 480 * 1024}) async {
-  var quality = 85;
-  var side = 1600;
-  while (true) {
-    final out = await FlutterImageCompress.compressWithFile(path, minWidth: side, minHeight: side, quality: quality);
-    if (out == null) throw Exception('Could not read the image');
-    if (out.length <= maxBytes || side < 300) return out;
-    if (quality > 45) {
-      quality -= 10;
-    } else {
-      side = (side * 0.8).round();
-    }
-  }
-}
-
 /// Mở thư viện ảnh, nén và tải ảnh đã chọn lên; trả về URL hoặc null nếu người dùng huỷ.
 /// Lỗi được báo qua [onError].
 Future<String?> pickAndUpload(String purpose, {void Function(String)? onError}) async {
   try {
     final file = await ImagePicker().pickImage(source: ImageSource.gallery);
     if (file == null) return null;
-    final bytes = await compressImage(file.path);
+    final bytes = await compressImage(file);
     return await app.api.upload(purpose, bytes);
   } catch (e) {
     (onError ?? toast)(errorText(e));

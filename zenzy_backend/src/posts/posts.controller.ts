@@ -47,6 +47,7 @@ export class PostsController {
         .refine((v) => v.text.length > 0 || v.photo_urls.length > 0, 'a post needs text or at least one photo'),
       body,
     );
+    this.media.assertOwnMediaUrls(dto.photo_urls);
     return this.idempotency.run(user._id, 'POST /posts', key, () => this.posts.create(user, dto));
   }
 

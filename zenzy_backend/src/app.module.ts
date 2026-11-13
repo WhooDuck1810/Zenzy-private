@@ -9,6 +9,7 @@ import { AccessService } from './core/access.service';
 import { AppConfig } from './core/config';
 import { Db } from './core/db';
 import { JobsService } from './core/jobs.service';
+import { MailService } from './core/mail.service';
 import { MediaService } from './core/media.service';
 import { RealtimeGateway } from './core/realtime.gateway';
 import { IdempotencyService, NotificationsService, PushService, TextModeration } from './core/support.services';
@@ -67,6 +68,7 @@ export class HealthController {
     PushService,
     NotificationsService,
     MediaService,
+    MailService,
     GoogleVerifier,
     AuthService,
     UsersService,

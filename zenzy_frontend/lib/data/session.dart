@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../core/config/env.dart';
+import 'google_auth.dart';
 import 'api.dart';
 import 'models.dart';
 import 'realtime.dart';
@@ -135,6 +136,7 @@ class Zenzy {
   }
 
   Future<void> logout() async {
+    await GoogleAuth.instance.signOut();
     final refresh = tokens.refresh;
     if (refresh != null) await auth.logout(refresh);
     await endSession();

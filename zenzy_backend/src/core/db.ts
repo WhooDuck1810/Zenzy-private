@@ -15,6 +15,7 @@ import {
   ReportDoc,
   ShopDoc,
   UserDoc,
+  PasswordResetDoc,
 } from './types';
 
 /** The only place that holds the MongoDB connection (NFR-15: no client ever connects to the database). */
@@ -47,6 +48,7 @@ export class Db implements OnModuleInit, OnModuleDestroy {
   auditLog: Collection<Document>;
   idempotencyKeys: Collection<Document>;
   loginAttempts: Collection<Document>;
+  passwordResets: Collection<PasswordResetDoc>;
 
   constructor(private readonly config: AppConfig) {}
 
@@ -78,6 +80,7 @@ export class Db implements OnModuleInit, OnModuleDestroy {
     this.auditLog = c('admin_audit_log');
     this.idempotencyKeys = c('idempotency_keys');
     this.loginAttempts = c('login_attempts');
+    this.passwordResets = c('password_resets');
     await ensureSchema(this.db, (m) => this.log.warn(m));
     this.log.log(`connected to database "${this.config.mongoDbName}"`);
   }

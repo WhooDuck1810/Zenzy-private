@@ -147,4 +147,16 @@ describe('Map, location sharing and Ghost Mode', () => {
     expect(s.body.items[0].distance_m).toBeGreaterThan(900);
     expect(s.body.items[0].distance_m).toBeLessThan(1500);
   });
+
+  it('closes a socket when its access token expires', async () => {
+    const jwt = await import('jsonwebtoken');
+    const u = await registerUser(ctx);
+    const shortLived = jwt.sign({ role: 'USER', typ: 'access' }, process.env.JWT_SECRET!, { algorithm: 'HS256', subject: u.id, expiresIn: 2 });
+    const socket = await connectSocket(ctx, { ...u, token: shortLived });
+    const expired = waitFor<{ code: string }>(socket, 'connection:error', () => true, 5000);
+    const gone = new Promise<void>((resolve) => socket.once('disconnect', () => resolve()));
+    expect((await expired).code).toBe('TOKEN_EXPIRED');
+    await gone;
+    socket.close();
+  });
 });

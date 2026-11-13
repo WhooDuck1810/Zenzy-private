@@ -1,6 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser, oid, parse, zDate, zLat, zLng, zUrl } from '../common/http';
+import { MediaService } from '../core/media.service';
 import { UserDoc } from '../core/types';
 import { ShopsService } from './shops.service';
 
@@ -40,7 +41,16 @@ const dealFields = {
 
 @Controller()
 export class ShopsController {
-  constructor(private readonly shops: ShopsService) {}
+  constructor(
+    private readonly shops: ShopsService,
+    private readonly media: MediaService,
+  ) {}
+
+  /** Cover and menu photos must be this server's own uploads (see MediaService.assertOwnMediaUrls). */
+  private checkPhotos(dto: { cover_url?: string | null; menu?: Array<{ photo_url?: string | null }> }) {
+    this.media.assertOwnMediaUrls([dto.cover_url, ...(dto.menu ?? []).map((m) => m.photo_url)]);
+    return dto;
+  }
 
   @Get('me/shops')
   mine(@CurrentUser() user: UserDoc) {
@@ -49,7 +59,9 @@ export class ShopsController {
 
   @Post('shops')
   create(@CurrentUser() user: UserDoc, @Body() body: unknown) {
-    return this.shops.create(user, parse(zCreateShop, body));
+    const dto = parse(zCreateShop, body);
+    this.checkPhotos(dto);
+    return this.shops.create(user, dto);
   }
 
   @Get('shops/:shop_id')
@@ -59,7 +71,9 @@ export class ShopsController {
 
   @Patch('shops/:shop_id')
   update(@CurrentUser() user: UserDoc, @Param('shop_id') shopId: string, @Body() body: unknown) {
-    return this.shops.update(user, oid(shopId), parse(zUpdateShop, body));
+    const dto = parse(zUpdateShop, body);
+    this.checkPhotos(dto);
+    return this.shops.update(user, oid(shopId), dto);
   }
 
   @Get('shops/:shop_id/deals')
