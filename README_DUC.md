@@ -61,6 +61,9 @@ File [`zenzy_backend/docs/openapi.yaml`](zenzy_backend/docs/openapi.yaml) mô t�
 - `npm run docs` rồi mở <http://localhost:8088> (Swagger UI, bấm **Authorize** để dán access token và gọi thử), hoặc
 - dán nội dung file vào <https://editor.swagger.io>, hoặc import file vào Postman.
 
+Bản Postman dựng sẵn (85 API, có body mẫu, tự truyền token và id): [`zenzy_backend/docs/postman/`](zenzy_backend/docs/postman/README.md).
+Gửi cho người làm UI hai file: `docs/openapi.yaml` và `docs/postman/zenzy.postman_collection.json`. Sinh lại bằng `npm run docs:postman` (trong `zenzy_backend`).
+
 Test `test/openapi.e2e-spec.ts` so file này với các route thật của server, nên thêm hay đổi API mà quên sửa file
 thì `npm test` sẽ báo lỗi.
 
@@ -405,7 +408,7 @@ flutter build apk --debug
 cd zenzy_backend
 npm run typecheck
 npm run lint
-npm test          # 70 test e2e cho toàn bộ API, ~1 phút; lần đầu tải MongoDB (~100 MB)
+npm test          # 73 test e2e cho toàn bộ API, ~1 phút; lần đầu tải MongoDB (~100 MB)
 npm run build
 docker build -t zenzy-api .
 ```
