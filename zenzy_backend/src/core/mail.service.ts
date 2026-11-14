@@ -50,4 +50,35 @@ export class MailService {
       `</div>`;
     await this.send(to, subject, text, html);
   }
+
+  /** The 6-digit code that confirms the e-mail of a new account. */
+  async sendSignupCode(to: string, code: string, minutes: number): Promise<void> {
+    const subject = `${code} là mã xác minh tài khoản Zenzy của bạn`;
+    const text =
+      `Mã xác minh email Zenzy của bạn là: ${code}\n\n` +
+      `Nhập mã này trong ứng dụng để hoàn tất tạo tài khoản. Mã có hiệu lực trong ${minutes} phút. ` +
+      `Nếu bạn không đăng ký Zenzy, hãy bỏ qua email này.\n\n` +
+      `Your Zenzy verification code is ${code}. It expires in ${minutes} minutes.`;
+    const html =
+      `<div style="font-family:Inter,Arial,sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#1E1B4B">` +
+      `<h2 style="margin:0 0 12px;color:#FF6B6B">Zenzy</h2>` +
+      `<p>Mã xác minh email của bạn là:</p>` +
+      `<p style="font-size:32px;font-weight:700;letter-spacing:8px;margin:16px 0">${code}</p>` +
+      `<p style="color:#6B7280">Nhập mã này trong ứng dụng để hoàn tất tạo tài khoản. Mã có hiệu lực trong ${minutes} phút. ` +
+      `Nếu bạn không đăng ký Zenzy, hãy bỏ qua email này.</p>` +
+      `</div>`;
+    await this.send(to, subject, text, html);
+  }
+
+  /** Security alert to the administrator (plain text; every value is shown as data). */
+  async sendAdminAlert(to: string, subject: string, lines: string[]): Promise<void> {
+    const text = lines.join('\n');
+    const esc = (v: string) => v.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+    const html =
+      `<div style="font-family:Inter,Arial,sans-serif;max-width:560px;margin:0 auto;padding:24px;color:#1E1B4B">` +
+      `<h2 style="margin:0 0 12px;color:#FF6B6B">Zenzy security alert</h2>` +
+      lines.map((l) => `<p style="margin:4px 0">${esc(l)}</p>`).join('') +
+      `</div>`;
+    await this.send(to, `[Zenzy] ${subject}`, text, html);
+  }
 }

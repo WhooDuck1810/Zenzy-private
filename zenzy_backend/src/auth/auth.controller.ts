@@ -25,11 +25,30 @@ export const zDateOfBirth = z
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
 
+  /** Sign-up step 1: e-mails a 6-digit code. The account is created by POST /auth/register/verify. */
   @Public()
   @Post('register')
-  register(@Body() body: unknown) {
-    const dto = parse(z.object({ username: zUsername, password: zPassword, date_of_birth: zDateOfBirth, email: zEmail.optional() }), body);
-    return this.auth.register(dto.username, dto.password, dto.date_of_birth, dto.email);
+  @HttpCode(202)
+  register(@Body() body: unknown, @Req() req: Request) {
+    const dto = parse(z.object({ username: zUsername, password: zPassword, date_of_birth: zDateOfBirth, email: zEmail }), body);
+    return this.auth.register(dto.username, dto.password, dto.date_of_birth, dto.email, req.ip ?? 'unknown');
+  }
+
+  /** Sign-up step 2: the code from the e-mail creates the account and returns its tokens. */
+  @Public()
+  @Post('register/verify')
+  verifySignup(@Body() body: unknown, @Req() req: Request) {
+    const dto = parse(z.object({ email: zEmail, code: z.string().regex(/^\d{6}$/, 'must be 6 digits') }), body);
+    return this.auth.verifySignup(dto.email, dto.code, req.ip ?? 'unknown');
+  }
+
+  /** Sends a new sign-up code to the address of a pending sign-up. */
+  @Public()
+  @Post('register/resend')
+  @HttpCode(202)
+  resendSignupCode(@Body() body: unknown, @Req() req: Request) {
+    const dto = parse(z.object({ email: zEmail }), body);
+    return this.auth.resendSignupCode(dto.email, req.ip ?? 'unknown');
   }
 
   @Public()

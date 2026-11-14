@@ -32,6 +32,7 @@ export const COLLECTIONS: CollectionDef[] = [
     indexes: [
       { key: { token_hash: 1 }, unique: true },
       { key: { user_id: 1 } },
+      { key: { family_id: 1 } },
       { key: { expires_at: 1 }, expireAfterSeconds: 0 },
     ],
     required: ['user_id', 'token_hash', 'expires_at'],
@@ -152,6 +153,39 @@ export const COLLECTIONS: CollectionDef[] = [
     name: 'password_resets',
     indexes: [{ key: { user_id: 1 }, unique: true }, { key: { expires_at: 1 }, expireAfterSeconds: 0 }],
     required: ['user_id', 'code_hash', 'expires_at'],
+  },
+  {
+    // E-mail verification of a new account: one pending sign-up per address, removed after 24 hours.
+    name: 'pending_signups',
+    indexes: [{ key: { email: 1 }, unique: true }, { key: { expires_at: 1 }, expireAfterSeconds: 0 }],
+    required: ['email', 'username', 'password_hash', 'code_hash', 'expires_at'],
+  },
+  {
+    // IPs blocked from the admin sign-in or the download page; removed when the block ends.
+    name: 'ip_blocks',
+    indexes: [{ key: { ip: 1, scope: 1 }, unique: true }, { key: { until: 1 }, expireAfterSeconds: 0 }],
+    required: ['ip', 'scope', 'until'],
+    enums: { scope: ['ADMIN', 'DOWNLOAD'] },
+  },
+  {
+    // Failed admin sign-ins and download passwords per IP, kept 24 hours.
+    name: 'security_failures',
+    indexes: [{ key: { scope: 1, ip: 1, created_at: 1 } }, { key: { created_at: 1 }, expireAfterSeconds: 86400 }],
+  },
+  {
+    // Request counters for rate limits (one row per bucket, caller and time window).
+    name: 'rate_counters',
+    indexes: [{ key: { expires_at: 1 }, expireAfterSeconds: 0 }],
+  },
+  {
+    // Strangers' profiles opened in the last hour (scraping detection).
+    name: 'profile_views',
+    indexes: [{ key: { viewer_id: 1, target_id: 1 }, unique: true }, { key: { created_at: 1 }, expireAfterSeconds: 3600 }],
+  },
+  {
+    // Last map / NEARBY search centre per user (location probing); dropped after a day without searches.
+    name: 'search_centers',
+    indexes: [{ key: { at: 1 }, expireAfterSeconds: 86400 }],
   },
 ];
 

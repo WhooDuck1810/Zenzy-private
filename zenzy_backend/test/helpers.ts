@@ -1,4 +1,5 @@
 import { INestApplication } from '@nestjs/common';
+import * as bcrypt from 'bcryptjs';
 import { randomBytes } from 'crypto';
 import { AddressInfo } from 'net';
 import { io, Socket } from 'socket.io-client';
@@ -31,6 +32,12 @@ export async function startApp(): Promise<TestContext> {
   process.env.BCRYPT_ROUNDS = '4';
   process.env.BANNED_KEYWORD_CACHE_MS = '0';
   process.env.JWT_SECRET = 'test-secret-test-secret-test-secret-123456';
+  process.env.SIGNUP_IP_LIMIT = '100000';
+  // Every request comes from 127.0.0.1: rate limits are raised; the anti-scraping tests lower them again.
+  process.env.RATE_LIMIT_SCALE = '1000';
+  process.env.GEO_JUMPS_PER_HOUR = '100000';
+  process.env.DOWNLOAD_USER = 'tester';
+  process.env.DOWNLOAD_PASSWORD_HASH_B64 = Buffer.from(bcrypt.hashSync('download-pass', 4)).toString('base64');
   // Local-disk uploads are off unless a test turns them on (it then sets MEDIA_LOCAL_DIR itself).
   if (process.env.MEDIA_LOCAL_DIR === undefined) process.env.MEDIA_LOCAL_DIR = '';
 
@@ -55,9 +62,22 @@ export async function stopApp(ctx: TestContext): Promise<void> {
 
 let counter = 0;
 
+/**
+ * Sign-up with e-mail verification: step 1 returns the code as dev_code (no SMTP in the tests),
+ * step 2 confirms it and returns the tokens.
+ */
+export async function signUp(
+  ctx: TestContext,
+  body: { username: string; password: string; date_of_birth: string; email?: string },
+): Promise<request.Response> {
+  const email = body.email ?? `${body.username.replace(/[^a-z0-9]/gi, '')}.${randomBytes(3).toString('hex')}@example.com`;
+  const step1 = await ctx.http().post('/v1/auth/register').send({ ...body, email }).expect(202);
+  return ctx.http().post('/v1/auth/register/verify').send({ email, code: step1.body.dev_code }).expect(201);
+}
+
 export async function registerUser(ctx: TestContext, name?: string, dob = '2000-05-01'): Promise<TestUser> {
   const username = (name ?? `user${++counter}_${randomBytes(2).toString('hex')}`).toLowerCase();
-  const res = await ctx.http().post('/v1/auth/register').send({ username, password: 'password123', date_of_birth: dob }).expect(201);
+  const res = await signUp(ctx, { username, password: 'password123', date_of_birth: dob });
   return { id: res.body.user.id, username, token: res.body.tokens.access_token, refresh: res.body.tokens.refresh_token };
 }
 

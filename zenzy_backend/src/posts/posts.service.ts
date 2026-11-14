@@ -18,11 +18,19 @@ export class PostsService {
   private async present(viewer: UserDoc, posts: PostDoc[]) {
     if (!posts.length) return [];
     const ids = posts.map((p) => p._id);
-    const [authors, likes, saves] = await Promise.all([
+    const [authors, likes, saves, friends] = await Promise.all([
       this.db.users.find({ _id: { $in: posts.map((p) => p.author_id) } }).toArray(),
       this.db.postLikes.find({ user_id: viewer._id, post_id: { $in: ids } }).toArray(),
       this.db.savedPosts.find({ user_id: viewer._id, post_id: { $in: ids } }).toArray(),
+      this.access.friendIds(viewer._id),
     ]);
+    // Anti-scraping: people who are not the author's friends see the post's position rounded to ~100 m.
+    const close = new Set([viewer._id, ...friends].map((id) => id.toHexString()));
+    const coord = (p: PostDoc, i: 0 | 1) => {
+      if (!p.loc) return null;
+      const v = p.loc.coordinates[i];
+      return close.has(p.author_id.toHexString()) ? v : Math.round(v * 1000) / 1000;
+    };
     const authorById = new Map(authors.map((u) => [u._id.toHexString(), u]));
     const liked = new Set(likes.map((l) => l.post_id.toHexString()));
     const saved = new Set(saves.map((s) => s.post_id.toHexString()));
@@ -32,8 +40,8 @@ export class PostsService {
       text: p.text,
       photo_urls: p.photos,
       place_name: p.place_name,
-      latitude: p.loc ? p.loc.coordinates[1] : null,
-      longitude: p.loc ? p.loc.coordinates[0] : null,
+      latitude: coord(p, 1),
+      longitude: coord(p, 0),
       like_count: p.like_count,
       comment_count: p.comment_count,
       liked_by_me: liked.has(p._id.toHexString()),

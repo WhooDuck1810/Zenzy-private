@@ -142,6 +142,22 @@ describe('Reports, auto-hide and admin moderation', () => {
     expect(await ctx.db.auditLog.countDocuments({ target_id: new ObjectId(shop.id) })).toBe(2);
   });
 
+  it('reports never hide a shop on their own: only an admin hides it', async () => {
+    const owner = await registerUser(ctx);
+    const shop = (await ctx.http().post('/v1/shops').set(auth(owner)).send({ name: 'Corner Cafe', address: '1 Le Loi', ...PLACES.benThanh }).expect(201)).body;
+    await ctx.http().patch(`/v1/admin/shops/${shop.id}`).set(auth(admin)).send({ decision: 'APPROVE' }).expect(200);
+    for (const u of [r1, r2, r3]) expect((await report(u, 'SHOP', shop.id).expect(201)).body.hidden).toBe(false);
+    expect((await ctx.db.shops.findOne({ _id: new ObjectId(shop.id) }))!.hidden).toBe(false);
+    await ctx.http().get(`/v1/shops/${shop.id}`).set(auth(r1)).expect(200);
+
+    // the reports wait in the admin queue; the admin decides
+    const queue = await ctx.http().get('/v1/admin/reports').set(auth(admin)).expect(200);
+    const item = queue.body.items.find((i: any) => i.target_id === shop.id);
+    expect(item.report_count).toBe(3);
+    await ctx.http().patch(`/v1/admin/reports/${item.report_id}`).set(auth(admin)).send({ action: 'REMOVE', reason: 'Fake shop' }).expect(200);
+    await ctx.http().get(`/v1/shops/${shop.id}`).set(auth(r1)).expect(404);
+  });
+
   it('the API offers no way to change or delete audit entries (BR-07)', async () => {
     const before = await ctx.db.auditLog.countDocuments();
     for (const path of ['/v1/admin/audit-log', '/v1/admin/audit']) {

@@ -41,6 +41,29 @@ App Kotlin và app Flutter dùng chung một server.
 - **Docker Desktop**: chạy MongoDB trên máy khi phát triển, và build image để deploy.
 - Để deploy: **AWS CLI v2** đã `aws configure`, quyền vào stack CloudFormation `zenzy` ở `ap-southeast-1`.
 
+### Cài mọi thứ bằng một lệnh
+
+Sau khi clone, đứng ở thư mục gốc của repo và chạy:
+
+```bash
+npm install
+```
+
+Lệnh này (script `scripts/setup.js`) cài package của server (`zenzy_backend`), chạy `flutter pub get` cho app
+(`zenzy_frontend`) và tạo `zenzy_backend/.env` từ `.env.example` nếu chưa có. Không cần vào từng thư mục để cài.
+Chạy lại bất cứ lúc nào bằng `npm run setup`. Các lệnh tắt khác ở thư mục gốc: `npm run server`, `npm test`,
+`npm run check` (typecheck + lint + test + `flutter analyze`), `npm run docs`.
+
+### Tài liệu API cho người làm UI / frontend (Swagger)
+
+File [`zenzy_backend/docs/openapi.yaml`](zenzy_backend/docs/openapi.yaml) mô tả toàn bộ API (OpenAPI 3.0). Cách xem:
+
+- `npm run docs` rồi mở <http://localhost:8088> (Swagger UI, bấm **Authorize** để dán access token và gọi thử), hoặc
+- dán nội dung file vào <https://editor.swagger.io>, hoặc import file vào Postman.
+
+Test `test/openapi.e2e-spec.ts` so file này với các route thật của server, nên thêm hay đổi API mà quên sửa file
+thì `npm test` sẽ báo lỗi.
+
 ---
 
 ## 2. Chạy server
@@ -48,9 +71,8 @@ App Kotlin và app Flutter dùng chung một server.
 ### 2.1. Chạy trên máy (dùng MongoDB trên máy, không đụng dữ liệu thật)
 
 ```bash
-cd zenzy_backend
-npm install
-cp .env.example .env                                     # rồi đặt JWT_SECRET (≥ 32 ký tự)
+npm install                                              # ở thư mục gốc, một lần (xem mục 1)
+cd zenzy_backend                                         # rồi đặt JWT_SECRET (≥ 32 ký tự) trong .env
 docker compose -f docker-compose.dev.yml up -d --wait    # MongoDB 7 dạng replica set
 npm run start:dev                                        # http://localhost:3100/v1
 ```
@@ -106,8 +128,7 @@ Danh sách đầy đủ: [`zenzy_backend/README.md`](zenzy_backend/README.md). `
 ### 3.1. Lần đầu
 
 ```bash
-cd zenzy_frontend
-flutter pub get
+npm install          # ở thư mục gốc, nếu chưa chạy (đã gồm flutter pub get)
 ```
 
 ### 3.2. Từ VS Code (giống nút Run của Android Studio)
@@ -384,7 +405,7 @@ flutter build apk --debug
 cd zenzy_backend
 npm run typecheck
 npm run lint
-npm test          # 45 test e2e, ~1 phút; lần đầu tải MongoDB (~100 MB)
+npm test          # 70 test e2e cho toàn bộ API, ~1 phút; lần đầu tải MongoDB (~100 MB)
 npm run build
 docker build -t zenzy-api .
 ```

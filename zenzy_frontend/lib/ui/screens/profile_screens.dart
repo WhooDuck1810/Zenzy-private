@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/widgets.dart';
 
 import '../../data/google_auth.dart';
-import '../../data/api.dart' show online;
+import '../../data/api.dart' show ApiException, online;
 import '../../data/models.dart';
 import '../../data/realtime.dart';
 import '../../data/session.dart';
@@ -694,7 +694,7 @@ class _FriendsPageState extends State<FriendsPage> {
   void _search(String v) {
     q = v.toLowerCase();
     _debounce?.cancel();
-    if (q.trim().isEmpty) {
+    if (q.trim().length < 3) {
       setState(() => results = []);
       return;
     }
@@ -702,8 +702,9 @@ class _FriendsPageState extends State<FriendsPage> {
       List<UserProfile> r;
       try {
         r = await app.users.search(q.trim());
-      } catch (_) {
+      } catch (e) {
         r = [];
+        if (e is ApiException && e.status == 429) toast(errorText(e));
       }
       if (mounted) setState(() => results = r);
     });
@@ -786,7 +787,10 @@ class _FriendsPageState extends State<FriendsPage> {
 
   Widget _find() => Col([
         Padding(padding: const EdgeInsets.all(16), child: Field(q, _search, 'Search by username', icon: 's03/search', maxLength: 30)),
-        if (q.trim().isNotEmpty && results.isEmpty) EmptyState('No results', tr('Check the username and try again.'), icon: 's03/search'),
+        if (q.trim().isNotEmpty && q.trim().length < 3)
+          T(tr('Type at least 3 characters of the username'), 12, Z.secondary)
+        else if (q.trim().isNotEmpty && results.isEmpty)
+          EmptyState('No results', tr('Check the username and try again.'), icon: 's03/search'),
         Expanded(
           child: ListView(padding: EdgeInsets.zero, children: [
             for (final u in results)

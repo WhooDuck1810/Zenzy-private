@@ -1,6 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import * as bcrypt from 'bcryptjs';
-import { createHash, randomBytes, randomInt } from 'crypto';
+import { createHash, randomBytes, randomInt, randomUUID } from 'crypto';
 import { OAuth2Client } from 'google-auth-library';
 import * as jwt from 'jsonwebtoken';
 import { ObjectId } from 'mongodb';
@@ -8,7 +8,7 @@ import { ApiError, Err, iso } from '../common/http';
 import { AppConfig } from '../core/config';
 import { MailService } from '../core/mail.service';
 import { Db, isDuplicateKey } from '../core/db';
-import { NOTIFICATION_TYPES, UserDoc } from '../core/types';
+import { LoginFailures, NOTIFICATION_TYPES, UserDoc } from '../core/types';
 
 export interface GoogleIdentity {
   sub: string;
@@ -37,7 +37,22 @@ export class GoogleVerifier {
   }
 }
 
-const MAX_FAILED_LOGINS = 5; // NFR-08: per account and per IP, per 15 minutes
+/** Failed logins allowed per IP every 15 minutes (any username), against password spraying. */
+const MAX_FAILED_LOGINS_PER_IP = 30;
+/** Wrong passwords in a row on one account -> how long it is locked (seconds). */
+const LOGIN_LOCK_STEPS: Array<[failures: number, seconds: number]> = [
+  [5, 60],
+  [10, 300],
+  [15, 600],
+];
+/** From this many wrong passwords in a row the account can only sign in again after a password reset. */
+const LOGIN_RESET_REQUIRED_AT = 20;
+/** Failures older than this no longer count. */
+const LOGIN_FAILURE_MEMORY_MS = 24 * 3600_000;
+/** A used refresh token presented again within this time is a race of the same client, not a theft. */
+const REFRESH_REUSE_GRACE_MS = 10_000;
+/** Same cost as real hashes, so an unknown username takes as long as a wrong password. */
+const DUMMY_HASH = '$2a$10$CwTycUXWue0Thq9StjUM0uJ8Z8W5f2T1p9o9m1S8u5l0W5p0Yq7dK';
 /** Wrong password-reset codes allowed per account in RESET_FAILURE_WINDOW_MS (about 10 in a million). */
 const RESET_MAX_FAILURES = 10;
 const RESET_FAILURE_WINDOW_MS = 24 * 3600_000;
@@ -64,6 +79,7 @@ export function privacyOf(u: UserDoc) {
     precise: s.precise,
     hidden_from: s.hidden_from.map((id) => id.toHexString()),
     guardian_consent_required: needsGuardianConsent(u),
+    discoverable: u.discoverable !== false,
   };
 }
 
@@ -106,7 +122,7 @@ export class AuthService {
   }
 
   /** Issues a 15-minute access token and a 30-day refresh token; only the refresh token's hash is stored. */
-  async issueTokens(user: UserDoc) {
+  async issueTokens(user: UserDoc, familyId: string = randomUUID()) {
     const access_token = jwt.sign({ role: user.role, typ: 'access' }, this.config.jwtSecret, {
       algorithm: 'HS256',
       subject: user._id.toHexString(),
@@ -116,6 +132,8 @@ export class AuthService {
     await this.db.refreshTokens.insertOne({
       user_id: user._id,
       token_hash: this.hashToken(refresh_token),
+      family_id: familyId,
+      used_at: null,
       expires_at: new Date(Date.now() + this.config.refreshTtlDays * 86400_000),
       created_at: new Date(),
     });
@@ -163,36 +181,168 @@ export class AuthService {
     }
   }
 
-  async register(username: string, password: string, dateOfBirth: Date, email?: string) {
+  private sixDigitCode(): string {
+    return String(randomInt(0, 1_000_000)).padStart(6, '0');
+  }
+
+  private async assertAvailable(username: string, email: string): Promise<void> {
     if (await this.db.users.countDocuments({ username }, { limit: 1 })) {
       throw Err.conflict('USERNAME_TAKEN', 'This username is already in use');
     }
-    if (email && (await this.db.users.countDocuments({ email }, { limit: 1 }))) {
+    if (await this.db.users.countDocuments({ email }, { limit: 1 })) {
       throw Err.conflict('EMAIL_TAKEN', 'This e-mail is already linked to another account');
     }
-    const user = this.newUser(username, dateOfBirth, email ? { email } : {});
-    await this.insertUser(user, await bcrypt.hash(password, this.config.bcryptRounds));
+  }
+
+  private async deliverSignupCode(email: string, username: string, code: string) {
+    const minutes = this.config.signupCodeTtlMinutes;
+    const answer: { verification_required: true; email: string; expires_in: number; dev_code?: string } = {
+      verification_required: true,
+      email,
+      expires_in: minutes * 60,
+    };
+    if (this.mail.configured) {
+      await this.mail.sendSignupCode(email, code, minutes);
+      return answer;
+    }
+    this.log.warn(`SMTP not configured - sign-up code for ${username}: ${code}`);
+    return { ...answer, dev_code: code };
+  }
+
+  /**
+   * Sign-up step 1: checks the username and e-mail, keeps the sign-up aside and e-mails a 6-digit code.
+   * No account exists until the code is confirmed (step 2), so nobody can hold a username or an
+   * address they do not own. Limited to SIGNUP_IP_LIMIT (5) sign-ups per IP every 15 minutes.
+   */
+  async register(username: string, password: string, dateOfBirth: Date, email: string, ip = 'unknown') {
+    await this.limitRequests([`signup:ip:${ip}`], this.config.signupIpLimit, 15 * 60_000, 'Too many sign-ups from this network; try again later');
+    if (!this.mail.configured && this.config.nodeEnv === 'production') {
+      throw new ApiError(503, 'MAIL_NOT_CONFIGURED', 'E-mail sending is not configured on this server');
+    }
+    await this.assertAvailable(username, email);
+    const code = this.sixDigitCode();
+    const now = new Date();
+    await this.db.pendingSignups.replaceOne(
+      { email },
+      {
+        email,
+        username,
+        password_hash: await bcrypt.hash(password, this.config.bcryptRounds),
+        date_of_birth: dateOfBirth,
+        code_hash: this.hashToken(code),
+        code_expires_at: new Date(now.getTime() + this.config.signupCodeTtlMinutes * 60_000),
+        attempts: 0,
+        expires_at: new Date(now.getTime() + 24 * 3600_000),
+        created_at: now,
+      },
+      { upsert: true },
+    );
+    return this.deliverSignupCode(email, username, code);
+  }
+
+  /** Sends a new code for a pending sign-up (3 per address, 10 per IP every 15 minutes). Same answer when there is none. */
+  async resendSignupCode(email: string, ip = 'unknown') {
+    await this.limitRequests([`signup:resend:ip:${ip}`], 10, 15 * 60_000);
+    const minutes = this.config.signupCodeTtlMinutes;
+    const pending = await this.db.pendingSignups.findOne({ email });
+    if (!pending) return { verification_required: true as const, email, expires_in: minutes * 60 };
+    await this.limitRequests([`signup:resend:${email}`], 3, 15 * 60_000);
+    const code = this.sixDigitCode();
+    await this.db.pendingSignups.updateOne(
+      { _id: pending._id },
+      { $set: { code_hash: this.hashToken(code), code_expires_at: new Date(Date.now() + minutes * 60_000), attempts: 0 } },
+    );
+    return this.deliverSignupCode(email, pending.username, code);
+  }
+
+  /**
+   * Sign-up step 2: the 6-digit code creates the account and signs it in. Five wrong codes discard the
+   * sign-up (the user registers again); at most 4 x SIGNUP_IP_LIMIT tries per IP every 15 minutes.
+   */
+  async verifySignup(email: string, code: string, ip = 'unknown') {
+    await this.limitRequests([`signup:try:ip:${ip}`], this.config.signupIpLimit * 4, 15 * 60_000);
+    const invalid = () => Err.badRequest('INVALID_VERIFICATION_CODE', 'The code is wrong or has expired; request a new one');
+    const pending = await this.db.pendingSignups.findOne({ email });
+    if (!pending || pending.code_expires_at <= new Date()) throw invalid();
+    if (pending.code_hash !== this.hashToken(code)) {
+      if (pending.attempts + 1 >= 5) {
+        await this.db.pendingSignups.deleteOne({ _id: pending._id });
+        throw Err.badRequest('SIGNUP_EXPIRED', 'Too many wrong codes; please sign up again');
+      }
+      await this.db.pendingSignups.updateOne({ _id: pending._id }, { $inc: { attempts: 1 } });
+      throw invalid();
+    }
+    // Someone may have taken the username (or the e-mail through Google) since step 1.
+    try {
+      await this.assertAvailable(pending.username, email);
+    } catch (e) {
+      await this.db.pendingSignups.deleteOne({ _id: pending._id });
+      throw e;
+    }
+    const user = this.newUser(pending.username, pending.date_of_birth, { email });
+    await this.insertUser(user, pending.password_hash);
+    await this.db.pendingSignups.deleteOne({ _id: pending._id });
     return { user: selfUser(user, true), tokens: await this.issueTokens(user) };
   }
 
-  async login(username: string, password: string, ip: string) {
-    const keys = [`acct:${username}`, `ip:${ip}`];
-    const since = new Date(Date.now() - 15 * 60_000);
-    for (const key of keys) {
-      const n = await this.db.loginAttempts.countDocuments({ key, created_at: { $gt: since } });
-      if (n >= MAX_FAILED_LOGINS) throw Err.tooMany('Too many failed logins; try again in 15 minutes');
+  /** Lock state after one more wrong password (see LOGIN_LOCK_STEPS). */
+  private nextFailures(previous: LoginFailures | undefined, now: Date): LoginFailures {
+    const recent = !!previous && now.getTime() - previous.last_at.getTime() < LOGIN_FAILURE_MEMORY_MS;
+    const count = (recent ? previous!.count : 0) + 1;
+    const step = LOGIN_LOCK_STEPS.find(([n]) => count === n);
+    return {
+      count,
+      last_at: now,
+      locked_until: step ? new Date(now.getTime() + step[1] * 1000) : null,
+      reset_required: count >= LOGIN_RESET_REQUIRED_AT,
+    };
+  }
+
+  private lockError(f: LoginFailures, now: Date): ApiError | null {
+    if (f.reset_required) {
+      return Err.forbidden(
+        'PASSWORD_RESET_REQUIRED',
+        'Too many wrong passwords. Use "Forgot password" to set a new password before signing in.',
+      );
     }
+    if (f.locked_until && f.locked_until > now) {
+      const seconds = Math.ceil((f.locked_until.getTime() - now.getTime()) / 1000);
+      return new ApiError(429, 'ACCOUNT_LOCKED', `Too many wrong passwords. Try again in ${seconds} seconds.`, { retry_after: seconds });
+    }
+    return null;
+  }
+
+  /**
+   * Password sign-in for the app. Wrong passwords in a row lock the account for 1, 5 and 10 minutes
+   * (after 5, 10 and 15), and after 20 only "forgot password" unlocks it. Admin accounts cannot sign in
+   * here: they use the admin web page (AdminAuthService), which blocks an IP after 3 wrong passwords.
+   */
+  async login(username: string, password: string, ip: string) {
+    const ipKey = `ip:${ip}`;
+    const since = new Date(Date.now() - 15 * 60_000);
+    if ((await this.db.loginAttempts.countDocuments({ key: ipKey, created_at: { $gt: since } })) >= MAX_FAILED_LOGINS_PER_IP) {
+      throw Err.tooMany('Too many failed logins from this network; try again in 15 minutes');
+    }
+    const now = new Date();
     const user = await this.db.users.findOne({ username });
-    const cred = user ? await this.db.credentials.findOne({ user_id: user._id }) : null;
+    const locked = user?.login_failures ? this.lockError(user.login_failures, now) : null;
+    if (locked) throw locked;
+
+    const cred = user && user.role !== 'ADMIN' ? await this.db.credentials.findOne({ user_id: user._id }) : null;
     // Compare even when the account is unknown so response time does not reveal which usernames exist.
-    const ok = await bcrypt.compare(password, cred?.password_hash ?? '$2a$10$CwTycUXWue0Thq9StjUM0uJ8Z8W5f2T1p9o9m1S8u5l0W5p0Yq7dK');
+    const ok = await bcrypt.compare(password, cred?.password_hash ?? DUMMY_HASH);
     if (!user || !cred || !ok) {
-      const now = new Date();
-      await this.db.loginAttempts.insertMany(keys.map((key) => ({ key, created_at: now })));
+      await this.db.loginAttempts.insertOne({ key: ipKey, created_at: now });
+      if (user && cred) {
+        const failures = this.nextFailures(user.login_failures, now);
+        await this.db.users.updateOne({ _id: user._id }, { $set: { login_failures: failures } });
+        const err = this.lockError(failures, now);
+        if (err) throw err;
+      }
       throw Err.unauthorized('INVALID_CREDENTIALS', 'Wrong username or password');
     }
     this.assertActive(user);
-    await this.db.loginAttempts.deleteMany({ key: keys[0] });
+    if (user.login_failures) await this.db.users.updateOne({ _id: user._id }, { $unset: { login_failures: '' } });
     return { user: selfUser(user, true), tokens: await this.issueTokens(user) };
   }
 
@@ -247,25 +397,46 @@ export class AuthService {
       await this.insertUser(user, null);
     }
     this.assertActive(user);
+    if (user.role === 'ADMIN') throw Err.forbidden('ADMIN_WEB_ONLY', 'Admin accounts sign in on the admin web page');
     const hasPassword = (await this.db.credentials.countDocuments({ user_id: user._id }, { limit: 1 })) > 0;
     return { user: selfUser(user, hasPassword), tokens: await this.issueTokens(user) };
   }
 
-  /** Rotation: the presented refresh token is deleted and a new pair is issued, so it works exactly once. */
+  /**
+   * Rotation: each refresh token works exactly once and is exchanged for a new pair in the same family.
+   * A used token is kept (marked used) until it expires: if it is presented again, someone else has a
+   * copy, so every token of that family is revoked and both the thief and the owner must sign in again.
+   * A repeat within REFRESH_REUSE_GRACE_MS is treated as two parallel requests of the same app.
+   */
   async refresh(refreshToken: string) {
-    const row = await this.db.refreshTokens.findOneAndDelete({
-      token_hash: this.hashToken(refreshToken),
-      expires_at: { $gt: new Date() },
-    });
-    if (!row) throw Err.unauthorized('INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
+    const now = new Date();
+    const hash = this.hashToken(refreshToken);
+    const invalid = () => Err.unauthorized('INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
+    const row = await this.db.refreshTokens.findOneAndUpdate(
+      { token_hash: hash, used_at: null, expires_at: { $gt: now } },
+      { $set: { used_at: now } },
+    );
+    if (!row) {
+      const used = await this.db.refreshTokens.findOne({ token_hash: hash });
+      if (used?.used_at && now.getTime() - used.used_at.getTime() > REFRESH_REUSE_GRACE_MS) {
+        const filter = used.family_id ? { family_id: used.family_id } : { user_id: used.user_id };
+        const { deletedCount } = await this.db.refreshTokens.deleteMany(filter);
+        this.log.warn(`refresh token reused for user ${used.user_id.toHexString()}: revoked ${deletedCount} token(s) of that session`);
+        throw Err.unauthorized('REFRESH_TOKEN_REUSED', 'This session was signed out for safety; please sign in again');
+      }
+      throw invalid();
+    }
     const user = await this.db.users.findOne({ _id: row.user_id });
-    if (!user) throw Err.unauthorized('INVALID_REFRESH_TOKEN', 'Refresh token is invalid or expired');
+    if (!user) throw invalid();
     this.assertActive(user);
-    return this.issueTokens(user);
+    return this.issueTokens(user, row.family_id ?? randomUUID());
   }
 
+  /** Ends the session: every token of the presented token's family, used or not. */
   async logout(userId: ObjectId, refreshToken: string): Promise<void> {
-    await this.db.refreshTokens.deleteOne({ user_id: userId, token_hash: this.hashToken(refreshToken) });
+    const row = await this.db.refreshTokens.findOne({ user_id: userId, token_hash: this.hashToken(refreshToken) });
+    if (!row) return;
+    await this.db.refreshTokens.deleteMany(row.family_id ? { user_id: userId, family_id: row.family_id } : { _id: row._id });
   }
 
   async hasPassword(userId: ObjectId): Promise<boolean> {
@@ -299,11 +470,12 @@ export class AuthService {
     return this.db.users.findOne(v.includes('@') ? { email: v } : { username: v });
   }
 
-  private async limitResetRequests(keys: string[], max: number, windowMs: number): Promise<void> {
+  /** Counts one request per key and refuses once a key reached `max` in the window (at most 15 minutes, the TTL). */
+  private async limitRequests(keys: string[], max: number, windowMs: number, message = 'Too many requests; try again later'): Promise<void> {
     const since = new Date(Date.now() - windowMs);
     for (const key of keys) {
       if ((await this.db.loginAttempts.countDocuments({ key, created_at: { $gt: since } })) >= max) {
-        throw Err.tooMany('Too many password-reset requests; try again later');
+        throw Err.tooMany(message);
       }
     }
     const now = new Date();
@@ -323,7 +495,7 @@ export class AuthService {
    * code is logged and returned as dev_code (development) or the request fails (production).
    */
   async forgotPassword(login: string, ip: string) {
-    await this.limitResetRequests([`reset:ip:${ip}`], 10, 15 * 60_000);
+    await this.limitRequests([`reset:ip:${ip}`], 10, 15 * 60_000);
     if (!this.mail.configured && this.config.nodeEnv === 'production') {
       throw new ApiError(503, 'MAIL_NOT_CONFIGURED', 'E-mail sending is not configured on this server');
     }
@@ -359,7 +531,7 @@ export class AuthService {
    * account per day, and 20 tries per IP every 15 minutes.
    */
   async resetPassword(login: string, code: string, newPassword: string, ip = 'unknown'): Promise<void> {
-    await this.limitResetRequests([`reset:try:ip:${ip}`], 20, 15 * 60_000);
+    await this.limitRequests([`reset:try:ip:${ip}`], 20, 15 * 60_000);
     const invalid = () => Err.badRequest('INVALID_RESET_CODE', 'The code is wrong or has expired; request a new one');
     const user = await this.findByUsernameOrEmail(login);
     if (user && this.resetLocked(user)) throw Err.tooMany('Too many wrong codes; try again tomorrow');
@@ -376,8 +548,9 @@ export class AuthService {
     await this.db.credentials.updateOne({ user_id: user._id }, { $set: { password_hash } }, { upsert: true });
     await this.db.passwordResets.deleteOne({ _id: row._id });
     await this.db.refreshTokens.deleteMany({ user_id: user._id });
-    await this.db.users.updateOne({ _id: user._id }, { $unset: { reset_failures: '' } });
-    await this.db.loginAttempts.deleteMany({ key: { $in: [`acct:${user.username}`, `reset:user:${user._id.toHexString()}`] } });
+    // A new password also lifts the wrong-password lock (including "reset required").
+    await this.db.users.updateOne({ _id: user._id }, { $unset: { reset_failures: '', login_failures: '' } });
+    await this.db.loginAttempts.deleteMany({ key: `reset:user:${user._id.toHexString()}` });
   }
 
   /** Counts a wrong reset code against the account; the count restarts after 24 hours. */

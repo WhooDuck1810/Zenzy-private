@@ -1,0 +1,13 @@
+{
+  "name": "zenzy",
+  "private": true,
+  "description": "Zenzy: Flutter app (zenzy_frontend) + NestJS API (zenzy_backend). Run `npm install` here once after cloning.",
+  "scripts": {
+    "postinstall": "node scripts/setup.js",
+    "setup": "node scripts/setup.js",
+    "server": "npm --prefix zenzy_backend run start:dev",
+    "test": "npm --prefix zenzy_backend test",
+    "check": "npm --prefix zenzy_backend run typecheck && npm --prefix zenzy_backend run lint && npm --prefix zenzy_backend test && cd zenzy_frontend && flutter analyze",
+    "docs": "npm --prefix zenzy_backend run docs"
+  }
+}

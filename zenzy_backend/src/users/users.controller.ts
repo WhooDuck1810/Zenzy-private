@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { zEmail, zPassword } from '../auth/auth.controller';
 import { AuthService } from '../auth/auth.service';
 import { CurrentUser, oid, parse, zUrl } from '../common/http';
+import { RateLimit } from '../core/abuse.service';
 import { UserDoc } from '../core/types';
 import { UsersService } from './users.service';
 
@@ -63,13 +64,16 @@ export class UsersController {
     return this.users.setGuardianConsent(user, dto.confirmed);
   }
 
+  /** Anti-scraping: at least 3 characters, 10 results, 30 searches an hour per account. */
   @Get('users')
+  @RateLimit({ bucket: 'user_search', windowSec: 3600, perUser: 30, perIp: 100 })
   search(@CurrentUser() user: UserDoc, @Query() query: unknown) {
-    const dto = parse(z.object({ username: z.string().trim().min(1).max(30) }), query);
+    const dto = parse(z.object({ username: z.string().trim().min(3, 'type at least 3 characters').max(30) }), query);
     return this.users.search(user, dto.username);
   }
 
   @Get('users/:user_id')
+  @RateLimit({ bucket: 'profile', windowSec: 3600, perUser: 300, perIp: 600 })
   profile(@CurrentUser() user: UserDoc, @Param('user_id') userId: string) {
     return this.users.profile(user, oid(userId));
   }

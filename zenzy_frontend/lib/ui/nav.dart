@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/models.dart' show SignupCodeSent;
 import '../data/session.dart';
 import 'design/bottom_nav.dart';
 import 'screens/auth_screens.dart';
@@ -20,6 +21,12 @@ class SplashRoute extends AppRoute { const SplashRoute(); @override Widget build
 class LoginRoute extends AppRoute { const LoginRoute(); @override Widget build() => const LoginPage(); }
 class RegisterRoute extends AppRoute { const RegisterRoute(); @override Widget build() => const RegisterPage(); }
 class ForgotPasswordRoute extends AppRoute { const ForgotPasswordRoute(); @override Widget build() => const ForgotPasswordPage(); }
+class VerifyEmailRoute extends AppRoute {
+  const VerifyEmailRoute(this.sent, this.displayName);
+  final SignupCodeSent sent;
+  final String displayName;
+  @override Widget build() => VerifyEmailPage(sent: sent, displayName: displayName);
+}
 class GoogleProfileRoute extends AppRoute {
   const GoogleProfileRoute(this.idToken, this.suggestedName);
   final String idToken;

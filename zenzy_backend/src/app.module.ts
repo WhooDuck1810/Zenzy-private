@@ -2,9 +2,12 @@ import { Controller, Get, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { AuthController } from './auth/auth.controller';
 import { AuthService, GoogleVerifier } from './auth/auth.service';
+import { SecurityController } from './auth/security.controller';
+import { SecurityService } from './auth/security.service';
 import { ChatController } from './chat/chat.controller';
 import { ChatService } from './chat/chat.service';
 import { AllExceptionsFilter, AuthGuard, Public } from './common/http';
+import { AbuseService, RateLimitGuard } from './core/abuse.service';
 import { AccessService } from './core/access.service';
 import { AppConfig } from './core/config';
 import { Db } from './core/db';
@@ -46,6 +49,7 @@ export class HealthController {
   controllers: [
     HealthController,
     AuthController,
+    SecurityController,
     UsersController,
     LocationController,
     FriendsController,
@@ -62,6 +66,7 @@ export class HealthController {
     AppConfig,
     Db,
     AccessService,
+    AbuseService,
     RealtimeGateway,
     TextModeration,
     IdempotencyService,
@@ -71,6 +76,7 @@ export class HealthController {
     MailService,
     GoogleVerifier,
     AuthService,
+    SecurityService,
     UsersService,
     LocationService,
     FriendsService,
@@ -81,6 +87,7 @@ export class HealthController {
     ModerationService,
     JobsService,
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: RateLimitGuard },
     { provide: APP_FILTER, useClass: AllExceptionsFilter },
   ],
 })

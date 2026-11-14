@@ -14,13 +14,22 @@ class AuthRepository {
   AuthRepository(this.api);
   final Api api;
 
-  Future<AuthResponse> register(String username, String password, String dob, {String? email}) async =>
-      AuthResponse.fromJson(await api.send('POST', 'auth/register', json: {
+  /// Đăng ký bước 1: server gửi mã 6 số tới [email]; tài khoản chỉ được tạo ở [verifySignup].
+  Future<SignupCodeSent> register(String username, String password, String dob, String email) async =>
+      SignupCodeSent.fromJson(await api.send('POST', 'auth/register', json: {
         'username': username,
         'password': password,
         'date_of_birth': dob,
-        if (email != null && email.isNotEmpty) 'email': email,
+        'email': email,
       }));
+
+  /// Đăng ký bước 2: mã trong email tạo tài khoản và đăng nhập luôn.
+  Future<AuthResponse> verifySignup(String email, String code) async =>
+      AuthResponse.fromJson(await api.send('POST', 'auth/register/verify', json: {'email': email, 'code': code}));
+
+  /// Gửi lại mã xác minh cho lần đăng ký đang chờ.
+  Future<SignupCodeSent> resendSignupCode(String email) async =>
+      SignupCodeSent.fromJson(await api.send('POST', 'auth/register/resend', json: {'email': email}));
 
   /// Quên mật khẩu bước 1: server gửi mã 6 số về email của tài khoản.
   Future<ResetCodeSent> forgotPassword(String login) async =>

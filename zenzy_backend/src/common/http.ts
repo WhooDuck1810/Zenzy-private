@@ -24,6 +24,8 @@ export class ApiError extends HttpException {
     status: number,
     readonly code: string,
     message: string,
+    /** Extra fields added to the error body, e.g. `retry_after` in seconds. */
+    readonly extra: Record<string, unknown> = {},
   ) {
     super({ code, message }, status);
   }
@@ -48,10 +50,13 @@ export class AllExceptionsFilter implements ExceptionFilter {
     let status = 500;
     let code = 'INTERNAL_ERROR';
     let message = 'Unexpected server error';
+    let extra: Record<string, unknown> = {};
     if (exception instanceof ApiError) {
       status = exception.getStatus();
       code = exception.code;
       message = exception.message;
+      extra = exception.extra;
+      if (typeof extra.retry_after === 'number') res.setHeader('Retry-After', String(extra.retry_after));
     } else if (exception instanceof HttpException) {
       status = exception.getStatus();
       const body = exception.getResponse();
@@ -68,7 +73,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     } else {
       this.log.error(exception instanceof Error ? (exception.stack ?? exception.message) : String(exception));
     }
-    res.status(status).json({ code, message, timestamp: new Date().toISOString() });
+    res.status(status).json({ code, message, ...extra, timestamp: new Date().toISOString() });
   }
 }
 
@@ -149,6 +154,11 @@ export class AuthGuard implements CanActivate {
     }
     const roles = this.reflector.getAllAndOverride<Role[]>('roles', targets);
     if (roles?.length && !roles.includes(user.role)) throw Err.forbidden('FORBIDDEN', 'Admin role required');
+    if (roles?.includes('ADMIN')) {
+      // An IP blocked after wrong admin passwords cannot use the admin API either, even with a token.
+      const blocked = await this.db.ipBlocks.findOne({ ip: req.ip ?? 'unknown', scope: 'ADMIN', until: { $gt: new Date() } });
+      if (blocked) throw Err.forbidden('IP_BLOCKED', 'Too many wrong passwords from this network. Access is blocked for now.');
+    }
     req.user = user;
     return true;
   }

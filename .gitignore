@@ -55,4 +55,24 @@ dist/
 .env
 .env.*
 !.env.example
-FUTTER_PORT_PROMPT.md
+coverage/
+media-local/
+*.log
+
+# Build output and signing material: produced by the build, never committed
+*.apk
+*.aab
+*.jks
+*.keystore
+key.properties
+
+# IDE files (recreated when the project is opened)
+*.iml
+.idea/
+
+# Root package.json only runs scripts; packages live in zenzy_backend and zenzy_frontend
+/node_modules/
+/package-lock.json
+
+# Local tool settings
+.claude/

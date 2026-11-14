@@ -14,6 +14,7 @@ export interface PrivacyPatch {
   share_until?: Date | null;
   precise?: boolean;
   hidden_from?: ObjectId[];
+  discoverable?: boolean;
 }
 
 const minus = (a: ObjectId[], b: ObjectId[]) => a.filter((x) => !b.some((y) => y.equals(x)));
@@ -60,13 +61,21 @@ export class LocationService {
     const next: UserDoc = {
       ...user,
       ghost_mode: patch.ghost_mode ?? user.ghost_mode,
+      discoverable: patch.discoverable ?? user.discoverable,
       location_sharing: sharing,
       updated_at: new Date(),
     };
     const before = await this.access.locationViewerIds(user);
     await this.db.users.updateOne(
       { _id: user._id },
-      { $set: { ghost_mode: next.ghost_mode, location_sharing: sharing, updated_at: next.updated_at } },
+      {
+        $set: {
+          ghost_mode: next.ghost_mode,
+          location_sharing: sharing,
+          updated_at: next.updated_at,
+          ...(patch.discoverable !== undefined ? { discoverable: patch.discoverable } : {}),
+        },
+      },
     );
     const after = await this.access.locationViewerIds(next);
 

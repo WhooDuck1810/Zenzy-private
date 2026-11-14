@@ -1,4 +1,5 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
+import { AbuseService, RateLimit } from '../core/abuse.service';
 import { z } from 'zod';
 import { CurrentUser, oid, parse, zDate, zLat, zLng } from '../common/http';
 import { IdempotencyService } from '../core/support.services';
@@ -52,11 +53,14 @@ export class EventsController {
   constructor(
     private readonly events: EventsService,
     private readonly idempotency: IdempotencyService,
+    private readonly abuse: AbuseService,
   ) {}
 
   @Get()
+  @RateLimit({ bucket: 'map', windowSec: 60, perUser: 60, perIp: 150 })
   async list(@CurrentUser() user: UserDoc, @Query() query: unknown) {
     const dto = parse(zNearQuery.extend({ type: zEventType.optional(), when: z.enum(['NOW', 'SCHEDULED']).optional() }), query);
+    await this.abuse.checkSearchCenter(user, dto.latitude, dto.longitude);
     return { items: await this.events.list(user, dto) };
   }
 

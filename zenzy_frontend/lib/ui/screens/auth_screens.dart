@@ -196,6 +196,11 @@ class _LoginPageState extends State<LoginPage> {
     });
     try {
       await finishLogin(await app.auth.login(username.toLowerCase(), password));
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => error = _loginError(e));
+      // Sai 20 lần: chỉ đặt lại mật khẩu mới mở khoá được, nên đưa thẳng sang màn quên mật khẩu.
+      if (e.code == 'PASSWORD_RESET_REQUIRED') Nav.go(const ForgotPasswordRoute());
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
     } finally {
@@ -221,6 +226,15 @@ class _LoginPageState extends State<LoginPage> {
         PrimaryButton('Log In', _login, enabled: username.isNotEmpty && password.isNotEmpty, loading: busy),
         _SwitchLink('New to Zenzy? ', 'Create an account', () => Nav.replace(const RegisterRoute())),
       ]);
+}
+
+/// Thông báo cho lỗi đăng nhập; tài khoản bị khoá tạm thì nói rõ còn bao lâu.
+String _loginError(ApiException e) {
+  final wait = e.retryAfter;
+  if (e.code != 'ACCOUNT_LOCKED' || wait == null) return errorText(e);
+  return wait < 90
+      ? tr('Too many wrong passwords. Try again in {n} seconds.').replaceFirst('{n}', '$wait')
+      : tr('Too many wrong passwords. Try again in {n} minutes.').replaceFirst('{n}', '${(wait / 60).ceil()}');
 }
 
 /// Ô ngày sinh mở bộ chọn ngày của hệ thống; giá trị dạng "YYYY-MM-DD".
@@ -276,14 +290,9 @@ class _RegisterPageState extends State<RegisterPage> {
       busy = true;
     });
     try {
-      final r = await app.auth.register(username, password, dob, email: email.trim().toLowerCase());
-      await app.onAuthenticated(r);
-      if (name.trim().isNotEmpty) {
-        try {
-          app.me.value = await app.auth.updateProfile(displayName: name.trim());
-        } catch (_) {}
-      }
-      Nav.root(const MapRoute());
+      // Bước 1: server gửi mã 6 số tới email; tài khoản chỉ được tạo khi nhập đúng mã (VerifyEmailPage).
+      final sent = await app.auth.register(username, password, dob, email.trim().toLowerCase());
+      Nav.go(VerifyEmailRoute(sent, name.trim()));
     } catch (e) {
       if (mounted) setState(() => error = errorText(e));
     } finally {
@@ -314,6 +323,124 @@ class _RegisterPageState extends State<RegisterPage> {
       _SwitchLink('Already have an account? ', 'Log In', () => Nav.replace(const LoginRoute())),
     ]);
   }
+}
+
+/// Đăng ký bước 2: nhập mã 6 số trong email để tạo tài khoản (`POST /auth/register/verify`).
+/// Gửi lại mã được sau 60 giây (`POST /auth/register/resend`).
+class VerifyEmailPage extends StatefulWidget {
+  const VerifyEmailPage({super.key, required this.sent, required this.displayName});
+  final SignupCodeSent sent;
+  final String displayName;
+  @override
+  State<VerifyEmailPage> createState() => _VerifyEmailPageState();
+}
+
+class _VerifyEmailPageState extends State<VerifyEmailPage> {
+  late SignupCodeSent sent = widget.sent;
+  late String code = widget.sent.devCode ?? '';
+  String? error;
+  bool busy = false;
+  int cooldown = 60;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _startCooldown();
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _startCooldown() {
+    _timer?.cancel();
+    cooldown = 60;
+    _timer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted) return t.cancel();
+      setState(() => cooldown--);
+      if (cooldown <= 0) t.cancel();
+    });
+  }
+
+  Future<void> _verify() async {
+    setState(() {
+      error = null;
+      busy = true;
+    });
+    try {
+      final r = await app.auth.verifySignup(sent.email, code);
+      await app.onAuthenticated(r);
+      if (widget.displayName.isNotEmpty) {
+        try {
+          app.me.value = await app.auth.updateProfile(displayName: widget.displayName);
+        } catch (_) {}
+      }
+      Nav.root(const MapRoute());
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      setState(() => error = errorText(e));
+      // Sai 5 lần: lần đăng ký bị huỷ, quay về màn đăng ký.
+      if (e.code == 'SIGNUP_EXPIRED') Nav.back();
+    } catch (e) {
+      if (mounted) setState(() => error = errorText(e));
+    } finally {
+      if (mounted) setState(() => busy = false);
+    }
+  }
+
+  Future<void> _resend() async {
+    if (cooldown > 0 || busy) return;
+    setState(() => error = null);
+    try {
+      final r = await app.auth.resendSignupCode(sent.email);
+      if (!mounted) return;
+      setState(() {
+        sent = r;
+        code = r.devCode ?? '';
+      });
+      _startCooldown();
+      toast(tr('New code sent.'));
+    } catch (e) {
+      if (mounted) setState(() => error = errorText(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => Screen(
+        child: ImePadding(
+          child: Col([
+            const TopBar('Verify your email', onBack: Nav.back),
+            Expanded(
+              child: SingleChildScrollView(
+                physics: const ClampingScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 24),
+                child: Col([
+                  T(
+                    tr('We sent a 6-digit code to {email}. Enter it to finish creating your account. The code expires in {n} minutes.')
+                        .replaceFirst('{email}', sent.email)
+                        .replaceFirst('{n}', '${sent.expiresIn ~/ 60}'),
+                    14,
+                    Z.secondary,
+                    lh: 1.5,
+                  ),
+                  Field(code, (v) => setState(() => code = v.replaceAll(RegExp(r'\D'), '')), '6-digit code',
+                      icon: 's02/lock', keyboard: TextInputType.number, maxLength: 6),
+                  if (error != null) T(error!, 13, Z.coral, w: semiBold),
+                  gap(4),
+                  PrimaryButton('Create account', _verify, enabled: code.length == 6, loading: busy),
+                  cooldown > 0
+                      ? T(tr('Send again in {n}s').replaceFirst('{n}', '$cooldown'), 14, Z.secondary)
+                      : _SwitchLink('Did not get the code? ', 'Send again', _resend),
+                  const _SwitchLink('Wrong email? ', 'Go back', Nav.back),
+                ], gap: 12, fill: true),
+              ),
+            ),
+          ], fill: true, max: true),
+        ),
+      );
 }
 
 /// UC-01 bước 4: lần đầu đăng nhập Google, người dùng chọn username duy nhất và ngày sinh.
