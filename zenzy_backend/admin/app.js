@@ -74,11 +74,8 @@
       e.preventDefault();
       const f = new FormData(e.target);
       try {
-        const r = await api('POST', '/auth/login', { username: f.get('username'), password: f.get('password') }, false);
-        if (r.user.role !== 'ADMIN') {
-          await fetch(API + '/auth/logout', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + r.tokens.access_token }, body: JSON.stringify({ refresh_token: r.tokens.refresh_token }) });
-          return renderLogin('This account is not an admin (UC-17: access denied).');
-        }
+        // Admin-only sign-in: 3 wrong tries block this network for a while and alert the administrator.
+        const r = await api('POST', '/admin/login', { username: f.get('username'), password: f.get('password') }, false);
         store.set('access', r.tokens.access_token);
         store.set('refresh', r.tokens.refresh_token);
         store.set('name', r.user.display_name);

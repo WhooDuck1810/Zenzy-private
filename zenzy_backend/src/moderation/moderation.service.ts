@@ -88,10 +88,11 @@ export class ModerationService {
       return { created: false, report: this.reportView(existing!), hidden: await this.isHidden(input.target_type, input.target_id) };
     }
 
-    // BR-03: once 3 distinct users have open reports on it, the content is hidden until an admin reviews it.
+    // BR-03: once 3 distinct users have open reports on it, a post or event is hidden until an admin
+    // reviews it. Shops are never hidden by reports: only an admin hides, blocks or bans a shop.
     const openReporters = await this.db.reports.countDocuments({ target_type: input.target_type, target_id: input.target_id, status: 'OPEN' });
     let hidden = await this.isHidden(input.target_type, input.target_id);
-    if (openReporters >= REPORTS_TO_HIDE && !hidden) {
+    if (input.target_type !== 'SHOP' && openReporters >= REPORTS_TO_HIDE && !hidden) {
       await this.hide(target);
       hidden = await this.isHidden(input.target_type, input.target_id);
     }

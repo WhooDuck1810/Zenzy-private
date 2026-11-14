@@ -50,6 +50,39 @@ export class AppConfig {
   readonly smtpUser = process.env.SMTP_USER ?? '';
   readonly smtpPass = process.env.SMTP_PASS ?? '';
   readonly mailFrom = process.env.MAIL_FROM ?? (process.env.SMTP_USER ? `Zenzy <${process.env.SMTP_USER}>` : 'Zenzy <no-reply@zenzy.app>');
+  /** Sign-ups per IP every 15 minutes (code checks: 4 times this). Raised by the tests. */
+  readonly signupIpLimit = Number(process.env.SIGNUP_IP_LIMIT ?? 5);
+  /** Minutes an e-mail verification code of a new account stays valid. */
+  readonly signupCodeTtlMinutes = Number(process.env.SIGNUP_CODE_TTL_MINUTES ?? 15);
+
+  /** Where admin security alerts go (an IP blocked after wrong admin passwords). Empty = no e-mail. */
+  readonly adminAlertEmail = (process.env.ADMIN_ALERT_EMAIL ?? '').trim();
+  /** Wrong admin passwords from one IP before it is blocked, and how long the block lasts. */
+  readonly adminMaxFailures = Number(process.env.ADMIN_MAX_FAILURES ?? 3);
+  readonly adminBlockHours = Number(process.env.ADMIN_BLOCK_HOURS ?? 24);
+
+  /**
+   * Password of the APK download page (/download/), checked by GET /v1/internal/download-auth for
+   * Caddy's forward_auth. The bcrypt hash is stored base64-encoded so "$" survives env files.
+   */
+  readonly downloadUser = process.env.DOWNLOAD_USER ?? '';
+  readonly downloadPasswordHash = Buffer.from(process.env.DOWNLOAD_PASSWORD_HASH_B64 ?? '', 'base64').toString('utf8');
+  readonly downloadMaxFailures = Number(process.env.DOWNLOAD_MAX_FAILURES ?? 10);
+  readonly downloadBlockHours = Number(process.env.DOWNLOAD_BLOCK_HOURS ?? 24);
+
+  /**
+   * Anti-scraping (see AbuseService). RATE_LIMIT_SCALE multiplies every request limit (the tests raise
+   * it; 0 turns rate limits off). A user who opens more than SCRAPE_PROFILE_LIMIT strangers' profiles in
+   * one hour cannot use the reading APIs for SCRAPE_LOCK_MINUTES, and the admin gets an e-mail.
+   */
+  rateLimitScale = Number(process.env.RATE_LIMIT_SCALE ?? 1);
+  scrapeProfileLimit = Number(process.env.SCRAPE_PROFILE_LIMIT ?? 60);
+  readonly scrapeLockMinutes = Number(process.env.SCRAPE_LOCK_MINUTES ?? 60);
+  /** Map / NEARBY centre more than this far from the previous one (within 10 minutes) is a "jump". */
+  readonly geoJumpKm = Number(process.env.GEO_JUMP_KM ?? 50);
+  /** Jumps allowed per hour before map / NEARBY searches answer 429 LOCATION_JUMP. */
+  geoJumpsPerHour = Number(process.env.GEO_JUMPS_PER_HOUR ?? 5);
+
   /** Minutes a password-reset code stays valid. */
   readonly passwordResetTtlMinutes = Number(process.env.PASSWORD_RESET_TTL_MINUTES ?? 10);
 

@@ -11,10 +11,13 @@ import 'token_store.dart';
 
 /// Lỗi do API trả về: `{ code, message, timestamp }` (spec 5.3.1).
 class ApiException implements Exception {
-  ApiException(this.status, this.code, this.message);
+  ApiException(this.status, this.code, this.message, {this.retryAfter});
   final int status;
   final String code;
   final String message;
+
+  /// Giây phải chờ trước khi thử lại (ví dụ tài khoản bị khoá tạm vì sai mật khẩu).
+  final int? retryAfter;
   @override
   String toString() => message;
 }
@@ -136,7 +139,9 @@ class Api {
   ApiException _errorOf(int status, String text) {
     try {
       final o = asJson(jsonDecode(text));
-      return ApiException(status, str(o['code'], 'HTTP_$status'), str(o['message'], 'Error $status'));
+      final retry = o['retry_after'];
+      return ApiException(status, str(o['code'], 'HTTP_$status'), str(o['message'], 'Error $status'),
+          retryAfter: retry is num ? retry.toInt() : null);
     } catch (_) {
       return ApiException(status, 'HTTP_$status', 'Error $status');
     }

@@ -37,10 +37,101 @@ export interface UserDoc {
   email?: string | null;
   /** Wrong password-reset codes in the current 24-hour window (see AuthService.resetPassword). */
   reset_failures?: { count: number; since: Date };
+  /**
+   * Wrong passwords in a row (see AuthService.login): 5 lock the account for 1 minute, 10 for
+   * 5 minutes, 15 for 10 minutes, and 20 block password sign-in until the password is reset.
+   * The count starts again after a correct password, a password reset, or 24 hours without a failure.
+   */
+  login_failures?: LoginFailures;
+  /** false = left out of username prefix search (an exact username still finds the user). Default true. */
+  discoverable?: boolean;
+  /** Set when the account browsed too many strangers' profiles (scraping); reading APIs answer 429 until then. */
+  browse_locked_until?: Date | null;
   /** Bumped inside the create-event transaction so concurrent creates conflict (BR-02). */
   event_writes: number;
   created_at: Date;
   updated_at: Date;
+}
+
+export interface LoginFailures {
+  count: number;
+  last_at: Date;
+  locked_until: Date | null;
+  reset_required: boolean;
+}
+
+/** A sign-up waiting for its e-mail code (POST /auth/register). The account is created only after it. */
+export interface PendingSignupDoc {
+  _id?: ObjectId;
+  /** Lower-case; one pending sign-up per address (registering again replaces it). */
+  email: string;
+  username: string;
+  password_hash: string;
+  date_of_birth: Date;
+  /** sha256 of the 6-digit code; the code itself is only in the e-mail. */
+  code_hash: string;
+  code_expires_at: Date;
+  /** Wrong codes for the current code; the sign-up is discarded after 5. */
+  attempts: number;
+  /** The row is removed by TTL at this time even if never confirmed. */
+  expires_at: Date;
+  created_at: Date;
+}
+
+export interface RefreshTokenDoc {
+  _id?: ObjectId;
+  user_id: ObjectId;
+  token_hash: string;
+  /** Every token issued by rotating the same sign-in shares a family (reuse detection). */
+  family_id?: string;
+  /** Set when the token was exchanged; a second use of a used token revokes the whole family. */
+  used_at?: Date | null;
+  expires_at: Date;
+  created_at: Date;
+}
+
+/** IP blocked from one area of the server (admin sign-in, the APK download page). */
+export interface IpBlockDoc {
+  _id?: ObjectId;
+  ip: string;
+  scope: 'ADMIN' | 'DOWNLOAD';
+  until: Date;
+  reason: string;
+  created_at: Date;
+}
+
+/** A failed admin sign-in or download-page password, kept 24 hours to count tries per IP. */
+/** Fixed-window request counter: `_id` is "<bucket>:<user|ip>:<subject>:<window start>". */
+export interface RateCounterDoc {
+  _id: string;
+  count: number;
+  expires_at: Date;
+}
+
+/** A stranger's profile opened by a user, kept one hour (scraping detection). */
+export interface ProfileViewDoc {
+  _id?: ObjectId;
+  viewer_id: ObjectId;
+  target_id: ObjectId;
+  created_at: Date;
+}
+
+/** Last map / NEARBY search centre of a user, and its recent far jumps (location probing). */
+export interface SearchCenterDoc {
+  _id: ObjectId;
+  latitude: number;
+  longitude: number;
+  at: Date;
+  jumps: Date[];
+}
+
+export interface SecurityFailureDoc {
+  _id?: ObjectId;
+  scope: 'ADMIN' | 'DOWNLOAD';
+  ip: string;
+  username?: string;
+  user_agent?: string;
+  created_at: Date;
 }
 
 export interface PasswordResetDoc {

@@ -16,6 +16,13 @@ import {
   ShopDoc,
   UserDoc,
   PasswordResetDoc,
+  PendingSignupDoc,
+  RefreshTokenDoc,
+  IpBlockDoc,
+  SecurityFailureDoc,
+  RateCounterDoc,
+  ProfileViewDoc,
+  SearchCenterDoc,
 } from './types';
 
 /** The only place that holds the MongoDB connection (NFR-15: no client ever connects to the database). */
@@ -27,7 +34,7 @@ export class Db implements OnModuleInit, OnModuleDestroy {
 
   users: Collection<UserDoc>;
   credentials: Collection<{ _id?: ObjectId; user_id: ObjectId; password_hash: string }>;
-  refreshTokens: Collection<{ _id?: ObjectId; user_id: ObjectId; token_hash: string; expires_at: Date; created_at: Date }>;
+  refreshTokens: Collection<RefreshTokenDoc>;
   friendships: Collection<FriendshipDoc>;
   blocks: Collection<{ _id?: ObjectId; blocker_id: ObjectId; blocked_id: ObjectId; created_at: Date }>;
   userLocations: Collection<{ _id: ObjectId; loc: GeoPoint; accuracy: number | null; updated_at: Date }>;
@@ -49,6 +56,12 @@ export class Db implements OnModuleInit, OnModuleDestroy {
   idempotencyKeys: Collection<Document>;
   loginAttempts: Collection<Document>;
   passwordResets: Collection<PasswordResetDoc>;
+  pendingSignups: Collection<PendingSignupDoc>;
+  ipBlocks: Collection<IpBlockDoc>;
+  securityFailures: Collection<SecurityFailureDoc>;
+  rateCounters: Collection<RateCounterDoc>;
+  profileViews: Collection<ProfileViewDoc>;
+  searchCenters: Collection<SearchCenterDoc>;
 
   constructor(private readonly config: AppConfig) {}
 
@@ -81,6 +94,12 @@ export class Db implements OnModuleInit, OnModuleDestroy {
     this.idempotencyKeys = c('idempotency_keys');
     this.loginAttempts = c('login_attempts');
     this.passwordResets = c('password_resets');
+    this.pendingSignups = c('pending_signups');
+    this.ipBlocks = c('ip_blocks');
+    this.securityFailures = c('security_failures');
+    this.rateCounters = c('rate_counters');
+    this.profileViews = c('profile_views');
+    this.searchCenters = c('search_centers');
     await ensureSchema(this.db, (m) => this.log.warn(m));
     this.log.log(`connected to database "${this.config.mongoDbName}"`);
   }

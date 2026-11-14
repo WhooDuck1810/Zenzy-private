@@ -87,10 +87,18 @@ $downloadHash = (node -e "process.stdout.write(require('$bcryptjs').hashSync(pro
 Remove-Item Env:ZENZY_PW_TMP
 if ($LASTEXITCODE -ne 0 -or $downloadHash -notmatch '^\$2[aby]\$') { throw 'Could not hash the download password (run npm install in zenzy_backend)' }
 
+# API kiểm tra mật khẩu trang tải (Caddy forward_auth -> /v1/internal/download-auth, tối đa 10 lần sai mỗi IP).
+# Mã băm lưu base64 trong SSM để ký tự "$" không bị file env của docker compose hiểu nhầm.
+Write-Host '==> Saving the download password hash in SSM'
+$hashB64 = [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($downloadHash))
+aws ssm put-parameter --region $Region --name /zenzy/prod/DOWNLOAD_USER --type String --value $DownloadUser --overwrite | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Could not save DOWNLOAD_USER in SSM' }
+aws ssm put-parameter --region $Region --name /zenzy/prod/DOWNLOAD_PASSWORD_HASH_B64 --type SecureString --value $hashB64 --overwrite | Out-Null
+if ($LASTEXITCODE -ne 0) { throw 'Could not save DOWNLOAD_PASSWORD_HASH_B64 in SSM' }
+
 # Unix line endings cho file chạy trên Linux.
 foreach ($f in 'Caddyfile', 'setup.sh') {
   $t = (Get-Content -Raw (Join-Path $siteSrc $f)) -replace "`r`n", "`n"
-  if ($f -eq 'Caddyfile') { $t = $t.Replace('__DOWNLOAD_USER__', $DownloadUser).Replace('__DOWNLOAD_HASH__', $downloadHash) }
   [IO.File]::WriteAllText((Join-Path $stage $f), $t, (New-Object Text.UTF8Encoding $false))
 }
 $tgz = "$stage.tgz"
@@ -107,6 +115,8 @@ $url = (aws s3 presign "s3://$bucket/$key" --region $Region --expires-in 900).Tr
 Write-Host "==> Installing on $instance (SSM Run Command)"
 $params = Join-Path ([IO.Path]::GetTempPath()) 'zenzy-site-ssm.json'
 $commands = @(
+  # Nạp lại bí mật từ SSM (mật khẩu trang tải) và khởi động lại API trước khi Caddy chuyển /download cho nó.
+  '/opt/zenzy/update.sh',
   "curl -fsSL '$url' -o /tmp/zenzy-site.tgz",
   'tar -xzOf /tmp/zenzy-site.tgz ./setup.sh | bash'
 )

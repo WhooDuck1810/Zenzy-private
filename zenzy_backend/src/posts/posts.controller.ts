@@ -5,6 +5,7 @@ import { z } from 'zod';
 import { CurrentUser, oid, parse, Public, zId, zLat, zLng, zUrl } from '../common/http';
 import { MAX_UPLOAD_BYTES, MediaService, UPLOAD_CONTENT_TYPES } from '../core/media.service';
 import { IdempotencyService } from '../core/support.services';
+import { AbuseService, RateLimit } from '../core/abuse.service';
 import { UserDoc } from '../core/types';
 import { PostsService } from './posts.service';
 
@@ -17,10 +18,12 @@ export class PostsController {
     private readonly posts: PostsService,
     private readonly media: MediaService,
     private readonly idempotency: IdempotencyService,
+    private readonly abuse: AbuseService,
   ) {}
 
   @Get('posts')
-  feed(@CurrentUser() user: UserDoc, @Query() query: unknown) {
+  @RateLimit({ bucket: 'feed', windowSec: 60, perUser: 120, perIp: 300 })
+  async feed(@CurrentUser() user: UserDoc, @Query() query: unknown) {
     const dto = parse(
       zCursor.extend({
         feed: z.enum(['FOR_YOU', 'FOLLOWING', 'NEARBY']).default('FOR_YOU'),
@@ -30,6 +33,9 @@ export class PostsController {
       }),
       query,
     );
+    if (dto.feed === 'NEARBY' && dto.latitude !== undefined && dto.longitude !== undefined) {
+      await this.abuse.checkSearchCenter(user, dto.latitude, dto.longitude);
+    }
     return this.posts.feed(user, dto);
   }
 

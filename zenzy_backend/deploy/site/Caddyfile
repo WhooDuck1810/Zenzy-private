@@ -25,10 +25,11 @@
 	}
 
 	handle /download* {
-		# Chỉ người có tài khoản mới tải được app (chưa phát hành công khai). deploy-site.ps1 thay hai giá trị
-		# dưới bằng tên đăng nhập và mã băm bcrypt của mật khẩu lúc deploy; mật khẩu không nằm trong git.
-		basic_auth {
-			__DOWNLOAD_USER__ __DOWNLOAD_HASH__
+		# Chỉ người có mật khẩu mới tải được app (chưa phát hành công khai). API kiểm tra mật khẩu (Basic auth)
+		# và đếm số lần sai theo IP: sai 10 lần trong 24 giờ thì IP bị chặn 24 giờ. Tên đăng nhập và mã băm
+		# mật khẩu nằm trong SSM (DOWNLOAD_USER, DOWNLOAD_PASSWORD_HASH_B64), deploy-site.ps1 ghi vào đó.
+		forward_auth api:3000 {
+			uri /v1/internal/download-auth
 		}
 		root * /srv
 		@apk path *.apk
@@ -43,7 +44,7 @@
 		root * /srv/web
 		# Content-Security-Policy for the Flutter web app: only the hosts it really loads from
 		# (CanvasKit, Google sign-in, maplibre, OpenFreeMap tiles, S3 uploads), no framing.
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://accounts.google.com/gsi/ https://unpkg.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/ https://unpkg.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' wss://{$DOMAIN} https://www.gstatic.com https://fonts.gstatic.com https://tiles.openfreemap.org https://unpkg.com https://accounts.google.com/gsi/ https://*.amazonaws.com; worker-src 'self' blob:; child-src 'self' blob:; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://accounts.google.com/gsi/ https://unpkg.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/ https://unpkg.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' wss://{$DOMAIN} https://www.gstatic.com https://fonts.gstatic.com https://tiles.openfreemap.org https://unpkg.com https://accounts.google.com/gsi/ https://*.amazonaws.com; worker-src 'self' blob: https://unpkg.com; child-src 'self' blob: https://unpkg.com; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
 		# Các file "vỏ" đổi mỗi lần build: luôn hỏi lại máy chủ để người dùng nhận bản mới.
 		@shell path / /index.html /flutter_bootstrap.js /flutter_service_worker.js /version.json /manifest.json
 		header @shell Cache-Control "no-cache"

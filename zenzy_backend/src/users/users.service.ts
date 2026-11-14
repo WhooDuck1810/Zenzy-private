@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { ObjectId } from 'mongodb';
 import { notificationSettingsOf, privacyOf, selfUser, AuthService } from '../auth/auth.service';
 import { Err, escapeRegex, publicUser } from '../common/http';
+import { AbuseService } from '../core/abuse.service';
 import { AccessService, otherOf } from '../core/access.service';
 import { Db } from '../core/db';
 import { MediaService } from '../core/media.service';
@@ -18,6 +19,7 @@ export class UsersService {
     private readonly media: MediaService,
     private readonly realtime: RealtimeGateway,
     private readonly notifications: NotificationsService,
+    private readonly abuse: AbuseService,
   ) {}
 
   async stats(userId: ObjectId) {
@@ -80,6 +82,8 @@ export class UsersService {
     else if (blockedByMe) friendship_status = 'BLOCKED';
     else if (f?.status === 'ACCEPTED') friendship_status = 'FRIENDS';
     else if (f?.status === 'PENDING') friendship_status = f.requested_by.equals(viewer._id) ? 'PENDING_OUTGOING' : 'PENDING_INCOMING';
+    // Scraping detection: opening many strangers' profiles in a short time pauses browsing.
+    if (friendship_status === 'NONE') await this.abuse.recordProfileView(viewer, userId);
     return {
       ...publicUser(target),
       bio: target.bio,
@@ -90,20 +94,26 @@ export class UsersService {
     };
   }
 
-  /** Search by username prefix; blocked users (either direction) are excluded (UC-05). */
+  /**
+   * Search by username prefix (UC-05); blocked users (either direction) are excluded. Against mass
+   * collection: at least 3 characters (checked by the controller), 10 results, no bio, and users who
+   * turned "discoverable" off are found only by their exact username.
+   */
   async search(viewer: UserDoc, username: string) {
+    const name = username.toLowerCase();
     const blocked = await this.access.blockRelatedIds(viewer._id);
     const users = await this.db.users
       .find({
-        username: { $regex: `^${escapeRegex(username.toLowerCase())}` },
+        username: { $regex: `^${escapeRegex(name)}` },
+        $or: [{ discoverable: { $ne: false } }, { username: name }],
         _id: { $nin: [...blocked, viewer._id] },
         role: 'USER',
         status: 'ACTIVE',
       })
       .sort({ username: 1 })
-      .limit(20)
+      .limit(10)
       .toArray();
-    return { items: users.map((u) => ({ ...publicUser(u), bio: u.bio })) };
+    return { items: users.map((u) => publicUser(u)) };
   }
 
   /**

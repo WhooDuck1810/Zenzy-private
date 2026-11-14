@@ -652,7 +652,7 @@ class _SearchPageState extends State<SearchPage> {
     try {
       final r = type == 3 ? <SearchHit>[] : await app.map.search(query, app.center.latitude, app.center.longitude, type: t);
       List<UserProfile> p = [];
-      if (type == 0 || type == 3) {
+      if ((type == 0 || type == 3) && query.length >= 3) {
         try {
           p = await app.users.search(query.toLowerCase());
         } catch (_) {}
@@ -919,6 +919,11 @@ class _PrivacyPageState extends State<PrivacyPage> {
                     SettingRow(tr('Precise location'),
                         subtitle: tr('Share an exact spot when visible. Off: about 1 km.'),
                         trailing: Toggle(p.precise, 'Precise location', (v) => _save({'precise': v}), enabled: !ghost)),
+                  ], pad: 4),
+                  ZCard([
+                    SettingRow(tr('Let others find me by search'),
+                        subtitle: tr('Off: people find you only by typing your exact username.'),
+                        trailing: Toggle(p.discoverable, 'Let others find me by search', (v) => _save({'discoverable': v}))),
                   ], pad: 4),
                 ], gap: 16, fill: true),
               ),

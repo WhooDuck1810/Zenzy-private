@@ -2,6 +2,7 @@ import { Body, Controller, Get, HttpCode, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { privacyOf } from '../auth/auth.service';
 import { CurrentUser, decodeCursor, encodeCursor, Err, escapeRegex, parse, zDate, zId, zLat, zLng } from '../common/http';
+import { AbuseService, RateLimit } from '../core/abuse.service';
 import { AccessService } from '../core/access.service';
 import { Db } from '../core/db';
 import { PAGE_SIZE, UserDoc } from '../core/types';
@@ -18,6 +19,7 @@ const zPrivacy = z
     share_until: zDate.nullable(),
     precise: z.boolean(),
     hidden_from: z.array(zId).max(500),
+    discoverable: z.boolean(),
   })
   .partial();
 
@@ -31,6 +33,7 @@ export class LocationController {
     private readonly shops: ShopsService,
     private readonly access: AccessService,
     private readonly db: Db,
+    private readonly abuse: AbuseService,
   ) {}
 
   @Get('me/privacy')
@@ -54,8 +57,10 @@ export class LocationController {
 
   /** SEQ-01: friends, events and shops in one call; every part is filtered by the authorisation layer. */
   @Get('map/nearby')
+  @RateLimit({ bucket: 'map', windowSec: 60, perUser: 60, perIp: 150 })
   async nearby(@CurrentUser() user: UserDoc, @Query() query: unknown) {
     const dto = parse(zNearQuery.extend({ types: z.string().optional() }), query);
+    await this.abuse.checkSearchCenter(user, dto.latitude, dto.longitude);
     const wanted = dto.types ? dto.types.split(',').map((t) => t.trim().toLowerCase()) : [...TYPES];
     if (wanted.some((t) => !(TYPES as readonly string[]).includes(t))) {
       throw Err.badRequest('INVALID_INPUT', 'types must be a comma-separated list of friends, events, shops');
@@ -70,6 +75,7 @@ export class LocationController {
 
   /** UC-04: keyword search over visible shops and events, nearest first when a position is given. */
   @Get('search')
+  @RateLimit({ bucket: 'search', windowSec: 60, perUser: 30, perIp: 100 })
   async search(@CurrentUser() user: UserDoc, @Query() query: unknown) {
     const dto = parse(
       z.object({

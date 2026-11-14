@@ -103,6 +103,15 @@ class ResetCodeSent {
   factory ResetCodeSent.fromJson(Json j) => ResetCodeSent(intOf(j['expires_in'], 600), strOrNull(j['dev_code']));
 }
 
+/// Kết quả `POST /auth/register` (bước 1): đã gửi mã 6 số tới email; tài khoản chưa được tạo.
+class SignupCodeSent {
+  const SignupCodeSent(this.email, this.expiresIn, this.devCode);
+  final String email;
+  final int expiresIn;
+  final String? devCode;
+  factory SignupCodeSent.fromJson(Json j) => SignupCodeSent(str(j['email']), intOf(j['expires_in'], 900), strOrNull(j['dev_code']));
+}
+
 class AuthResponse {
   const AuthResponse(this.user, this.tokens);
   final Me user;
@@ -119,6 +128,7 @@ class Privacy {
     this.precise = true,
     this.hiddenFrom = const [],
     this.guardianConsentRequired = false,
+    this.discoverable = true,
   });
   final bool ghostMode;
   final bool sharingEnabled;
@@ -130,6 +140,9 @@ class Privacy {
   final List<String> hiddenFrom;
   final bool guardianConsentRequired;
 
+  /// false: hidden from username prefix search (an exact username still finds the user).
+  final bool discoverable;
+
   factory Privacy.fromJson(Json j) => Privacy(
         ghostMode: boolOf(j['ghost_mode']),
         sharingEnabled: boolOf(j['sharing_enabled']),
@@ -138,6 +151,7 @@ class Privacy {
         precise: boolOf(j['precise'], true),
         hiddenFrom: [for (final e in (j['hidden_from'] as List? ?? const [])) e.toString()],
         guardianConsentRequired: boolOf(j['guardian_consent_required']),
+        discoverable: boolOf(j['discoverable'], true),
       );
 }
 
