@@ -89,8 +89,9 @@ export class MediaService {
   /** Stores a file uploaded with the fields from [signUpload] in the local media folder. */
   async storeLocal(fields: Record<string, string>, file: { buffer: Buffer; size: number } | undefined): Promise<void> {
     if (!this.localDir) throw Err.notFound();
-    const { key, expires, signature } = fields;
-    const contentType = fields['Content-Type'];
+    // A request without a multipart body has no fields at all.
+    const { key, expires, signature } = fields ?? {};
+    const contentType = fields?.['Content-Type'];
     if (!key || !contentType || !expires || !signature || !file) throw Err.badRequest('INVALID_INPUT', 'key, signature and file are required');
     const expected = Buffer.from(this.sign(key, contentType, Number(expires)));
     const given = Buffer.from(String(signature));

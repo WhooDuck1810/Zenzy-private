@@ -98,7 +98,7 @@ from the Android emulator).
 | `PUT /me/privacy` | any of `ghost_mode`, `sharing_enabled`, `audience`, `share_until` (future time or `null` = until turned off; presets 1 h/8 h/24 h are computed by the app), `precise`, `hidden_from` (user IDs), `discoverable` (false = only an exact username finds you in search) | `200 Privacy`. Ghost Mode on / sharing off deletes the stored location and emits `location:hide` to friends | 403 `GUARDIAN_CONSENT_REQUIRED` (under 16), 400 |
 | `PUT /me/location` | `latitude`, `longitude`, `accuracy` (m, optional) | `204` (overwrites the single stored position; expires after 15 min) | 409 `SHARING_OFF` (stop sending) |
 | `GET /map/nearby` | `latitude`, `longitude`, `radius` (default 5000, max 50000), `types=friends,events,shops` (default all) | `200 { friends: [{ user: PublicUser, latitude, longitude, accuracy, updated_at }], events: [EventSummary], shops: [ShopSummary], server_time }` | |
-| `GET /search` | `q`, `type` (`SHOP`/`EVENT`, optional), `latitude`, `longitude` (optional; sorts by distance), `cursor` | `200 { items: [{ type, distance_m, …ShopSummary or EventSummary }], next_cursor }` | |
+| `GET /search` | `q`, `type` (`SHOP`/`EVENT`, optional), `latitude`, `longitude` (optional; sorts by distance), `cursor` | `200 { items: [{ type, distance_m, …ShopSummary or EventSummary }], next_cursor }`. `type` is `SHOP` for a shop; for an event it is the event's own type (`EVENT`, `SPORTS`, `STUDY`, `OTHER`) | |
 
 Send the location every 15 s while moving and every 2 min when still, only while `sharing_enabled` is true
 and `ghost_mode` is false (spec 3.2). Friends you may see are filtered on the server.

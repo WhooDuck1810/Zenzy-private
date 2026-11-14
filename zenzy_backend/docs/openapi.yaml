@@ -592,7 +592,10 @@ paths:
         - { $ref: '#/components/parameters/Cursor' }
       responses:
         '200':
-          description: Each item is a ShopSummary or EventSummary plus `type` and `distance_m`
+          description: >
+            Each item is a ShopSummary or EventSummary plus `distance_m`. `type` is `SHOP` for a shop; for an
+            event it is the event's own type (`EVENT`, `SPORTS`, `STUDY`, `OTHER`), so treat every value other
+            than `SHOP` as an event.
           content:
             application/json:
               schema:
@@ -604,7 +607,7 @@ paths:
                       type: object
                       additionalProperties: true
                       properties:
-                        type: { type: string, enum: [SHOP, EVENT] }
+                        type: { type: string, enum: [SHOP, EVENT, SPORTS, STUDY, OTHER] }
                         distance_m: { type: integer, nullable: true }
                   next_cursor: { type: string, nullable: true }
         '429': { $ref: '#/components/responses/TooMany' }
