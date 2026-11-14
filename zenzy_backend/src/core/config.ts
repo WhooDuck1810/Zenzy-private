@@ -23,7 +23,10 @@ export class AppConfig {
   readonly bcryptRounds = Number(process.env.BCRYPT_ROUNDS ?? 10);
 
   /** OAuth client IDs accepted as the audience of a Google ID token. */
-  readonly googleClientIds = list(process.env.GOOGLE_CLIENT_IDS);
+  readonly googleClientIds = [
+    ...list(process.env.GOOGLE_CLIENT_IDS),
+    ...list(process.env.GOOGLE_IOS_CLIENT_ID),
+  ];
 
   /** Browser origins allowed by CORS (the admin dashboard). Mobile apps do not need CORS. */
   readonly corsOrigins = list(process.env.CORS_ORIGINS);
