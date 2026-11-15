@@ -12,7 +12,7 @@ import '../design/bottom_nav.dart';
 import '../design/design.dart';
 import '../i18n.dart';
 import '../nav.dart';
-import 'auth_screens.dart' show validEmail;
+import '../../core/utils/validators.dart' show validEmail;
 import '../shell.dart';
 import '../state.dart';
 import '../time.dart';

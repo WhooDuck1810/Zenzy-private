@@ -2,7 +2,50 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
-## 2026-11-15: đối chiếu code với spec và bắt đầu chuyển app sang MVVM
+## 2026-11-15 (đợt 2): Auth sang MVVM, đủ test cho mọi Repository, xoá hết file TODO
+
+### Đã làm
+
+- **Feature Auth chuyển sang MVVM**, giao diện và hành vi giữ nguyên:
+  - `features/auth/data/`: `AuthRepository` (tách khỏi `lib/data/repositories.dart`) và `AuthSession`, giao diện
+    nhỏ mô tả phần của phiên đăng nhập mà ViewModel cần. `Zenzy` trong `lib/data/session.dart` hiện thực nó.
+  - `features/auth/viewmodel/`: `LoginViewModel`, `RegisterViewModel`, `VerifyEmailViewModel` (gồm đếm ngược 60
+    giây gửi lại mã), `ForgotPasswordViewModel`, `GoogleSignInViewModel`, `GoogleProfileViewModel`,
+    `GuardianConsentViewModel`; phần chung (cờ đang chạy, lỗi) ở `AuthFormViewModel`.
+  - `features/auth/view/`: màn đăng nhập, đăng ký + xác minh email + hoàn tất hồ sơ Google, quên mật khẩu, phụ
+    huynh đồng ý, và `widgets/auth_widgets.dart`. File cũ `lib/ui/screens/auth_screens.dart` đã xoá.
+  - Quy tắc username / email / mật khẩu chuyển sang `lib/core/utils/validators.dart`.
+- **Test đầy đủ cho mọi ViewModel và Repository đang có**: 122 test (trước đó 44).
+  - Auth: 38 test ViewModel + 15 test Repository và validator.
+  - Các Repository chưa chuyển feature (User, Privacy, Map, Friend, Shop, Post, Chat, Notification, Report):
+    25 test ở `test/data/repositories_test.dart`, gồm hàng đợi chat offline (NFR-06).
+  - Độ phủ dòng của toàn bộ ViewModel + Repository + `core`: 98,5% (472/479), vượt mức 70% của NFR-18.
+- **Xoá hết file `// TODO`**: 80 file khung trong `lib/features`, `lib/services`, `lib/models`, `lib/core`, và
+  script `create_zenzy_structure.sh` (script này tạo lại các file TODO). Không còn chữ TODO nào trong
+  `lib/` và `test/`.
+- Thêm `fake_async` vào `dev_dependencies` để test bộ đếm ngược.
+
+### Đã kiểm tra
+
+- `flutter analyze`: không còn lỗi hay cảnh báo.
+- `flutter test --coverage`: 122/122 test qua.
+- CI của đợt 1 đã chạy xanh trên GitHub (server và app).
+- **Chưa** chạy app trên máy ảo hay điện thoại để bấm thử các màn Auth và Events sau khi refactor.
+
+### Chưa có test
+
+- Màn hình (widget) không có test; chỉ ViewModel và Repository được test, đúng phạm vi NFR-18.
+- `Api` (Dio), `Realtime` (Socket.IO), `TokenStore`, `GoogleAuth`, `Zenzy` (phiên, GPS): phụ thuộc mạng và
+  nền tảng, chưa có test.
+
+### Còn lại
+
+- Chuyển các feature còn lại sang MVVM: Map, Feed, Chat, Shops, Friends/Profile, Privacy, Notifications,
+  Report. Repository của chúng đã có test; ViewModel sẽ được viết kèm test khi chuyển.
+- Tách `LocationService` / `PermissionService` khỏi `Zenzy`.
+- Bảng "thay đổi so với spec" cho báo cáo (xem mục đợt 1).
+
+## 2026-11-15 (đợt 1): đối chiếu code với spec và bắt đầu chuyển app sang MVVM
 
 ### Kết quả đối chiếu với `Zenzy_Specification (4).pdf`
 

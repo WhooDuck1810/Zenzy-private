@@ -64,6 +64,8 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Điều khiển thời gian trong unit test (đếm ngược gửi lại mã)
+  fake_async: any
 
   # Unit Test & Mocking (Đảm bảo >= 70% coverage cho ViewModel & Repository - NFR-18)
   # mocktail: ^1.0.4   # bật lại khi làm tính năng tương ứng

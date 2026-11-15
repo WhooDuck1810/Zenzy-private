@@ -2,7 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:zenzy_frontend/data/api.dart';
 import 'package:zenzy_frontend/features/events/data/event_repository.dart';
 
-import '../fakes.dart';
+import '../../../support/fake_api.dart';
 
 const _eventJson = {
   'id': 'e1',
