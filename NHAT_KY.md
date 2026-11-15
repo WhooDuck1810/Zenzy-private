@@ -43,6 +43,14 @@ Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên
   rồi thử đổi avatar ở Sửa hồ sơ.
 - Bản APK release mới chưa được cài thử trên điện thoại thật.
 
+## 2026-11-15 (đợt 9): sửa "Máy chủ này chưa hỗ trợ tải ảnh" trên production
+
+- Nguyên nhân: `/opt/zenzy/app.env` trên EC2 có `S3_BUCKET` và `MEDIA_PUBLIC_BASE_URL` trống (file chỉ được ghi
+  lúc máy khởi động lần đầu, các lần cập nhật stack sau không ghi lại), nên `/uploads/sign` trả 503
+  `UPLOADS_NOT_CONFIGURED`. Bucket, quyền của role và `EnableMedia=true` đều đã đúng.
+- Sửa: điền hai biến vào `app.env` (bản sao lưu `app.env.bak`), tạo lại container api. `/health` 200.
+- Chưa kiểm tra: ký và tải ảnh thật khi đã đăng nhập (cần tài khoản của bạn).
+
 ## 2026-11-15 (đợt 7): phần cuối sang MVVM, app đã theo đúng spec 4.5
 
 File cuối cùng còn lại, `lib/ui/screens/profile_screens.dart`, chứa Thông báo, Hồ sơ, Sửa hồ sơ, Bạn bè, Chặn,
