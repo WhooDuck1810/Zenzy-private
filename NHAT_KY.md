@@ -2,6 +2,47 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-11-15 (đợt 8): deploy AWS và sửa upload ảnh trên bản web
+
+### Đã làm
+
+- **Deploy backend** bằng `zenzy_backend/deploy/aws/deploy.ps1` (build image, đẩy ECR, khởi động lại qua SSM):
+  `/health` ok. Trước đó typecheck, lint và 73 test backend qua. Backend chỉ đổi hai chỗ nhỏ so với lần deploy
+  trước (nhận thêm `GOOGLE_IOS_CLIENT_ID`, sửa lỗi null khi upload không có body); không cần cấu hình AWS mới.
+- **Deploy bản web + APK** bằng `deploy-site.ps1` (mật khẩu trang `/download/` nhập tay trong Terminal).
+- **Kiểm tra production không đăng nhập**: các endpoint cần token trả 401 đúng, đăng nhập sai 401, đăng ký sai
+  dữ liệu 400, HTTP chuyển sang HTTPS, header bảo mật đủ, chứng chỉ Let's Encrypt còn hạn tới 9/2/2027.
+- **Swagger / Postman**: không có thay đổi API. Collection sinh lại từ `openapi.yaml` giống hệt bản đang có
+  (85 request); hai test `openapi` và `postman` qua.
+
+### Lỗi upload ảnh trên bản web (đã sửa)
+
+- Triệu chứng: không upload được ảnh (avatar, bài đăng, ảnh cửa hàng) trên bản web.
+- Nguyên nhân: Content-Security-Policy của trang (`deploy/site/Caddyfile`) có `connect-src` thiếu `blob:`. Trình
+  duyệt đọc ảnh vừa chọn qua địa chỉ `blob:` rồi mới nén và gửi lên S3, nên bước đọc bị chặn ("Refused to connect
+  because it violates the document's Content Security Policy"). CORS của S3 và đường tới S3 đều bình thường.
+- Sửa: thêm `blob:` vào `connect-src`, deploy lại bằng `deploy-site.ps1 -SkipBuild` (commit `9968e31`). Đã kiểm
+  tra trên production: `fetch` và `XMLHttpRequest` tới địa chỉ `blob:` trả 200.
+
+### Emulator
+
+- App trên emulator `Pixel_8` hoá ra là app mẫu "Flutter Demo Home Page" của project
+  `C:\Users\Duc\Documents\GitHub\Zenzy\zenzy_frontend`, dùng **cùng package id** `com.zenzy.zenzy_frontend`
+  với repo này. Chạy `flutter run` ở project nào thì đè project kia trên cùng emulator.
+- Đã cài bản debug của repo này (trỏ `https://zenzy.dpdns.org/v1`) lên emulator, thay bản debug của project kia
+  (không động tới code project đó): khởi động bình thường, gọi được server, log không lỗi, về màn đăng nhập vì
+  phiên cũ hết hạn.
+- Muốn app trên emulator gọi backend máy mình (localhost:3100) thì build lại không truyền `API_BASE_URL`
+  (mặc định `10.0.2.2:3100`).
+
+### Chưa kiểm tra
+
+- Chạy Postman có đăng nhập trên production: bỏ qua theo quyết định của người dùng (cần email nhận mã xác minh).
+  Không có tài khoản thử nào được tạo.
+- Chuỗi upload ảnh đầu-cuối có đăng nhập (web và emulator): chưa chạy vì không có tài khoản thử. Cần tự đăng nhập
+  rồi thử đổi avatar ở Sửa hồ sơ.
+- Bản APK release mới chưa được cài thử trên điện thoại thật.
+
 ## 2026-11-15 (đợt 7): phần cuối sang MVVM, app đã theo đúng spec 4.5
 
 File cuối cùng còn lại, `lib/ui/screens/profile_screens.dart`, chứa Thông báo, Hồ sơ, Sửa hồ sơ, Bạn bè, Chặn,
