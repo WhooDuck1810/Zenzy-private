@@ -5,7 +5,7 @@ import '../../../../ui/components.dart';
 import '../../../../ui/design/design.dart';
 import '../../../../ui/i18n.dart';
 import '../../../../ui/nav.dart';
-import '../../../../ui/screens/shop_screens.dart' show showReport;
+import '../../../report/view/report_sheet.dart';
 import '../../../../ui/time.dart';
 import '../../viewmodel/post_actions.dart';
 

@@ -2,6 +2,44 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-11-15 (đợt 6): Shops và Report sang MVVM
+
+File `lib/ui/screens/shop_screens.dart` chứa cả các màn cửa hàng lẫn form báo cáo (`showReport`), nên đợt này
+chuyển luôn Shops (COMP-06) và Report (COMP-10).
+
+### Đã làm
+
+- **Shops** (`features/shops/`):
+  - `data/`: `ShopRepository` (tách khỏi `lib/data/repositories.dart`).
+  - `viewmodel/`: `ShopDetailViewModel`, `CreateShopViewModel` (form cửa hàng + menu, kiểm tra hợp lệ, nạp dữ
+    liệu khi sửa), `MyShopViewModel` (cửa hàng của tôi, deal của cửa hàng đã duyệt, kết thúc deal sớm),
+    `FlashDealViewModel`.
+  - `view/`: `shop_detail_screen.dart`, `create_shop_screen.dart`, `my_shop_screen.dart`,
+    `create_flash_deal_screen.dart`, `widgets/deal_banner.dart`.
+- **Report** (`features/report/`): `ReportRepository`, `ReportViewModel`, `view/report_sheet.dart`
+  (`showReport` giữ nguyên chữ ký nên các màn khác chỉ đổi dòng import).
+- File cũ `lib/ui/screens/shop_screens.dart` đã xoá.
+- **Test**: từ 238 lên 264. Độ phủ dòng ViewModel + Repository: 99,2% (1164/1173).
+
+### Đã kiểm tra
+
+- `flutter analyze`: không còn lỗi hay cảnh báo. `flutter test --coverage`: 264/264 test qua.
+- CI của đợt 5 đã chạy xanh trên GitHub.
+- **Chưa** chạy app trên máy ảo hay điện thoại để bấm thử các màn Shops và form báo cáo.
+
+### Còn nằm ở View
+
+- Chọn và tải ảnh bìa / ảnh món (`pickAndUpload`) và bản đồ chọn vị trí (`pickPlace`) do màn hình mở; ViewModel
+  nhận kết quả.
+- Bộ đếm ngược của `DealBanner` là `Timer` trong widget (chỉ để vẽ số giây còn lại).
+
+### Còn lại
+
+- Chuyển sang MVVM phần cuối cùng, `lib/ui/screens/profile_screens.dart`: Friends, Profile, Notifications và
+  các màn cài đặt tài khoản.
+- Tách phần đọc GPS khỏi `Zenzy` thành `LocationService` thật; tách `UploadService`.
+- Bảng "thay đổi so với spec" cho báo cáo (xem mục đợt 1).
+
 ## 2026-11-15 (đợt 5): Feed sang MVVM
 
 ### Đã làm

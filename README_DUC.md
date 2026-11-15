@@ -254,8 +254,8 @@ Zenzycopy/
 │   │   └── fonts/                Inter, Rubik, Gabarito (variable font)
 │   ├── tool/fix_masked_svgs.py   sửa SVG Figma bị mask che nét
 │   ├── test/widget_test.dart     kiểm tra đọc JSON của API
-│   ├── test/features/            unit test ViewModel + Repository của Auth, Chat, Events, Feed, Map, Privacy (repository/API giả)
-│   ├── test/data/                unit test các Repository còn lại (User, Friend, Shop, Notification, Report)
+│   ├── test/features/            unit test ViewModel + Repository của Auth, Chat, Events, Feed, Map, Privacy, Report, Shops
+│   ├── test/data/                unit test các Repository còn lại (User, Friend, Notification)
 │   └── lib/
 │       ├── main.dart             khởi động: edge-to-edge, ngôn ngữ, phiên đăng nhập
 │       ├── app.dart              MaterialApp, điều hướng, scale 402px, tiếng Việt/Anh
@@ -268,7 +268,9 @@ Zenzycopy/
 │       │   ├── events/               chi tiết, tạo/sửa, quản lý yêu cầu, sự kiện của tôi, chọn vị trí
 │       │   ├── feed/                 bảng tin, tạo/sửa bài, chi tiết bài + bình luận
 │       │   ├── map/                  bản đồ chính, bạn bè gần đây, tìm kiếm
-│       │   └── privacy/              quyền riêng tư vị trí (Ghost Mode, người xem, thời hạn)
+│       │   ├── privacy/              quyền riêng tư vị trí (Ghost Mode, người xem, thời hạn)
+│       │   ├── report/               form báo cáo nội dung / người dùng
+│       │   └── shops/                chi tiết cửa hàng, tạo/sửa, cửa hàng của tôi, flash deal
 │       ├── models/lat_lon.dart   một điểm trên bản đồ + khoảng cách
 │       ├── services/location_service.dart   giao diện vị trí thiết bị và quyền vị trí
 │       ├── data/                 ≈ data/ của app Kotlin
@@ -287,7 +289,7 @@ Zenzycopy/
 │           ├── geo_map.dart          bản đồ MapLibre + pin + điều khiển camera
 │           ├── i18n.dart, strings_vi.dart   tiếng Việt (453 chuỗi, chuyển từ app Kotlin)
 │           ├── time.dart             định dạng ngày giờ theo múi giờ máy
-│           └── screens/              shop, profile (chưa chuyển sang MVVM)
+│           └── screens/              profile (bạn bè, hồ sơ, thông báo, cài đặt: chưa chuyển sang MVVM)
 │
 └── zenzy_backend/                SERVER (giống hệt bản đang chạy trên AWS)
     ├── src/
@@ -310,7 +312,7 @@ Zenzycopy/
 
 > CI nằm ở `.github/workflows/ci.yml` (thư mục gốc): mỗi lần push chạy typecheck + lint + test của server và `flutter analyze` + `flutter test` của app (NFR-18).
 >
-> `zenzy_frontend/lib/features` hiện có `auth/`, `chat/`, `events/`, `feed/`, `map/` và `privacy/`. Các feature khác (shop, profile…) vẫn nằm ở `lib/ui/screens` + `lib/data/repositories.dart` và sẽ được chuyển dần sang MVVM. Các file khung `// TODO` cũ đã xoá hết. Tiến độ ghi ở `NHAT_KY.md`.
+> `zenzy_frontend/lib/features` hiện có `auth/`, `chat/`, `events/`, `feed/`, `map/`, `privacy/`, `report/` và `shops/`. Phần còn lại (bạn bè, hồ sơ, thông báo, cài đặt) vẫn nằm ở `lib/ui/screens` + `lib/data/repositories.dart` và sẽ được chuyển dần sang MVVM. Các file khung `// TODO` cũ đã xoá hết. Tiến độ ghi ở `NHAT_KY.md`.
 
 ---
 
@@ -328,7 +330,7 @@ Zenzycopy/
 
 ```text
 Màn hình ──► LoadVM / Load (Loading · Ready · Failed) ──► Repository ──► Api (Dio) ──► Server /v1
-Auth, Chat, Events, Feed, Map, Privacy:  View ──► ViewModel (ChangeNotifier) ──► Repository ──► Api (Dio) ──► Server /v1
+Các feature trong lib/features:  View ──► ViewModel (ChangeNotifier) ──► Repository ──► Api (Dio) ──► Server /v1
    ▲                                                                       │
    └──────────── Realtime (Socket.IO): vị trí, sự kiện, tin nhắn, thông báo ◄──┘
 ```
