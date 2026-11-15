@@ -2,6 +2,39 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-11-15 (đợt 4): Chat sang MVVM
+
+### Đã làm
+
+- **Chat** (`features/chat/`, COMP-08):
+  - `data/`: `ChatRepository` cùng hàng đợi gửi offline (tách khỏi `lib/data/repositories.dart`) và `ChatSession`,
+    giao diện cho "hội thoại đang mở" mà `Zenzy` hiện thực.
+  - `viewmodel/`: `ConversationsViewModel` (lọc Tất cả / Nhóm / Sự kiện, tự làm mới khi có tin, tắt tiếng, ẩn),
+    `ChatRoomViewModel` (tải tin, nhận tin realtime, tải tin cũ theo con trỏ, gửi tin, tin chờ gửi khi offline,
+    tra tên người gửi trong chat nhóm), `NewChatViewModel` (chat 1-1 hoặc tạo nhóm).
+  - `view/`: `messages_screen.dart`, `conversation_screen.dart`, `new_chat_screen.dart`. File cũ
+    `lib/ui/screens/chat_screens.dart` đã xoá.
+- **Test**: từ 176 lên 207. Thêm 31 test cho ba ViewModel; test `ChatRepository` chuyển về thư mục feature.
+  Độ phủ dòng ViewModel + Repository: 98,6% (859/871).
+
+### Đã kiểm tra
+
+- `flutter analyze`: không còn lỗi hay cảnh báo. `flutter test --coverage`: 207/207 test qua.
+- CI của đợt 3 đã chạy xanh trên GitHub.
+- **Chưa** chạy app trên máy ảo hay điện thoại để bấm thử các màn Chat.
+
+### Còn nằm ở View
+
+- Theo dõi việc cuộn để tải tin cũ (`ScrollController`) ở `conversation_screen.dart`; ViewModel chỉ nhận lệnh
+  `loadOlder()`.
+- Dòng "Bạn: …" trong danh sách hội thoại đọc `app.me` trực tiếp để biết tin cuối có phải của mình không.
+
+### Còn lại
+
+- Chuyển sang MVVM: Feed, Shops, Friends/Profile, Notifications, Report.
+- Tách phần đọc GPS khỏi `Zenzy` thành `LocationService` thật.
+- Bảng "thay đổi so với spec" cho báo cáo (xem mục đợt 1).
+
 ## 2026-11-15 (đợt 3): Map và Privacy sang MVVM
 
 File `lib/ui/screens/map_screens.dart` chứa cả bốn màn Bản đồ, Gần đây, Tìm kiếm và Quyền riêng tư vị trí, nên
