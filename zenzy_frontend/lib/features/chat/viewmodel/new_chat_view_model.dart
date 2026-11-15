@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../core/state/load_state.dart';
 import '../../../data/models.dart';
-import '../../../data/repositories.dart' show FriendRepository;
+import '../../friends/data/friend_repository.dart';
 import '../data/chat_repository.dart';
 
 /// Bắt đầu chat 1-1 với một người bạn, hoặc tạo nhóm bạn bè.

@@ -11,10 +11,14 @@ import '../features/chat/data/chat_repository.dart';
 import '../features/chat/data/chat_session.dart';
 import '../features/events/data/event_repository.dart';
 import '../features/feed/data/post_repository.dart';
+import '../features/friends/data/friend_repository.dart';
 import '../features/map/data/location_repository.dart';
 import '../features/map/data/map_repository.dart';
+import '../features/notifications/data/notification_repository.dart';
 import '../features/privacy/data/privacy_repository.dart';
 import '../features/privacy/data/privacy_store.dart';
+import '../features/profile/data/account_session.dart';
+import '../features/profile/data/user_repository.dart';
 import '../features/report/data/report_repository.dart';
 import '../features/shops/data/shop_repository.dart';
 import '../models/lat_lon.dart';
@@ -23,7 +27,6 @@ import 'google_auth.dart';
 import 'api.dart';
 import 'models.dart';
 import 'realtime.dart';
-import 'repositories.dart';
 import 'token_store.dart';
 
 export '../models/lat_lon.dart';
@@ -33,7 +36,7 @@ const defaultCenter = LatLon(Env.homeLat, Env.homeLng);
 
 /// Toàn bộ app dùng chung: API client, repository, socket, chia sẻ vị trí và tài khoản đang đăng nhập.
 /// Tạo một lần khi khởi động ([Zenzy.init]).
-class Zenzy implements AuthSession, ChatSession, LocationService, PrivacyStore {
+class Zenzy implements AccountSession, AuthSession, ChatSession, LocationService, PrivacyStore {
   Zenzy._();
   static late final Zenzy instance;
 
@@ -54,7 +57,8 @@ class Zenzy implements AuthSession, ChatSession, LocationService, PrivacyStore {
   late final notifications = NotificationRepository(api);
   late final reports = ReportRepository(api);
 
-  final me = ValueNotifier<Me?>(null);
+  @override
+  final ValueNotifier<Me?> me = ValueNotifier(null);
   @override
   final ValueNotifier<Privacy> privacy = ValueNotifier(const Privacy());
   final unreadNotifications = ValueNotifier(0);
@@ -145,6 +149,7 @@ class Zenzy implements AuthSession, ChatSession, LocationService, PrivacyStore {
     startLocation();
   }
 
+  @override
   Future<void> logout() async {
     await GoogleAuth.instance.signOut();
     final refresh = tokens.refresh;
@@ -152,6 +157,7 @@ class Zenzy implements AuthSession, ChatSession, LocationService, PrivacyStore {
     await endSession();
   }
 
+  @override
   Future<void> endSession() async {
     for (final s in _sessionSubs) {
       s.cancel();

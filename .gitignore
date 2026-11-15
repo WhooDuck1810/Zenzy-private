@@ -11,7 +11,7 @@
 migrate_working_dir/
 
 *.swp
-profile
+/zenzy_frontend/profile
 
 DerivedData/
 

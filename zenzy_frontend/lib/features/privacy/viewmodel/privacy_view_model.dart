@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/api.dart';
 import '../../../data/models.dart';
-import '../../../data/repositories.dart' show FriendRepository;
+import '../../friends/data/friend_repository.dart';
 import '../../../services/location_service.dart';
 import '../data/privacy_repository.dart';
 import '../data/privacy_store.dart';

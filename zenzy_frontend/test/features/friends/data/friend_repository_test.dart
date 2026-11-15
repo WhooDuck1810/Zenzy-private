@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:zenzy_frontend/data/repositories.dart';
+import 'package:zenzy_frontend/features/friends/data/friend_repository.dart';
 
-import '../support/fake_api.dart';
+import '../../../support/fake_api.dart';
 
 const _user = {'id': 'u2', 'username': 'lan', 'display_name': 'Lan'};
 
@@ -14,22 +14,6 @@ void main() {
   setUp(() => api = FakeApi());
 
   (String, String) sent([int i = 0]) => (api.sent[i].method, api.sent[i].path);
-
-  group('UserRepository', () {
-    test('profile and search', () async {
-      final repo = UserRepository(api);
-      api.response = {..._user, 'bio': 'hello', 'friendship_status': 'ACCEPTED', 'close_friend': true};
-      final p = await repo.profile('u2');
-      expect(sent(), ('GET', 'users/u2'));
-      expect((p.user.username, p.bio, p.friendshipStatus, p.closeFriend), ('lan', 'hello', 'ACCEPTED', true));
-
-      api.response = _page([_user]);
-      final found = await repo.search('lan');
-      expect(sent(1), ('GET', 'users'));
-      expect(api.sent[1].query, {'username': 'lan'});
-      expect(found.single.friendshipStatus, 'NONE');
-    });
-  });
 
   group('FriendRepository (UC-05)', () {
     late FriendRepository repo;
@@ -74,35 +58,4 @@ void main() {
       expect(sent(2), ('DELETE', 'blocks/u2'));
     });
   });
-
-  group('NotificationRepository (UC-22)', () {
-    test('list, read, readAll and settings', () async {
-      final repo = NotificationRepository(api);
-      api.response = {
-        'items': [
-          {'id': 'n1', 'type': 'FRIEND_REQUEST', 'payload': {'user_id': 'u2'}, 'created_at': 'x'},
-        ],
-        'unread_count': 3,
-      };
-      final f = await repo.list();
-      expect(sent(), ('GET', 'notifications'));
-      expect((f.value.unreadCount, f.value.items.single.type, f.value.items.single.payload['user_id']), (3, 'FRIEND_REQUEST', 'u2'));
-      expect(f.value.withItems(const []).unreadCount, 3);
-
-      await repo.readAll();
-      await repo.read('n1');
-      expect(sent(1), ('POST', 'notifications/read-all'));
-      expect(sent(2), ('PATCH', 'notifications/n1'));
-      expect(api.sent[2].json, {'read': true});
-
-      api.response = {'CHAT_MESSAGE': false, 'EVENT_UPDATE': true};
-      expect(await repo.settings(), {'CHAT_MESSAGE': false, 'EVENT_UPDATE': true});
-      expect(sent(3), ('GET', 'me/notification-settings'));
-      await repo.setSetting('CHAT_MESSAGE', true);
-      expect(sent(4), ('PUT', 'me/notification-settings'));
-      expect(api.sent[4].json, {'CHAT_MESSAGE': true});
-    });
-  });
-
-
 }

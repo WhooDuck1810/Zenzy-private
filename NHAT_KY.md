@@ -2,6 +2,49 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-11-15 (đợt 7): phần cuối sang MVVM, app đã theo đúng spec 4.5
+
+File cuối cùng còn lại, `lib/ui/screens/profile_screens.dart`, chứa Thông báo, Hồ sơ, Sửa hồ sơ, Bạn bè, Chặn,
+Cài đặt và Đổi mật khẩu. Đợt này chuyển hết; thư mục `lib/ui/screens` không còn.
+
+### Đã làm
+
+- **Notifications** (`features/notifications/`, COMP-09): `NotificationRepository`, `NotificationsViewModel` (tự
+  làm mới khi có thông báo, đánh dấu đã đọc, quyết định mở màn nào), `NotificationSettingsViewModel` (bật/tắt từng
+  loại, đổi ngay rồi mới gọi server, lỗi thì tải lại cài đặt thật).
+- **Friends** (`features/friends/`, COMP-02): `FriendRepository`, `FriendsViewModel` (bạn bè, lời mời, tìm người
+  chờ 300 ms và cần ≥ 3 ký tự, báo lỗi giới hạn tần suất một lần).
+- **Privacy**: thêm `BlocklistViewModel` và màn Người đã chặn vào `features/privacy/`.
+- **Profile** (`features/profile/`, COMP-02): `UserRepository`, `AccountSession` (giao diện phần phiên mà các màn
+  hồ sơ cần), `ProfileViewModel` (hồ sơ của mình + lưới bài), `UserProfileViewModel` (hồ sơ người khác + kết
+  bạn / bạn thân / chặn / nhắn tin), `EditProfileViewModel`, `SettingsViewModel` (đăng xuất, xoá tài khoản),
+  `ChangePasswordViewModel`.
+- **`lib/data/repositories.dart` đã xoá**: mọi Repository giờ nằm trong `features/<tên>/data`.
+- **Test**: từ 264 lên 319. Độ phủ dòng ViewModel + Repository: 99,3% (1415/1425). Test Repository của User,
+  Friend, Notification chuyển về thư mục feature; `test/data` không còn.
+
+### Đã kiểm tra
+
+- `flutter analyze`: không còn lỗi hay cảnh báo. `flutter test --coverage`: 319/319 test qua.
+- CI của đợt 6 đã chạy xanh trên GitHub.
+- **Chưa** chạy app trên máy ảo hay điện thoại. Sau 7 đợt refactor, các màn đều chưa được bấm thử trên thiết bị,
+  nên cần một lượt thử tay toàn bộ luồng chính (đăng ký / đăng nhập, bản đồ, sự kiện, chat, bài đăng, cửa hàng,
+  hồ sơ) trước khi demo.
+
+### Còn nằm ở View hoặc singleton
+
+- Chọn và tải ảnh (`pickAndUpload` trong `lib/ui/shell.dart`) và đăng nhập Google khi xác nhận lại danh tính
+  (đổi email, xoá tài khoản) do màn hình gọi; ViewModel nhận kết quả.
+- Nút "Nhắn tin" trên thẻ bạn bè ở bản đồ (`home_map_screen.dart`) vẫn gọi thẳng `app.chat.openDirect`.
+- Việc đọc GPS và gửi vị trí vẫn nằm trong `Zenzy` (`lib/data/session.dart`); mới có giao diện `LocationService`,
+  chưa tách thành lớp Service riêng. Tương tự chưa có `UploadService`, `PushService`, `PermissionService`.
+
+### Còn lại so với spec
+
+- Bảng "thay đổi so với spec" cho báo cáo (xem mục đợt 1).
+- Spec 5.2 nêu cache bằng Hive/Isar và cache ảnh; app dùng file JSON và chưa cache ảnh. Push FCM chưa làm.
+- Admin dashboard (COMP-11) là trang web JS thuần, không có `AdminViewModel`.
+
 ## 2026-11-15 (đợt 6): Shops và Report sang MVVM
 
 File `lib/ui/screens/shop_screens.dart` chứa cả các màn cửa hàng lẫn form báo cáo (`showReport`), nên đợt này
