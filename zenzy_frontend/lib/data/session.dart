@@ -6,6 +6,8 @@ import 'package:geolocator/geolocator.dart';
 
 import '../core/config/env.dart';
 import '../core/state/load_state.dart';
+import '../features/auth/data/auth_repository.dart';
+import '../features/auth/data/auth_session.dart';
 import '../features/events/data/event_repository.dart';
 import 'google_auth.dart';
 import 'api.dart';
@@ -36,7 +38,7 @@ const defaultCenter = LatLon(Env.homeLat, Env.homeLng);
 
 /// Toàn bộ app dùng chung: API client, repository, socket, chia sẻ vị trí và tài khoản đang đăng nhập.
 /// Tạo một lần khi khởi động ([Zenzy.init]).
-class Zenzy {
+class Zenzy implements AuthSession {
   Zenzy._();
   static late final Zenzy instance;
 
@@ -90,6 +92,7 @@ class Zenzy {
 
   // ---- phiên đăng nhập ----------------------------------------------------------------------
 
+  @override
   Future<void> onAuthenticated(AuthResponse r) async {
     await tokens.save(r.tokens.accessToken, r.tokens.refreshToken, r.user.id);
     me.value = r.user;
@@ -123,6 +126,10 @@ class Zenzy {
     startLocation();
   }
 
+  @override
+  void setMe(Me profile) => me.value = profile;
+
+  @override
   Future<void> refreshMe() async {
     try {
       final r = await auth.me();
