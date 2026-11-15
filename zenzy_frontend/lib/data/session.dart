@@ -7,6 +7,8 @@ import '../core/config/env.dart';
 import '../core/state/load_state.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/auth_session.dart';
+import '../features/chat/data/chat_repository.dart';
+import '../features/chat/data/chat_session.dart';
 import '../features/events/data/event_repository.dart';
 import '../features/map/data/location_repository.dart';
 import '../features/map/data/map_repository.dart';
@@ -28,7 +30,7 @@ const defaultCenter = LatLon(Env.homeLat, Env.homeLng);
 
 /// Toàn bộ app dùng chung: API client, repository, socket, chia sẻ vị trí và tài khoản đang đăng nhập.
 /// Tạo một lần khi khởi động ([Zenzy.init]).
-class Zenzy implements AuthSession, LocationService, PrivacyStore {
+class Zenzy implements AuthSession, ChatSession, LocationService, PrivacyStore {
   Zenzy._();
   static late final Zenzy instance;
 
@@ -67,6 +69,7 @@ class Zenzy implements AuthSession, LocationService, PrivacyStore {
   final loggedOutTick = ValueNotifier(0);
 
   /// Hội thoại đang mở; tin nhắn của nó không bật thông báo.
+  @override
   String? activeConversation;
 
   bool get loggedIn => tokens.loggedIn;

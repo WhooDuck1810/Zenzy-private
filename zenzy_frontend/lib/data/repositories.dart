@@ -1,14 +1,10 @@
-import 'dart:async';
-import 'dart:convert';
 
-import 'package:flutter/foundation.dart';
 
 import 'api.dart';
-import 'local_files.dart';
 import 'models.dart';
 
 // Repository (spec 4.5): mỗi miền một lớp, là nguồn dữ liệu duy nhất mà màn hình làm việc cùng.
-// Bọc REST API, bộ nhớ đệm offline và hàng đợi gửi offline.
+// Bọc REST API và bộ nhớ đệm offline. Các miền đã chuyển sang MVVM nằm ở lib/features/<tên>/data.
 
 class UserRepository {
   UserRepository(this.api);
@@ -71,107 +67,6 @@ class PostRepository {
   Future<void> save(String id, bool on) => api.call(on ? 'PUT' : 'DELETE', 'posts/$id/save');
   Future<List<Comment>> comments(String id) async => Paged.fromJson(await api.get('posts/$id/comments'), Comment.fromJson).items;
   Future<Comment> comment(String id, String text) async => Comment.fromJson(await api.send('POST', 'posts/$id/comments', json: {'text': text}));
-}
-
-class _Queued {
-  _Queued(this.conversationId, this.content, this.key, this.createdAt);
-  final String conversationId;
-  final String content;
-  final String key;
-  final String createdAt;
-  Json toJson() => {'conversation_id': conversationId, 'content': content, 'key': key, 'created_at': createdAt};
-  factory _Queued.fromJson(Json j) => _Queued(str(j['conversation_id']), str(j['content']), str(j['key']), str(j['created_at']));
-  Message asMessage() => Message(id: key, conversationId: conversationId, senderId: 'me', content: content, createdAt: createdAt, pending: true);
-}
-
-class ChatRepository {
-  ChatRepository(this.api);
-  final Api api;
-
-  /// Tin viết khi offline, đang chờ gửi (NFR-06).
-  final queued = ValueNotifier<List<Message>>(const []);
-  List<_Queued> _queue = [];
-  Future<void>? _lock;
-
-  Future<void> loadQueue() async {
-    try {
-      final saved = await readLocal('chat-queue.json');
-      if (saved != null) _queue = [for (final e in asJsonList(jsonDecode(saved))) _Queued.fromJson(e)];
-    } catch (_) {
-      _queue = [];
-    }
-    queued.value = [for (final q in _queue) q.asMessage()];
-  }
-
-  Future<void> _save(List<_Queued> list) async {
-    _queue = list;
-    queued.value = [for (final q in list) q.asMessage()];
-    try {
-      await writeLocal('chat-queue.json', jsonEncode([for (final q in list) q.toJson()]));
-    } catch (_) {}
-  }
-
-  Future<Fetched<Paged<Conversation>>> conversations([String? type]) => api.getCached(
-      'conversations_${type ?? 'ALL'}', 'conversations', (j) => Paged.fromJson(j, Conversation.fromJson), {'type': type});
-
-  Future<Conversation> openDirect(String userId) async =>
-      Conversation.fromJson(await api.send('POST', 'conversations', json: {'type': 'DIRECT', 'member_ids': [userId]}));
-
-  Future<Conversation> createGroup(String name, List<String> members) async =>
-      Conversation.fromJson(await api.send('POST', 'conversations', json: {'type': 'GROUP', 'member_ids': members, 'name': name}));
-
-  Future<Fetched<MessagePage>> messages(String id, {String? before}) {
-    if (before == null) return api.getCached('messages_$id', 'conversations/$id/messages', MessagePage.fromJson, {'limit': 50});
-    return api.get('conversations/$id/messages', {'limit': 50, 'before': before}).then((j) => online(MessagePage.fromJson(j)));
-  }
-
-  Future<void> markRead(String id) async {
-    try {
-      await api.call('POST', 'conversations/$id/read');
-    } catch (_) {}
-  }
-
-  Future<void> mute(String id, bool muted) => api.call('PATCH', 'conversations/$id', json: {'muted': muted});
-  Future<void> hide(String id) => api.call('DELETE', 'conversations/$id');
-
-  /// Gửi ngay, hoặc xếp hàng khi offline; idempotency key chống gửi trùng khi thử lại.
-  Future<Message> send(String conversationId, String content) async {
-    final key = Api.newKey();
-    try {
-      return Message.fromJson(await api.send('POST', 'conversations/$conversationId/messages', json: {'content': content}, key: key));
-    } on OfflineException {
-      final q = _Queued(conversationId, content, key, DateTime.now().toUtc().toIso8601String());
-      await _save([..._queue, q]);
-      return q.asMessage();
-    }
-  }
-
-  /// Gửi các tin đang chờ theo thứ tự; dừng ở tin đầu tiên vẫn chưa gửi được.
-  Future<void> flush() async {
-    while (_lock != null) {
-      await _lock;
-    }
-    final done = Completer<void>();
-    _lock = done.future;
-    try {
-      var rest = List.of(_queue);
-      while (rest.isNotEmpty) {
-        final q = rest.first;
-        try {
-          await api.send('POST', 'conversations/${q.conversationId}/messages', json: {'content': q.content}, key: q.key);
-        } on OfflineException {
-          break;
-        } on ApiException {
-          // Server từ chối (ví dụ đã bị chặn): bỏ tin để hàng đợi không kẹt.
-        }
-        rest = rest.sublist(1);
-      }
-      await _save(rest);
-    } finally {
-      _lock = null;
-      done.complete();
-    }
-  }
 }
 
 class NotificationRepository {
