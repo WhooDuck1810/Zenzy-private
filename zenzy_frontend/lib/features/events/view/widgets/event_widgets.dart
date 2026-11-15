@@ -4,7 +4,7 @@ import '../../../../data/models.dart';
 import '../../../../ui/components.dart';
 import '../../../../ui/design/design.dart';
 import '../../../../ui/i18n.dart';
-import '../../../../ui/screens/map_screens.dart' show eventIcon;
+import '../../../map/view/map_helpers.dart' show eventIcon;
 import '../../../../ui/time.dart';
 import '../../viewmodel/create_event_view_model.dart' show eventTypeCodes;
 

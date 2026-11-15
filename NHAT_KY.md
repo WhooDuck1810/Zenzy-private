@@ -2,6 +2,52 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-11-15 (đợt 3): Map và Privacy sang MVVM
+
+File `lib/ui/screens/map_screens.dart` chứa cả bốn màn Bản đồ, Gần đây, Tìm kiếm và Quyền riêng tư vị trí, nên
+đợt này chuyển luôn cả Map (COMP-04) và Privacy (COMP-03).
+
+### Đã làm
+
+- **Map** (`features/map/`):
+  - `data/`: `MapRepository` (tách khỏi `lib/data/repositories.dart`) và `LocationRepository` (gửi vị trí của
+    mình, trước đây là `PrivacyRepository.sendLocation`).
+  - `viewmodel/`: `MapViewModel` (tải quanh tâm bản đồ có chờ 250 ms, cập nhật realtime, REST dự phòng 30 giây
+    khi mất socket, bật/tắt từng loại marker, marker đang chọn, quyền vị trí, và chọn thẻ gợi ý ở đáy bản đồ),
+    `NearbyViewModel`, `SearchViewModel` (chờ 300 ms sau khi gõ, bỏ kết quả đến muộn).
+  - `view/`: `home_map_screen.dart`, `nearby_screen.dart`, `search_screen.dart`, `widgets/map_widgets.dart`,
+    `map_helpers.dart` (`showOnMap`, `eventIcon`, `eventAt`).
+- **Privacy** (`features/privacy/`): `PrivacyRepository`, `PrivacyStore` (giao diện cho cài đặt đang có hiệu
+  lực), `PrivacyViewModel` (Ghost Mode, người xem, thời hạn, danh sách ẩn, chặn bật chia sẻ khi cần phụ huynh
+  đồng ý), `privacy_screen.dart`.
+- **Lớp Service bắt đầu có hình**: `lib/services/location_service.dart` là giao diện vị trí thiết bị và quyền vị
+  trí; `LatLon` chuyển sang `lib/models/lat_lon.dart`. `Zenzy` hiện thực `LocationService` và `PrivacyStore`,
+  nên ViewModel không còn phụ thuộc trực tiếp vào singleton và test được bằng bản giả.
+- File cũ `lib/ui/screens/map_screens.dart` đã xoá.
+- **Test**: từ 122 lên 176. Thêm 25 test `MapViewModel`, 14 test `NearbyViewModel` + `SearchViewModel`, 14 test
+  `PrivacyViewModel`, 1 test `LocationRepository`; test Repository của Map/Privacy chuyển về thư mục feature. Độ phủ dòng ViewModel +
+  Repository: 98,8% (713/722).
+
+### Đã kiểm tra
+
+- `flutter analyze`: không còn lỗi hay cảnh báo. `flutter test --coverage`: 176/176 test qua.
+- CI của đợt 2 đã chạy xanh trên GitHub.
+- **Chưa** chạy app trên máy ảo hay điện thoại. Màn bản đồ là màn có nhiều tương tác nhất (camera, marker,
+  realtime), nên cần bấm thử trước khi demo.
+
+### Còn nằm ở View
+
+- Điều khiển camera bản đồ (`MapCamera`: căn vào vị trí thiết bị lần đầu, căn theo `mapFocus`) vẫn ở
+  `home_map_screen.dart`, vì đó là bộ điều khiển của widget bản đồ.
+- Nút "Nhắn tin" trên thẻ bạn bè gọi thẳng `app.chat.openDirect`; sẽ chuyển khi làm feature Chat.
+- Việc đọc GPS và gửi vị trí vẫn nằm trong `Zenzy`; mới có giao diện `LocationService`, chưa tách thành lớp riêng.
+
+### Còn lại
+
+- Chuyển sang MVVM: Feed, Chat, Shops, Friends/Profile, Notifications, Report.
+- Tách phần đọc GPS khỏi `Zenzy` thành `LocationService` thật.
+- Bảng "thay đổi so với spec" cho báo cáo (xem mục đợt 1).
+
 ## 2026-11-15 (đợt 2): Auth sang MVVM, đủ test cho mọi Repository, xoá hết file TODO
 
 ### Đã làm

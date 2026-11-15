@@ -13,7 +13,7 @@ import '../shell.dart';
 import '../state.dart';
 import '../time.dart';
 import '../../features/events/view/place_picker.dart' show pickPlace;
-import 'map_screens.dart' show showOnMap;
+import '../../features/map/view/map_helpers.dart' show showOnMap;
 
 /// Đếm ngược flash deal (US-13: thời gian còn lại; huy hiệu biến mất khi deal kết thúc).
 class DealBanner extends StatefulWidget {

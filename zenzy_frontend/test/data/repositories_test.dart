@@ -37,60 +37,6 @@ void main() {
     });
   });
 
-  group('PrivacyRepository', () {
-    test('get, update and sendLocation (UC-07, spec 4.2)', () async {
-      final repo = PrivacyRepository(api);
-      api.response = {'ghost_mode': true, 'audience': 'CLOSE_FRIENDS', 'hidden_from': ['u9']};
-      final p = await repo.get();
-      expect(sent(), ('GET', 'me/privacy'));
-      expect((p.ghostMode, p.audience, p.precise), (true, 'CLOSE_FRIENDS', true));
-      expect(p.hiddenFrom, ['u9']);
-
-      await repo.update({'ghost_mode': false});
-      expect(sent(1), ('PUT', 'me/privacy'));
-      expect(api.sent[1].json, {'ghost_mode': false});
-
-      await repo.sendLocation(10.8, 106.7, 12.5);
-      expect(sent(2), ('PUT', 'me/location'));
-      expect(api.sent[2].json, {'latitude': 10.8, 'longitude': 106.7, 'accuracy': 12.5});
-    });
-  });
-
-  group('MapRepository', () {
-    test('nearby asks for friends, events and shops within 5 km (SEQ-01)', () async {
-      final repo = MapRepository(api);
-      api.response = {
-        'friends': [
-          {'user': _user, 'latitude': 10.8, 'longitude': 106.7, 'updated_at': 'x'},
-        ],
-        'events': <Object>[],
-        'shops': [_shop],
-      };
-      final f = await repo.nearby(10.8, 106.7);
-      expect(sent(), ('GET', 'map/nearby'));
-      expect(api.sent.single.query, {'latitude': 10.8, 'longitude': 106.7, 'radius': 5000, 'types': null});
-      expect(f.offline, isFalse);
-      expect((f.value.friends.single.user.id, f.value.shops.single.name), ('u2', 'Cafe'));
-      expect(f.value.events, isEmpty);
-    });
-
-    test('nearby fails when offline and nothing was cached', () async {
-      api.failWith = OfflineException();
-      await expectLater(MapRepository(api).nearby(1, 2), throwsA(isA<OfflineException>()));
-    });
-
-    test('search passes the query, position and type', () async {
-      final repo = MapRepository(api);
-      api.response = _page([
-        {'type': 'SHOP', 'id': 's1', 'name': 'Cafe', 'latitude': 10.8, 'longitude': 106.7, 'distance_m': 120},
-      ]);
-      final hits = await repo.search('cafe', 10.8, 106.7, type: 'SHOP');
-      expect(sent(), ('GET', 'search'));
-      expect(api.sent.single.query, {'q': 'cafe', 'latitude': 10.8, 'longitude': 106.7, 'type': 'SHOP'});
-      expect((hits.single.type, hits.single.name, hits.single.distanceM), ('SHOP', 'Cafe', 120.0));
-    });
-  });
-
   group('FriendRepository (UC-05)', () {
     late FriendRepository repo;
     setUp(() => repo = FriendRepository(api));

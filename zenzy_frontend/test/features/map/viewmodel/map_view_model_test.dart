@@ -1,0 +1,311 @@
+import 'dart:async';
+
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:zenzy_frontend/core/state/load_state.dart';
+import 'package:zenzy_frontend/data/api.dart';
+import 'package:zenzy_frontend/data/models.dart';
+import 'package:zenzy_frontend/data/realtime.dart';
+import 'package:zenzy_frontend/features/map/viewmodel/map_view_model.dart';
+import 'package:zenzy_frontend/models/lat_lon.dart';
+
+import '../fakes.dart';
+
+void main() {
+  late FakeMapRepository repo;
+  late FakeLocationService location;
+  late FakePrivacyStore privacy;
+  late StreamController<RtEvent> realtime;
+  late ValueNotifier<bool> connected;
+
+  setUp(() {
+    repo = FakeMapRepository();
+    location = FakeLocationService();
+    privacy = FakePrivacyStore();
+    realtime = StreamController<RtEvent>.broadcast(sync: true);
+    connected = ValueNotifier(true);
+  });
+
+  /// Chạy [body] với thời gian giả; ViewModel đã tải xong lần đầu.
+  void withVm(void Function(FakeAsync async, MapViewModel vm) body, {bool loaded = true}) {
+    FakeAsync().run((async) {
+      final vm = MapViewModel(repo, location, privacy, realtime: realtime.stream, socketConnected: connected);
+      if (loaded) async.elapse(const Duration(milliseconds: 250));
+      body(async, vm);
+      vm.dispose();
+      async.flushMicrotasks();
+    });
+  }
+
+  group('loading', () {
+    test('waits for the map to settle, then loads around the device (SEQ-01)', () {
+      withVm(loaded: false, (async, vm) {
+        expect(vm.loading, isTrue);
+        async.elapse(const Duration(milliseconds: 249));
+        expect(repo.calls, isEmpty);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(repo.calls, ['nearby:10.8,106.7:null']);
+        expect(vm.state, isA<Ready<Nearby>>());
+        expect(vm.center, here);
+      });
+    });
+
+    test('moving the map again before it settles loads only the last position', () {
+      withVm(loaded: false, (async, vm) {
+        vm.load(const LatLon(1, 1));
+        async.elapse(const Duration(milliseconds: 100));
+        vm.load(const LatLon(2, 2));
+        async.elapse(const Duration(milliseconds: 250));
+        expect(repo.calls, ['nearby:2.0,2.0:null']);
+        expect(vm.center, const LatLon(2, 2));
+      });
+    });
+
+    test('shows the error when the first load fails', () {
+      repo.failWith = OfflineException();
+      withVm((async, vm) {
+        expect(vm.loadError, isA<OfflineException>());
+        expect(vm.data, isNull);
+        expect(offlineStatus.value, isTrue);
+      });
+    });
+
+    test('keeps the markers when a later load fails', () {
+      repo.nearbyData = Nearby(friends: [aFriend('a')]);
+      withVm((async, vm) {
+        repo.failWith = OfflineException();
+        vm.load(here);
+        async.elapse(const Duration(milliseconds: 250));
+        expect(vm.data?.friends, hasLength(1));
+        expect(vm.loadError, isNull);
+      });
+    });
+
+    test('marks cached data as offline (NFR-05)', () {
+      repo.nearbyOffline = true;
+      withVm((async, vm) {
+        expect(vm.offline, isTrue);
+      });
+    });
+
+    test('retry loads around the device again', () {
+      withVm((async, vm) {
+        vm.load(const LatLon(1, 1));
+        async.elapse(const Duration(milliseconds: 250));
+        repo.calls.clear();
+        vm.retry();
+        async.elapse(const Duration(milliseconds: 250));
+        expect(repo.calls, ['nearby:10.8,106.7:null']);
+      });
+    });
+
+    test('reloads every 30 s only while the socket is down (spec 4.2)', () {
+      withVm((async, vm) {
+        repo.calls.clear();
+        async.elapse(const Duration(seconds: 30));
+        expect(repo.calls, isEmpty);
+        connected.value = false;
+        async.elapse(const Duration(seconds: 30));
+        expect(repo.calls, hasLength(1));
+      });
+    });
+  });
+
+  group('realtime', () {
+    test('a friend who moves is updated in place', () {
+      repo.nearbyData = Nearby(friends: [aFriend('a'), aFriend('b')]);
+      withVm((async, vm) {
+        repo.calls.clear();
+        realtime.add(const LocationUpdate('a', 11.0, 107.0, 'later'));
+        final a = vm.data!.friends.first;
+        expect((a.latitude, a.longitude, a.updatedAt), (11.0, 107.0, 'later'));
+        expect(vm.data!.friends.last.latitude, 10.8);
+        expect(repo.calls, isEmpty);
+      });
+    });
+
+    test('a friend who appears triggers a reload to get the profile', () {
+      withVm((async, vm) {
+        repo.calls.clear();
+        realtime.add(const LocationUpdate('new', 11.0, 107.0, 'later'));
+        async.elapse(Duration.zero);
+        expect(repo.calls, hasLength(1));
+      });
+    });
+
+    test('a friend who turns on Ghost Mode disappears at once (NFR-04)', () {
+      repo.nearbyData = Nearby(friends: [aFriend('a'), aFriend('b')]);
+      withVm((async, vm) {
+        realtime.add(const LocationHide('a'));
+        expect(vm.data!.friends.map((f) => f.user.id), ['b']);
+      });
+    });
+
+    test('an event change reloads; other events and early events are ignored', () {
+      withVm((async, vm) {
+        repo.calls.clear();
+        realtime.add(const NewNotification(AppNotification(id: 'n', type: 't', payload: {}, createdAt: 'x')));
+        async.elapse(Duration.zero);
+        expect(repo.calls, isEmpty);
+        realtime.add(const EventChanged('e1', 'OPEN'));
+        async.elapse(Duration.zero);
+        expect(repo.calls, hasLength(1));
+      });
+      repo.calls.clear();
+      withVm(loaded: false, (async, vm) {
+        realtime.add(const LocationHide('a'));
+        expect(vm.data, isNull);
+      });
+    });
+  });
+
+  group('markers', () {
+    test('the chips show and hide each kind of marker', () {
+      repo.nearbyData = Nearby(friends: [aFriend('a')], events: [aMapEvent('e')], shops: [aShop('s')]);
+      withVm((async, vm) {
+        expect((vm.visibleFriends.length, vm.visibleEvents.length, vm.visibleShops.length), (1, 1, 1));
+        vm
+          ..toggleFriends()
+          ..toggleEvents()
+          ..toggleShops();
+        expect((vm.visibleFriends.length, vm.visibleEvents.length, vm.visibleShops.length), (0, 0, 0));
+        expect((vm.showFriends, vm.showEvents, vm.showShops), (false, false, false));
+      });
+    });
+
+    test('select and clearSelection', () {
+      withVm((async, vm) {
+        var count = 0;
+        vm.addListener(() => count++);
+        vm.select(ShopSelection(aShop('s')));
+        expect(vm.selected, isA<ShopSelection>());
+        vm.select(EventSelection(aMapEvent('e')));
+        expect((vm.selected as EventSelection).event.id, 'e');
+        vm.clearSelection();
+        expect(vm.selected, isNull);
+        expect(count, 3);
+      });
+    });
+
+    test('a selected friend keeps following their latest position', () {
+      final a = aFriend('a');
+      repo.nearbyData = Nearby(friends: [a]);
+      withVm((async, vm) {
+        vm.select(FriendSelection(a));
+        realtime.add(const LocationUpdate('a', 11.0, 107.0, 'later'));
+        expect(vm.currentOf(a).latitude, 11.0);
+        expect(vm.currentOf(aFriend('gone')).user.id, 'gone');
+      });
+    });
+
+    test('nearestLiveEvent picks the closest live pin', () {
+      repo.nearbyData = Nearby(events: [aMapEvent('far', live: true, lat: 10.9), aMapEvent('near', live: true, lat: 10.801), aMapEvent('later')]);
+      withVm((async, vm) {
+        expect(vm.nearestLiveEvent?.id, 'near');
+        expect(vm.distanceTo(10.8, 106.7), 0);
+        expect(vm.distanceTo(10.801, 106.7), closeTo(111, 2));
+      });
+    });
+  });
+
+  group('hint card', () {
+    MapHint hintWith({Nearby data = const Nearby(), void Function(MapViewModel vm)? prepare}) {
+      repo.nearbyData = data;
+      late MapHint h;
+      withVm((async, vm) {
+        prepare?.call(vm);
+        async.flushMicrotasks();
+        h = vm.hint;
+      });
+      return h;
+    }
+
+    test('asks for location permission first', () {
+      location.permission = false;
+      expect(hintWith(), MapHint.allowLocation);
+    });
+
+    test('says location is off after the user refuses', () {
+      location
+        ..permission = false
+        ..grantOnRequest = false;
+      expect(hintWith(prepare: (vm) => vm.askLocation()), MapHint.locationDenied);
+    });
+
+    test('then GPS, then sharing', () {
+      location.gps = false;
+      expect(hintWith(), MapHint.gpsOff);
+      location.gps = true;
+      privacy.setPrivacy(const Privacy());
+      expect(hintWith(), MapHint.notSharing);
+      privacy.setPrivacy(const Privacy(ghostMode: true));
+      expect(hintWith(), MapHint.noFriends, reason: 'Ghost Mode is a choice, not a prompt to share');
+    });
+
+    test('no friends, a live event, or nothing', () {
+      expect(hintWith(), MapHint.noFriends);
+      expect(hintWith(prepare: (vm) => vm.toggleFriends()), MapHint.none);
+      expect(hintWith(data: Nearby(events: [aMapEvent('e', live: true)])), MapHint.liveEvent);
+      expect(hintWith(data: Nearby(friends: [aFriend('a')])), MapHint.none);
+    });
+
+    test('offers a retry when nothing could be loaded', () {
+      repo.failWith = OfflineException();
+      expect(hintWith(), MapHint.loadFailed);
+    });
+
+    test('nothing while the first load is running', () {
+      withVm(loaded: false, (async, vm) {
+        async.flushMicrotasks();
+        expect(vm.hint, MapHint.none);
+      });
+    });
+  });
+
+  group('location permission', () {
+    test('starts reading the position when permission is already granted', () {
+      withVm((async, vm) {
+        expect(vm.hasPermission, isTrue);
+        expect(vm.gpsOn, isTrue);
+        expect(location.started, 1);
+      });
+    });
+
+    test('askLocation grants and clears the denied flag', () {
+      location.permission = false;
+      withVm((async, vm) {
+        expect(vm.hasPermission, isFalse);
+        expect(location.started, 0);
+        bool? ok;
+        vm.askLocation().then((v) => ok = v);
+        async.flushMicrotasks();
+        expect((ok, vm.hasPermission, vm.permissionDenied), (true, true, false));
+      });
+    });
+
+    test('redraws when the privacy settings change', () {
+      withVm((async, vm) {
+        var count = 0;
+        vm.addListener(() => count++);
+        privacy.setPrivacy(const Privacy(ghostMode: true));
+        expect(count, 1);
+        expect(vm.privacy.ghostMode, isTrue);
+      });
+    });
+  });
+
+  test('dispose stops the timers and the socket subscription', () {
+    FakeAsync().run((async) {
+      final vm = MapViewModel(repo, location, privacy, realtime: realtime.stream, socketConnected: connected);
+      final pending = vm.askLocation();
+      vm.dispose();
+      async.elapse(const Duration(minutes: 1));
+      pending.then((_) {});
+      async.flushMicrotasks();
+      expect(repo.calls, isEmpty);
+      expect(async.pendingTimers, isEmpty);
+      expect(realtime.hasListener, isFalse);
+    });
+  });
+}

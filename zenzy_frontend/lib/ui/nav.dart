@@ -13,7 +13,10 @@ import '../features/events/view/event_detail_screen.dart';
 import '../features/events/view/event_list_screen.dart';
 import '../features/events/view/manage_requests_screen.dart';
 import 'screens/feed_screens.dart';
-import 'screens/map_screens.dart';
+import '../features/map/view/home_map_screen.dart';
+import '../features/map/view/nearby_screen.dart';
+import '../features/map/view/search_screen.dart';
+import '../features/privacy/view/privacy_screen.dart';
 import 'screens/profile_screens.dart';
 import 'screens/shop_screens.dart';
 

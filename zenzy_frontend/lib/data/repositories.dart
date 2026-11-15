@@ -18,25 +18,6 @@ class UserRepository {
       Paged.fromJson(await api.get('users', {'username': username}), UserProfile.fromJson).items;
 }
 
-class PrivacyRepository {
-  PrivacyRepository(this.api);
-  final Api api;
-  Future<Privacy> get() async => Privacy.fromJson(await api.get('me/privacy'));
-  Future<Privacy> update(Map<String, dynamic> fields) async => Privacy.fromJson(await api.send('PUT', 'me/privacy', json: fields));
-  Future<void> sendLocation(double lat, double lng, double? accuracy) =>
-      api.call('PUT', 'me/location', json: {'latitude': lat, 'longitude': lng, 'accuracy': accuracy});
-}
-
-class MapRepository {
-  MapRepository(this.api);
-  final Api api;
-  Future<Fetched<Nearby>> nearby(double lat, double lng, {int radius = 5000, String? types}) => api.getCached(
-      'nearby', 'map/nearby', Nearby.fromJson, {'latitude': lat, 'longitude': lng, 'radius': radius, 'types': types});
-
-  Future<List<SearchHit>> search(String q, double? lat, double? lng, {String? type}) async =>
-      Paged.fromJson(await api.get('search', {'q': q, 'latitude': lat, 'longitude': lng, 'type': type}), SearchHit.fromJson).items;
-}
-
 class FriendRepository {
   FriendRepository(this.api);
   final Api api;
