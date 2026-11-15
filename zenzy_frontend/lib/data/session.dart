@@ -15,6 +15,8 @@ import '../features/map/data/location_repository.dart';
 import '../features/map/data/map_repository.dart';
 import '../features/privacy/data/privacy_repository.dart';
 import '../features/privacy/data/privacy_store.dart';
+import '../features/report/data/report_repository.dart';
+import '../features/shops/data/shop_repository.dart';
 import '../models/lat_lon.dart';
 import '../services/location_service.dart';
 import 'google_auth.dart';

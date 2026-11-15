@@ -9,7 +9,7 @@ import '../../../ui/design/design.dart';
 import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../map/view/map_helpers.dart';
-import '../../../ui/screens/shop_screens.dart' show showReport;
+import '../../report/view/report_sheet.dart';
 import '../../../ui/state.dart';
 import '../../../ui/time.dart';
 import '../viewmodel/event_detail_view_model.dart';

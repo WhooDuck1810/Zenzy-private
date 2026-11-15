@@ -16,7 +16,7 @@ import '../../core/utils/validators.dart' show validEmail;
 import '../shell.dart';
 import '../state.dart';
 import '../time.dart';
-import 'shop_screens.dart' show showReport;
+import '../../features/report/view/report_sheet.dart';
 
 // ---------------------------------------------------------------------------------------------
 // Thông báo (UC-22) — Figma 12

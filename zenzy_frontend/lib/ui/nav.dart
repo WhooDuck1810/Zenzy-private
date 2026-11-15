@@ -22,7 +22,10 @@ import '../features/map/view/nearby_screen.dart';
 import '../features/map/view/search_screen.dart';
 import '../features/privacy/view/privacy_screen.dart';
 import 'screens/profile_screens.dart';
-import 'screens/shop_screens.dart';
+import '../features/shops/view/create_flash_deal_screen.dart';
+import '../features/shops/view/create_shop_screen.dart';
+import '../features/shops/view/my_shop_screen.dart';
+import '../features/shops/view/shop_detail_screen.dart';
 
 /// Mọi màn hình của app (giống `Route` của app Kotlin).
 sealed class AppRoute {

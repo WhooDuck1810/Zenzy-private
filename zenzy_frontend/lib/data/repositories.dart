@@ -29,21 +29,6 @@ class FriendRepository {
   Future<void> unblock(String userId) => api.call('DELETE', 'blocks/$userId');
 }
 
-class ShopRepository {
-  ShopRepository(this.api);
-  final Api api;
-  Future<Shop> detail(String id) async => Shop.fromJson(await api.get('shops/$id'));
-  Future<List<Shop>> mine() async => Paged.fromJson(await api.get('me/shops'), Shop.fromJson).items;
-  Future<Shop> create(Map<String, dynamic> fields) async => Shop.fromJson(await api.send('POST', 'shops', json: fields));
-  Future<Shop> update(String id, Map<String, dynamic> fields) async => Shop.fromJson(await api.send('PATCH', 'shops/$id', json: fields));
-  Future<List<Deal>> deals(String id, {String status = 'ACTIVE'}) async =>
-      Paged.fromJson(await api.get('shops/$id/deals', {'status': status}), Deal.fromJson).items;
-  Future<Deal> createDeal(String id, String title, String discount, String? start, String end) async => Deal.fromJson(
-      await api.send('POST', 'shops/$id/deals', json: {'title': title, 'discount': discount, 'start_time': start, 'end_time': end}));
-  Future<Deal> endDeal(String id, String dealId) async =>
-      Deal.fromJson(await api.send('PATCH', 'shops/$id/deals/$dealId', json: {'status': 'CANCELLED'}));
-}
-
 class NotificationRepository {
   NotificationRepository(this.api);
   final Api api;
@@ -52,12 +37,4 @@ class NotificationRepository {
   Future<void> read(String id) => api.call('PATCH', 'notifications/$id', json: {'read': true});
   Future<Map<String, bool>> settings() async => boolMap(await api.get('me/notification-settings'));
   Future<Map<String, bool>> setSetting(String type, bool on) async => boolMap(await api.send('PUT', 'me/notification-settings', json: {type: on}));
-}
-
-class ReportRepository {
-  ReportRepository(this.api);
-  final Api api;
-  Future<ReportResult> report(String targetType, String targetId, String reason, String note) async => ReportResult.fromJson(await api.send(
-      'POST', 'reports',
-      json: {'target_type': targetType, 'target_id': targetId, 'reason': reason, 'note': note}, key: Api.newKey()));
 }
