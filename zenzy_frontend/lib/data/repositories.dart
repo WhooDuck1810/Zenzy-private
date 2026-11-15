@@ -44,31 +44,6 @@ class ShopRepository {
       Deal.fromJson(await api.send('PATCH', 'shops/$id/deals/$dealId', json: {'status': 'CANCELLED'}));
 }
 
-class PostRepository {
-  PostRepository(this.api);
-  final Api api;
-
-  Future<Fetched<Paged<Post>>> feed(String feed, String? cursor, double? lat, double? lng) {
-    final q = {'feed': feed, 'latitude': lat, 'longitude': lng};
-    Paged<Post> parse(Json j) => Paged.fromJson(j, Post.fromJson);
-    if (cursor == null) return api.getCached('feed_$feed', 'posts', parse, q);
-    return api.get('posts', {...q, 'cursor': cursor}).then((j) => online(parse(j)));
-  }
-
-  Future<Post> one(String id) async => Post.fromJson(await api.get('posts/$id'));
-  Future<List<Post>> byAuthor(String userId) async => Paged.fromJson(await api.get('posts', {'author_id': userId}), Post.fromJson).items;
-  Future<List<Post>> saved() async => Paged.fromJson(await api.get('me/saved-posts'), Post.fromJson).items;
-  Future<Post> create(String text, List<String> photos, String? place, double? lat, double? lng, String key) async => Post.fromJson(
-      await api.send('POST', 'posts',
-          json: {'text': text, 'photo_urls': photos, 'place_name': place, 'latitude': lat, 'longitude': lng}, key: key));
-  Future<Post> edit(String id, String text) async => Post.fromJson(await api.send('PATCH', 'posts/$id', json: {'text': text}));
-  Future<void> delete(String id) => api.call('DELETE', 'posts/$id');
-  Future<void> like(String id, bool on) => api.call(on ? 'PUT' : 'DELETE', 'posts/$id/like');
-  Future<void> save(String id, bool on) => api.call(on ? 'PUT' : 'DELETE', 'posts/$id/save');
-  Future<List<Comment>> comments(String id) async => Paged.fromJson(await api.get('posts/$id/comments'), Comment.fromJson).items;
-  Future<Comment> comment(String id, String text) async => Comment.fromJson(await api.send('POST', 'posts/$id/comments', json: {'text': text}));
-}
-
 class NotificationRepository {
   NotificationRepository(this.api);
   final Api api;
