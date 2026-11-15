@@ -44,7 +44,9 @@
 		root * /srv/web
 		# Content-Security-Policy for the Flutter web app: only the hosts it really loads from
 		# (CanvasKit, Google sign-in, maplibre, OpenFreeMap tiles, S3 uploads), no framing.
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://accounts.google.com/gsi/ https://unpkg.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/ https://unpkg.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' wss://{$DOMAIN} https://www.gstatic.com https://fonts.gstatic.com https://tiles.openfreemap.org https://unpkg.com https://accounts.google.com/gsi/ https://*.amazonaws.com; worker-src 'self' blob: https://unpkg.com; child-src 'self' blob: https://unpkg.com; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
+		# connect-src needs blob: because the browser reads a picked photo through a blob: address before the
+		# app compresses and uploads it; without it every photo upload on the web build fails.
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com https://accounts.google.com/gsi/ https://unpkg.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/ https://unpkg.com; img-src 'self' data: blob: https:; font-src 'self' data: https://fonts.gstatic.com; connect-src 'self' blob: wss://{$DOMAIN} https://www.gstatic.com https://fonts.gstatic.com https://tiles.openfreemap.org https://unpkg.com https://accounts.google.com/gsi/ https://*.amazonaws.com; worker-src 'self' blob: https://unpkg.com; child-src 'self' blob: https://unpkg.com; frame-src https://accounts.google.com/gsi/; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'"
 		# Các file "vỏ" đổi mỗi lần build: luôn hỏi lại máy chủ để người dùng nhận bản mới.
 		@shell path / /index.html /flutter_bootstrap.js /flutter_service_worker.js /version.json /manifest.json
 		header @shell Cache-Control "no-cache"
