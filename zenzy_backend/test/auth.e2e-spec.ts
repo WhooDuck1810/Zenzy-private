@@ -275,21 +275,40 @@ describe('Authentication and account (UC-01, UC-02, NFR-07, NFR-08)', () => {
     await ctx.db.loginAttempts.deleteMany({});
   });
 
-  it('e-mail can be added later in the profile and must be unique', async () => {
+  it('the e-mail is locked after sign-up and stays unique', async () => {
     const a = await registerUser(ctx);
-    const b = await registerUser(ctx);
-    // changing the e-mail needs the password: a stolen access token alone cannot redirect reset codes
-    const noPw = await ctx.http().patch('/v1/me').set(auth(a)).send({ email: 'Shared@Example.com' }).expect(403);
-    expect(noPw.body.code).toBe('REAUTH_REQUIRED');
-    await ctx.http().patch('/v1/me').set(auth(a)).send({ email: 'shared@example.com', current_password: 'wrong-one' }).expect(403);
-    const r = await ctx.http().patch('/v1/me').set(auth(a)).send({ email: 'Shared@Example.com', current_password: 'password123' }).expect(200);
-    expect(r.body.email).toBe('shared@example.com');
-    // sending the same e-mail again (the edit-profile screen always does) needs no password
-    await ctx.http().patch('/v1/me').set(auth(a)).send({ email: 'shared@example.com', bio: 'hi' }).expect(200);
-    const dup = await ctx.http().patch('/v1/me').set(auth(b)).send({ email: 'shared@example.com', current_password: 'password123' }).expect(409);
-    expect(dup.body.code).toBe('EMAIL_TAKEN');
-    const taken = await ctx.http().post('/v1/auth/register').send({ username: 'dup_mail', password: 'password123', date_of_birth: '2001-01-01', email: 'shared@example.com' }).expect(409);
+    const mine = (await ctx.http().get('/v1/me').set(auth(a)).expect(200)).body.profile.email as string;
+    // changing it is refused, with or without a password
+    const locked = await ctx.http().patch('/v1/me').set(auth(a)).send({ email: 'other@example.com', current_password: 'password123' }).expect(403);
+    expect(locked.body.code).toBe('EMAIL_LOCKED');
+    await ctx.http().patch('/v1/me').set(auth(a)).send({ email: null }).expect(403);
+    // sending the same e-mail again (the edit-profile form does) is fine and does not change it
+    const same = await ctx.http().patch('/v1/me').set(auth(a)).send({ email: mine.toUpperCase(), bio: 'hi' }).expect(200);
+    expect(same.body.email).toBe(mine);
+    expect(same.body.bio).toBe('hi');
+    const taken = await ctx.http().post('/v1/auth/register').send({ username: 'dup_mail', password: 'password123', date_of_birth: '2001-01-01', email: mine }).expect(409);
     expect(taken.body.code).toBe('EMAIL_TAKEN');
+  });
+
+  it('tells whether a username is free and suggests others when it is taken', async () => {
+    const u = await registerUser(ctx);
+    const free = await ctx.http().get('/v1/auth/username-available').query({ username: 'nobody_has_this' }).expect(200);
+    expect(free.body).toEqual({ username: 'nobody_has_this', available: true, suggestions: [] });
+    const taken = await ctx.http().get('/v1/auth/username-available').query({ username: u.username.toUpperCase() }).expect(200);
+    expect(taken.body.available).toBe(false);
+    expect(taken.body.suggestions).toHaveLength(3);
+    for (const s of taken.body.suggestions) {
+      expect(s).toMatch(/^[a-z0-9_.]{3,30}$/);
+      expect(s).not.toBe(u.username);
+    }
+    await ctx.http().get('/v1/auth/username-available').query({ username: 'a!' }).expect(400);
+  });
+
+  it('deleting the account accepts the unused re-auth field as null', async () => {
+    const u = await registerUser(ctx);
+    await ctx.http().delete('/v1/me').set(auth(u)).send({ password: 'wrong-pass1', id_token: null }).expect(403);
+    await ctx.http().delete('/v1/me').set(auth(u)).send({ password: 'password123', id_token: null }).expect(202);
+    await ctx.http().post('/v1/auth/login').send({ username: u.username, password: 'password123' }).expect(401);
   });
 
   it('caps wrong password-reset codes per account per day', async () => {

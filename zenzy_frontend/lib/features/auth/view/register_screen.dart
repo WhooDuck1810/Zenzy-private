@@ -42,8 +42,25 @@ class _RegisterPageState extends State<RegisterPage> {
           Field(vm.username, vm.setUsername, 'Username',
               icon: 'reg/user_round',
               maxLength: 30,
-              error: vm.showUsernameError ? tr('3–30 characters: letters, digits, _ or .') : null,
-              hint: tr('Friends find you by this name.')),
+              error: vm.showUsernameError
+                  ? tr('3–30 characters: letters, digits, _ or .')
+                  : vm.usernameTaken
+                      ? tr('This username is already taken. Pick another one.')
+                      : null,
+              hint: vm.usernameFree == true ? tr('This username is available.') : tr('Friends find you by this name.')),
+          if (vm.usernameTaken && vm.suggestions.isNotEmpty)
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final s in vm.suggestions)
+                Bx(
+                  minH: 36,
+                  r: 18,
+                  bg: Z.lavender,
+                  pad: const EdgeInsets.symmetric(horizontal: 14),
+                  align: Alignment.center,
+                  onTap: () => vm.pickSuggestion(s),
+                  child: T(s, 13, Z.purple, w: semiBold),
+                ),
+            ]),
           Field(vm.displayName, vm.setDisplayName, 'Display name (optional)', icon: 'reg/user_round', maxLength: 50),
           Field(vm.email, vm.setEmail, 'Email',
               icon: 'reg/mail',

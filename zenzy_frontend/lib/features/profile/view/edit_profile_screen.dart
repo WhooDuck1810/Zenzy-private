@@ -1,6 +1,5 @@
 import 'package:flutter/widgets.dart';
 
-import '../../../data/google_auth.dart';
 import '../../../data/session.dart';
 import '../../../ui/components.dart';
 import '../../../ui/design/design.dart';
@@ -9,7 +8,7 @@ import '../../../ui/nav.dart';
 import '../../../ui/shell.dart';
 import '../viewmodel/account_view_models.dart';
 
-/// UC-02: sửa tên hiển thị, ảnh đại diện, giới thiệu và email. Chỉ vẽ form, mở thư viện ảnh và hộp xác
+/// UC-02: sửa tên hiển thị, ảnh đại diện và giới thiệu; email chỉ để xem (đã khoá). Chỉ vẽ form, mở thư viện ảnh và hộp xác
 /// nhận; dữ liệu nhập và việc lưu nằm ở [EditProfileViewModel].
 class EditProfilePage extends StatefulWidget {
   const EditProfilePage({super.key});
@@ -26,39 +25,8 @@ class _EditProfilePageState extends State<EditProfilePage> {
     super.dispose();
   }
 
-  /// Đổi email cần xác nhận lại (mật khẩu, hoặc đăng nhập Google lại với tài khoản chỉ dùng Google), vì
-  /// email nhận mã quên mật khẩu. Trả về (mật khẩu, id token) hoặc null nếu huỷ.
-  Future<(String?, String?)?> _confirmEmailChange() async {
-    var password = '';
-    final google = vm.reauthWithGoogle;
-    final ok = await showConfirm(
-      tr('Confirm email change'),
-      tr('Your email receives password reset codes, so changing it needs confirmation.'),
-      tr('Confirm'),
-      danger: false,
-      content: google
-          ? const T('Google account: you will be asked to sign in with Google again to confirm.', 12, Z.secondary)
-          : Field('', (v) => password = v, 'Enter your password to confirm', password: true),
-    );
-    if (!ok) return null;
-    if (!google) return password.isEmpty ? null : (password, null);
-    try {
-      final g = await GoogleAuth.instance.signIn();
-      return g == null ? null : (null, g.idToken);
-    } on GoogleAuthException catch (e) {
-      toast(e.notConfigured ? tr(e.message) : e.message);
-      return null;
-    }
-  }
-
   Future<void> _save() async {
-    String? password, idToken;
-    if (vm.emailChanged) {
-      final reauth = await _confirmEmailChange();
-      if (reauth == null) return;
-      (password, idToken) = reauth;
-    }
-    if (await vm.save(password: password, idToken: idToken)) {
+    if (await vm.save()) {
       toast(tr('Profile saved'));
       Nav.back();
     } else if (vm.error != null) {
@@ -111,12 +79,12 @@ class _EditProfilePageState extends State<EditProfilePage> {
                   Field(vm.name, vm.setName, 'Display name', label: tr('Display name'), maxLength: 50),
                   Field(vm.bio, vm.setBio, 'A few words about you', label: tr('Bio'), singleLine: false, minHeight: 90, maxLength: EditProfileViewModel.maxBio),
                   SizedBox(width: double.infinity, child: T('${vm.bio.length}/${EditProfileViewModel.maxBio}', 11, Z.secondary)),
-                  Field(vm.email, vm.setEmail, 'Email',
+                  Field(vm.email, (_) {},
+                      'Email',
                       label: tr('Email'),
-                      keyboard: TextInputType.emailAddress,
+                      readOnly: true,
                       maxLength: 254,
-                      error: vm.showEmailError ? tr('Enter a valid email address.') : null,
-                      hint: tr('Used to reset your password if you forget it.')),
+                      hint: tr('Email cannot be changed. It is used to reset your password.')),
                 ], gap: 16, cross: CrossAxisAlignment.center, fill: true),
               ),
               Padding(

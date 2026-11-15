@@ -5,6 +5,7 @@
 const apiErrorMessages = <String, String>{
   'USERNAME_TAKEN': 'This username is already in use',
   'EMAIL_TAKEN': 'This email is already linked to another account',
+  'EMAIL_LOCKED': 'The e-mail of an account cannot be changed',
   'NO_EMAIL': 'This account has no email. Add one in Settings while signed in.',
   'INVALID_RESET_CODE': 'The code is wrong or has expired. Request a new one.',
   'MAIL_NOT_CONFIGURED': 'Email sending is not available on this server',
@@ -103,7 +104,10 @@ const viStrings = <String, String>{
   'Please upload the photo from your device': 'Hãy tải ảnh lên từ thiết bị của bạn',
   'If this account has an email, we sent a 6-digit code to it. It expires in {n} minutes.':
       'Nếu tài khoản này có email, mã 6 số đã được gửi đến đó. Mã hết hạn sau {n} phút.',
-  'Confirm email change': 'Xác nhận đổi email',
+  'Email cannot be changed. It is used to reset your password.': 'Không đổi được email. Email dùng để đặt lại mật khẩu.',
+  'This username is already taken. Pick another one.': 'Tên đăng nhập này đã có người dùng. Hãy chọn tên khác.',
+  'This username is available.': 'Tên đăng nhập này dùng được.',
+  'The e-mail of an account cannot be changed': 'Không thể đổi email của tài khoản',
   'Confirm': 'Xác nhận',
   'Your email receives password reset codes, so changing it needs confirmation.':
       'Email dùng để nhận mã đặt lại mật khẩu, nên cần xác nhận khi đổi.',

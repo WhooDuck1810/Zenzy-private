@@ -1,7 +1,8 @@
-import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Post, Query, Req } from '@nestjs/common';
 import { Request } from 'express';
 import { z } from 'zod';
 import { CurrentUser, parse, Public } from '../common/http';
+import { RateLimit } from '../core/abuse.service';
 import { UserDoc } from '../core/types';
 import { AuthService } from './auth.service';
 
@@ -24,6 +25,18 @@ export const zDateOfBirth = z
 @Controller('auth')
 export class AuthController {
   constructor(private readonly auth: AuthService) {}
+
+  /**
+   * Live check while typing a username on the sign-up screen. Taken names come with free suggestions.
+   * Rate limited by IP, since it tells whether a name exists (sign-up reveals that as well).
+   */
+  @Public()
+  @Get('username-available')
+  @RateLimit({ bucket: 'username_check', windowSec: 60, perIp: 60 })
+  usernameAvailable(@Query() query: unknown) {
+    const dto = parse(z.object({ username: zUsername }), query);
+    return this.auth.usernameAvailable(dto.username);
+  }
 
   /** Sign-up step 1: e-mails a 6-digit code. The account is created by POST /auth/register/verify. */
   @Public()

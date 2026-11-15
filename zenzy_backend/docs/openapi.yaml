@@ -80,6 +80,30 @@ security:
   - bearerAuth: []
 
 paths:
+  /auth/username-available:
+    get:
+      tags: [Auth]
+      summary: Is this username free?
+      description: >
+        Live check while the user types a username on the sign-up screen. A taken name comes with up to
+        3 free suggestions. At most 60 checks per IP every minute.
+      security: []
+      parameters:
+        - { name: username, in: query, required: true, schema: { $ref: '#/components/schemas/Username' } }
+      responses:
+        '200':
+          description: Result
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [username, available, suggestions]
+                properties:
+                  username: { type: string }
+                  available: { type: boolean }
+                  suggestions: { type: array, items: { type: string }, description: Free names close to the one asked for; empty when it is free }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '429': { $ref: '#/components/responses/TooMany' }
   /auth/register:
     post:
       tags: [Auth]
@@ -291,7 +315,7 @@ paths:
     patch:
       tags: [Account]
       summary: Update own profile
-      description: Changing `email` also needs `current_password` (or a fresh Google `id_token` for Google-only accounts).
+      description: The e-mail is locked after sign-up. Sending the current value is accepted; any other value is refused with `EMAIL_LOCKED`.
       requestBody:
         required: true
         content:
@@ -302,14 +326,11 @@ paths:
                 display_name: { type: string, minLength: 1, maxLength: 50 }
                 avatar_url: { type: string, format: uri, nullable: true, description: A `public_url` from `/uploads/sign` }
                 bio: { type: string, maxLength: 200 }
-                email: { type: string, format: email, nullable: true }
-                current_password: { type: string }
-                id_token: { type: string }
+                email: { type: string, format: email, nullable: true, description: Read-only; must equal the current e-mail if sent }
       responses:
         '200': { description: Updated profile, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
         '400': { description: '`INVALID_INPUT` or `INVALID_MEDIA_URL`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '403': { description: '`REAUTH_REQUIRED`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-        '409': { description: '`EMAIL_TAKEN`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '403': { description: '`EMAIL_LOCKED`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     delete:
       tags: [Account]
       summary: Delete the account and all of its data
@@ -320,8 +341,8 @@ paths:
             schema:
               type: object
               properties:
-                password: { type: string }
-                id_token: { type: string, description: For Google-only accounts }
+                password: { type: string, nullable: true }
+                id_token: { type: string, nullable: true, description: For Google-only accounts }
       responses:
         '202':
           description: Deleted

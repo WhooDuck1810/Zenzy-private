@@ -97,6 +97,58 @@ void main() {
       ..setPassword('secret123')
       ..setDateOfBirth('2004-10-10');
 
+    test('asks the server once the user stops typing and flags a taken username', () {
+      fakeAsync((async) {
+        repo.takenUsernames.add('minh');
+        vm.setUsername('m');
+        vm.setUsername('min');
+        vm.setUsername('minh');
+        async.elapse(RegisterViewModel.checkDelay - const Duration(milliseconds: 1));
+        expect(repo.calls, isEmpty, reason: 'still typing');
+        async.elapse(const Duration(milliseconds: 2));
+        async.flushMicrotasks();
+        expect(repo.calls, ['usernameAvailable:minh'], reason: 'only the last name is checked');
+        expect((vm.usernameFree, vm.usernameTaken), (false, true));
+        expect(vm.suggestions, ['minh01', 'minh02']);
+        expect(vm.canSubmit, isFalse);
+        vm.pickSuggestion('minh01');
+        expect((vm.username, vm.usernameFree), ('minh01', null));
+        expect(vm.suggestions, isEmpty);
+        async.elapse(RegisterViewModel.checkDelay);
+        async.flushMicrotasks();
+        expect((vm.usernameFree, vm.usernameTaken), (true, false));
+      });
+    });
+
+    test('a username that is not valid is not sent to the server', () {
+      fakeAsync((async) {
+        vm.setUsername('ab');
+        async.elapse(RegisterViewModel.checkDelay * 2);
+        expect(repo.calls, isEmpty);
+      });
+    });
+
+    test('a check that fails leaves the field undecided and the form usable', () {
+      fakeAsync((async) {
+        repo.failOn['usernameAvailable'] = ApiException(429, 'RATE_LIMITED', 'slow down');
+        vm.setUsername('minh');
+        async.elapse(RegisterViewModel.checkDelay);
+        async.flushMicrotasks();
+        expect((vm.usernameFree, vm.usernameTaken), (null, false));
+      });
+    });
+
+    test('typing on after a slow answer drops the stale result', () {
+      fakeAsync((async) {
+        repo.takenUsernames.add('minh');
+        vm.setUsername('minh');
+        async.elapse(RegisterViewModel.checkDelay);
+        vm.setUsername('minhx');
+        async.flushMicrotasks();
+        expect(vm.usernameTaken, isFalse);
+      });
+    });
+
     test('shows field errors only after the user types', () {
       expect((vm.showUsernameError, vm.showEmailError, vm.showPasswordError), (false, false, false));
       vm

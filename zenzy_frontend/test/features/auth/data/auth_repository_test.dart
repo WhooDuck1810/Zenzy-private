@@ -104,14 +104,14 @@ void main() {
     expect(api.sent[0].json, {'display_name': 'Minh T'});
     expect(me.displayName, 'Minh T');
 
-    await repo.updateProfile(bio: 'hi', avatarUrl: 'http://x/a.jpg', email: 'm@x.io', currentPassword: 'pw', idToken: 'tok');
-    expect(api.sent[1].json, {'email': 'm@x.io', 'current_password': 'pw', 'id_token': 'tok', 'bio': 'hi', 'avatar_url': 'http://x/a.jpg'});
+    await repo.updateProfile(bio: 'hi', avatarUrl: 'http://x/a.jpg');
+    expect(api.sent[1].json, {'bio': 'hi', 'avatar_url': 'http://x/a.jpg'});
   });
 
-  test('updateProfile can clear the avatar and the email', () async {
+  test('updateProfile can clear the avatar and never sends the locked email', () async {
     api.response = {'id': 'u1', 'username': 'minh'};
-    await repo.updateProfile(clearAvatar: true, email: '', currentPassword: '');
-    expect(api.sent.single.json, {'email': null, 'avatar_url': null});
+    await repo.updateProfile(clearAvatar: true);
+    expect(api.sent.single.json, {'avatar_url': null});
   });
 
   test('changePassword, deleteAccount and guardianConsent', () async {
@@ -121,11 +121,28 @@ void main() {
 
     await repo.deleteAccount('pw', null);
     expect(sent(1), ('DELETE', 'me'));
-    expect(api.sent[1].json, {'password': 'pw', 'id_token': null});
+    expect(api.sent[1].json, {'password': 'pw'}, reason: 'null fields are left out, the server refuses them');
+
+    await repo.deleteAccount(null, 'tok');
+    expect(api.sent[2].json, {'id_token': 'tok'});
 
     await repo.guardianConsent(true);
-    expect(sent(2), ('PUT', 'me/guardian-consent'));
-    expect(api.sent[2].json, {'confirmed': true});
+    expect(sent(3), ('PUT', 'me/guardian-consent'));
+    expect(api.sent[3].json, {'confirmed': true});
+  });
+
+  test('usernameAvailable asks the server and reads the suggestions', () async {
+    api.response = {'username': 'minh', 'available': false, 'suggestions': ['minh07', 'minh42']};
+    final taken = await repo.usernameAvailable('minh');
+    expect(sent(), ('GET', 'auth/username-available'));
+    expect(api.sent.single.query, {'username': 'minh'});
+    expect(taken.available, isFalse);
+    expect(taken.suggestions, ['minh07', 'minh42']);
+
+    api.response = {'username': 'new_one', 'available': true, 'suggestions': []};
+    final free = await repo.usernameAvailable('new_one');
+    expect(free.available, isTrue);
+    expect(free.suggestions, isEmpty);
   });
 
   test('server errors pass through to the caller', () async {

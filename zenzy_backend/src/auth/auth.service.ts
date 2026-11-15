@@ -185,6 +185,19 @@ export class AuthService {
     return String(randomInt(0, 1_000_000)).padStart(6, '0');
   }
 
+  /** Is this username free? A taken one gets up to 3 free suggestions. */
+  async usernameAvailable(username: string): Promise<{ username: string; available: boolean; suggestions: string[] }> {
+    const free = async (name: string) => !(await this.db.users.countDocuments({ username: name }, { limit: 1 }));
+    if (await free(username)) return { username, available: true, suggestions: [] };
+    const suggestions: string[] = [];
+    for (let i = 0; i < 12 && suggestions.length < 3; i++) {
+      const suffix = String(Math.floor(Math.random() * 10 ** (i < 6 ? 2 : 4))).padStart(2, '0');
+      const candidate = `${username.slice(0, 30 - suffix.length)}${suffix}`;
+      if (!suggestions.includes(candidate) && (await free(candidate))) suggestions.push(candidate);
+    }
+    return { username, available: false, suggestions };
+  }
+
   private async assertAvailable(username: string, email: string): Promise<void> {
     if (await this.db.users.countDocuments({ username }, { limit: 1 })) {
       throw Err.conflict('USERNAME_TAKEN', 'This username is already in use');

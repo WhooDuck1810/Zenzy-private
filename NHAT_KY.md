@@ -43,6 +43,27 @@ Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên
   rồi thử đổi avatar ở Sửa hồ sơ.
 - Bản APK release mới chưa được cài thử trên điện thoại thật.
 
+## 2026-11-15 (đợt 10): sửa xoá tài khoản, khoá email, kiểm tra tên đăng nhập
+
+### Đã làm
+- **Xoá tài khoản không thành công** (cả tài khoản Google lẫn thường): app gửi `{"password": null, "id_token": ...}` hoặc
+  `{"password": "...", "id_token": null}`, còn server dùng `z.string().optional()` nên từ chối `null` (400). Sửa cả hai
+  phía: app chỉ gửi trường có giá trị, server nhận `null` (`nullish()`). Test mới trong `auth.e2e-spec.ts` và
+  `auth_repository_test.dart`.
+- **Email ở Sửa hồ sơ bị khoá**: ô email chỉ xem (mờ, không gõ được). `PATCH /me` trả 403 `EMAIL_LOCKED` nếu gửi
+  email khác email hiện tại; gửi đúng email hiện tại vẫn được (app cũ gửi cả form). Bỏ hộp xác nhận mật khẩu/Google
+  và các trường `current_password`, `id_token` của `PATCH /me`.
+- **Tên đăng nhập đã có người dùng**: server vốn đã chặn trùng (chỉ mục unique + 409 `USERNAME_TAKEN`), tài khoản cũ
+  không bị đụng tới. Thêm `GET /auth/username-available?username=` (công khai, 60 lần/phút/IP) trả
+  `{available, suggestions[3]}`; màn Đăng ký kiểm tra khi người dùng ngừng gõ 0,45 giây, báo "đã có người dùng, chọn
+  tên khác", hiện chip gợi ý, và khoá nút Đăng ký khi tên đã bị lấy.
+- `openapi.yaml`, `API.md`, Postman (sinh lại, 86 request) đã cập nhật.
+- `zenzy_backend/.env` (đã gitignore, không commit) trỏ tới MongoDB Atlas; dòng MongoDB local giữ ở dạng chú thích.
+
+### Chưa làm / chưa kiểm tra
+- Chưa deploy lên AWS: production vẫn chạy bản cũ cho tới khi chạy `deploy.ps1` và `deploy-site.ps1`.
+- Chưa thử xoá tài khoản Google thật (cần đăng nhập Google trên thiết bị).
+
 ## 2026-11-15 (đợt 9): sửa "Máy chủ này chưa hỗ trợ tải ảnh" trên production
 
 - Nguyên nhân: `/opt/zenzy/app.env` trên EC2 có `S3_BUCKET` và `MEDIA_PUBLIC_BASE_URL` trống (file chỉ được ghi
