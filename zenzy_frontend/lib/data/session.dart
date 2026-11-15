@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../core/config/env.dart';
+import '../core/state/load_state.dart';
+import '../features/events/data/event_repository.dart';
 import 'google_auth.dart';
 import 'api.dart';
 import 'models.dart';
@@ -59,7 +61,7 @@ class Zenzy {
   final unreadNotifications = ValueNotifier(0);
 
   /// True khi lần gọi API gần nhất thất bại vì mất mạng (điều khiển các banner offline).
-  final offline = ValueNotifier(false);
+  final offline = offlineStatus;
 
   /// Vị trí thiết bị gần nhất, null khi chưa có quyền vị trí.
   final position = ValueNotifier<LatLon?>(null);

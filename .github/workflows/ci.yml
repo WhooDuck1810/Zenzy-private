@@ -1,13 +1,11 @@
 # Spec 4.8 / NFR-18: lint and tests on every push.
-# To enable: copy this file to <repo root>/.github/workflows/server.yml
-name: server
+name: ci
 on:
   push:
-    paths: ['zenzy_backend/**']
   pull_request:
-    paths: ['zenzy_backend/**']
+
 jobs:
-  test:
+  server:
     runs-on: ubuntu-latest
     defaults:
       run:
@@ -23,3 +21,19 @@ jobs:
       - run: npm run typecheck
       - run: npm run lint
       - run: npm test
+
+  app:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: zenzy_frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test --coverage

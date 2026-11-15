@@ -28,7 +28,6 @@ scripts/db-init.ts  apply schema, create the first admin, seed banned keywords
 test/               end-to-end tests (real HTTP + Socket.IO against an in-memory replica set)
 deploy/aws/         CloudFormation stack + deploy script
 docs/               API reference, AWS deployment guide
-ci/                 GitHub Actions workflow (copy to .github/workflows/ to enable)
 ```
 
 All visibility decisions (who sees a location, event, shop or post) live in

@@ -52,7 +52,7 @@ npm install
 Lệnh này (script `scripts/setup.js`) cài package của server (`zenzy_backend`), chạy `flutter pub get` cho app
 (`zenzy_frontend`) và tạo `zenzy_backend/.env` từ `.env.example` nếu chưa có. Không cần vào từng thư mục để cài.
 Chạy lại bất cứ lúc nào bằng `npm run setup`. Các lệnh tắt khác ở thư mục gốc: `npm run server`, `npm test`,
-`npm run check` (typecheck + lint + test + `flutter analyze`), `npm run docs`.
+`npm run check` (typecheck + lint + test + `flutter analyze` + `flutter test`), `npm run docs`.
 
 ### Tài liệu API cho người làm UI / frontend (Swagger)
 
@@ -254,10 +254,14 @@ Zenzycopy/
 │   │   └── fonts/                Inter, Rubik, Gabarito (variable font)
 │   ├── tool/fix_masked_svgs.py   sửa SVG Figma bị mask che nét
 │   ├── test/widget_test.dart     kiểm tra đọc JSON của API
+│   ├── test/features/events/     unit test ViewModel + Repository của Events (repository/API giả)
 │   └── lib/
 │       ├── main.dart             khởi động: edge-to-edge, ngôn ngữ, phiên đăng nhập
 │       ├── app.dart              MaterialApp, điều hướng, scale 402px, tiếng Việt/Anh
 │       ├── core/config/env.dart  địa chỉ API, tâm bản đồ, style bản đồ
+│       ├── core/state/load_state.dart   Loading / Ready / Failed + LoadVM (không phụ thuộc widget)
+│       ├── features/events/      feature Events theo MVVM (spec 4.5): data/ (EventRepository),
+│       │                         viewmodel/ (4 ViewModel), view/ (4 màn hình + chọn vị trí + widget)
 │       ├── data/                 ≈ data/ của app Kotlin
 │       │   ├── api.dart              HTTP: Bearer token, tự làm mới token, idempotency key, cache offline, upload ảnh
 │       │   ├── models.dart           dạng JSON của API (Me, Event, Shop, Post, Conversation…)
@@ -274,7 +278,7 @@ Zenzycopy/
 │           ├── geo_map.dart          bản đồ MapLibre + pin + điều khiển camera
 │           ├── i18n.dart, strings_vi.dart   tiếng Việt (453 chuỗi, chuyển từ app Kotlin)
 │           ├── time.dart             định dạng ngày giờ theo múi giờ máy
-│           └── screens/              auth, map, event, shop, feed, chat, profile
+│           └── screens/              auth, map, shop, feed, chat, profile (chưa chuyển sang MVVM)
 │
 └── zenzy_backend/                SERVER (giống hệt bản đang chạy trên AWS)
     ├── src/
@@ -291,12 +295,13 @@ Zenzycopy/
     ├── deploy/aws/                   zenzy-stack.yaml (CloudFormation) + deploy.ps1
     ├── docs/API.md                   tài liệu API đầy đủ (request/response)
     ├── docs/DEPLOY-AWS.md            hướng dẫn dựng AWS từ đầu
-    ├── ci/github-actions.yml         workflow CI (copy vào .github/workflows/ để bật)
     ├── Dockerfile, docker-compose.dev.yml
     └── .env.example
 ```
 
-> `zenzy_frontend/lib/features`, `lib/services`, `lib/models`, phần còn lại của `lib/core` và `test/features` còn khoảng 90 file chỉ có dòng `// TODO`. Đây là khung dựng sẵn từ trước, app không dùng tới.
+> CI nằm ở `.github/workflows/ci.yml` (thư mục gốc): mỗi lần push chạy typecheck + lint + test của server và `flutter analyze` + `flutter test` của app (NFR-18).
+>
+> Trong `zenzy_frontend/lib/features` mới có `events/` là code thật. Các feature khác, `lib/services`, `lib/models` và phần còn lại của `lib/core` vẫn là file chỉ có dòng `// TODO` (khung dựng sẵn, app chưa dùng), sẽ được thay dần khi từng feature chuyển sang MVVM. Tiến độ ghi ở `NHAT_KY.md`.
 
 ---
 
@@ -314,6 +319,7 @@ Zenzycopy/
 
 ```text
 Màn hình ──► LoadVM / Load (Loading · Ready · Failed) ──► Repository ──► Api (Dio) ──► Server /v1
+Events:  View ──► ViewModel (ChangeNotifier) ──► EventRepository ──► Api (Dio) ──► Server /v1
    ▲                                                                       │
    └──────────── Realtime (Socket.IO): vị trí, sự kiện, tin nhắn, thông báo ◄──┘
 ```

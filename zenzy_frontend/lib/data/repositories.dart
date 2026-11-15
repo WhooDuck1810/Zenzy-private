@@ -126,25 +126,6 @@ class FriendRepository {
   Future<void> unblock(String userId) => api.call('DELETE', 'blocks/$userId');
 }
 
-class EventRepository {
-  EventRepository(this.api);
-  final Api api;
-  Future<Event> detail(String id) async => Event.fromJson(await api.get('events/$id'));
-  Future<Fetched<MyEvents>> mine() => api.getCached('my_events', 'me/events', MyEvents.fromJson);
-
-  /// [key] được giữ qua các lần thử lại để không bao giờ tạo trùng (SEQ-03).
-  Future<Event> create(Map<String, dynamic> fields, String key) async => Event.fromJson(await api.send('POST', 'events', json: fields, key: key));
-  Future<Event> update(String id, Map<String, dynamic> fields) async => Event.fromJson(await api.send('PATCH', 'events/$id', json: fields));
-  Future<Event> cancel(String id, String? reason) async => Event.fromJson(await api.send('POST', 'events/$id/cancel', json: {'reason': reason}));
-  Future<List<Participant>> participants(String id, {String? status}) async =>
-      Paged.fromJson(await api.get('events/$id/participants', {'status': status}), Participant.fromJson).items;
-  Future<void> join(String id, String key) => api.call('POST', 'events/$id/requests', key: key);
-  Future<void> decide(String id, String requestId, bool approve) =>
-      api.call('PATCH', 'events/$id/requests/$requestId', json: {'status': approve ? 'APPROVED' : 'REJECTED'});
-  Future<void> withdraw(String id) => api.call('DELETE', 'events/$id/requests/me');
-  Future<void> kick(String id, String userId) => api.call('DELETE', 'events/$id/members/$userId');
-}
-
 class ShopRepository {
   ShopRepository(this.api);
   final Api api;

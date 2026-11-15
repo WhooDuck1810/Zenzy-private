@@ -12,7 +12,7 @@ import '../nav.dart';
 import '../shell.dart';
 import '../state.dart';
 import '../time.dart';
-import 'event_screens.dart' show pickPlace;
+import '../../features/events/view/place_picker.dart' show pickPlace;
 import 'map_screens.dart' show showOnMap;
 
 /// Đếm ngược flash deal (US-13: thời gian còn lại; huy hiệu biến mất khi deal kết thúc).
