@@ -118,6 +118,7 @@ const BODIES: Record<string, Json | null> = {
 /** Example query values (parameter name -> value). Parameters not listed are added switched off. */
 const QUERIES: Record<string, Record<string, string>> = {
   'GET /users': { username: '{{search_username}}' },
+  'GET /auth/username-available': { username: '{{username}}' },
   'GET /map/nearby': { latitude: '{{latitude}}', longitude: '{{longitude}}', radius: '5000' },
   'GET /events': { latitude: '{{latitude}}', longitude: '{{longitude}}', radius: '5000' },
   'GET /search': { q: 'cafe', latitude: '{{latitude}}', longitude: '{{longitude}}' },
@@ -188,6 +189,7 @@ const LAST_FOLDER = 'Sign out and delete the test account';
 const MOVE_TO_LAST = ['POST /auth/logout', 'DELETE /me'];
 /** Order inside the Auth folder (a full sign-up, then the rest). */
 const AUTH_ORDER = [
+  'GET /auth/username-available',
   'POST /auth/register',
   'POST /auth/register/resend',
   'POST /auth/register/verify',

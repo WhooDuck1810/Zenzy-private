@@ -5,7 +5,7 @@ import '../../../data/models.dart';
 import '../../auth/data/auth_repository.dart';
 import '../data/account_session.dart';
 
-/// UC-02: sửa tên hiển thị, ảnh đại diện, giới thiệu và email.
+/// UC-02: sửa tên hiển thị, ảnh đại diện và giới thiệu. Email bị khoá, chỉ hiển thị.
 class EditProfileViewModel extends ChangeNotifier {
   EditProfileViewModel(this._repo, this._session) {
     _seed();
@@ -19,7 +19,6 @@ class EditProfileViewModel extends ChangeNotifier {
 
   String name = '';
   String bio = '';
-  String email = '';
   String? avatarUrl;
   bool busy = false;
   bool uploading = false;
@@ -39,7 +38,6 @@ class EditProfileViewModel extends ChangeNotifier {
     _seeded = true;
     if (name.isEmpty) name = m.displayName;
     if (bio.isEmpty) bio = m.bio;
-    if (email.isEmpty) email = m.email ?? '';
     avatarUrl ??= m.avatarUrl;
   }
 
@@ -50,7 +48,6 @@ class EditProfileViewModel extends ChangeNotifier {
 
   void setName(String v) => _change(() => name = v);
   void setBio(String v) => _change(() => bio = v);
-  void setEmail(String v) => _change(() => email = v.trim());
   void removeAvatar() => _change(() => avatarUrl = null);
 
   // Ảnh do màn hình chọn và tải lên; ViewModel chỉ giữ trạng thái và kết quả.
@@ -62,17 +59,10 @@ class EditProfileViewModel extends ChangeNotifier {
         if (url != null) avatarUrl = url;
       });
 
-  bool get showEmailError => email.isNotEmpty && !validEmail(email);
+  /// Email của tài khoản, chỉ để xem: đổi email bị khoá vì nó nhận mã quên mật khẩu.
+  String get email => me?.email ?? '';
 
-  bool get canSave => (name.trim().isNotEmpty || me != null) && !uploading && !busy && (email.isEmpty || validEmail(email));
-
-  String get _newEmail => email.trim().toLowerCase();
-
-  /// Email là nơi nhận mã quên mật khẩu, nên đổi email phải xác nhận lại danh tính.
-  bool get emailChanged => _newEmail != (me?.email ?? '');
-
-  /// Tài khoản chỉ dùng Google không có mật khẩu: xác nhận bằng cách đăng nhập Google lại.
-  bool get reauthWithGoogle => me?.hasPassword == false;
+  bool get canSave => (name.trim().isNotEmpty || me != null) && !uploading && !busy;
 
   /// Hồ sơ như sẽ hiện sau khi lưu (cho ảnh xem trước).
   PublicUser? get preview {
@@ -81,8 +71,7 @@ class EditProfileViewModel extends ChangeNotifier {
     return m.asPublic().copyWith(displayName: name.trim().isEmpty ? m.displayName : name, avatarUrl: avatarUrl, clearAvatar: avatarUrl == null);
   }
 
-  /// Lưu hồ sơ. Khi [emailChanged], truyền [password] hoặc [idToken] đã xác nhận lại.
-  Future<bool> save({String? password, String? idToken}) async {
+  Future<bool> save() async {
     if (!canSave) return false;
     busy = true;
     error = null;
@@ -93,9 +82,6 @@ class EditProfileViewModel extends ChangeNotifier {
         bio: bio.trim(),
         avatarUrl: avatarUrl,
         clearAvatar: avatarUrl == null,
-        email: _newEmail,
-        currentPassword: password,
-        idToken: idToken,
       );
       _session.setMe(saved);
       await _session.refreshMe();

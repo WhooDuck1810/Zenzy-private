@@ -27,16 +27,14 @@ export class UsersController {
           display_name: z.string().trim().min(1).max(50),
           avatar_url: zUrl.nullable(),
           bio: z.string().trim().max(200),
+          // Locked: the e-mail is the password-reset address and cannot be changed. Still accepted when it
+          // equals the current value, so clients that send the whole form keep working.
           email: zEmail.nullable(),
-          // Re-authentication, required only when the e-mail changes (it is the password-reset address).
-          current_password: z.string().min(1).max(128),
-          id_token: z.string().min(1),
         })
         .partial(),
       body,
     );
-    const { current_password, id_token, ...patch } = dto;
-    return this.users.updateProfile(user, patch, { password: current_password, idToken: id_token });
+    return this.users.updateProfile(user, dto);
   }
 
   @Put('me/password')
@@ -53,8 +51,8 @@ export class UsersController {
   @Delete('me')
   @HttpCode(202)
   async deleteMe(@CurrentUser() user: UserDoc, @Body() body: unknown) {
-    const dto = parse(z.object({ password: z.string().optional(), id_token: z.string().optional() }), body);
-    await this.users.deleteAccount(user, dto.password, dto.id_token);
+    const dto = parse(z.object({ password: z.string().nullish(), id_token: z.string().nullish() }), body);
+    await this.users.deleteAccount(user, dto.password ?? undefined, dto.id_token ?? undefined);
     return { status: 'DELETION_ACCEPTED' };
   }
 

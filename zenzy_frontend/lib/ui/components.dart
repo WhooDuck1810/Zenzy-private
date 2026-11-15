@@ -316,6 +316,7 @@ class Field extends StatefulWidget {
     this.error,
     this.hint,
     this.digitsOnly = false,
+    this.readOnly = false,
   });
   final String value;
   final ValueChanged<String> onChanged;
@@ -330,6 +331,9 @@ class Field extends StatefulWidget {
   final String? error;
   final String? hint;
   final bool digitsOnly;
+
+  /// Chỉ xem: vẫn chọn và sao chép được nhưng không sửa được (vẽ mờ đi).
+  final bool readOnly;
 
   @override
   State<Field> createState() => _FieldState();
@@ -364,6 +368,7 @@ class _FieldState extends State<Field> {
       style: style,
       cursorColor: Z.coral,
       cursorWidth: 1.5,
+      readOnly: widget.readOnly,
       obscureText: widget.password && !reveal,
       keyboardType: widget.password
           ? TextInputType.visiblePassword
@@ -385,7 +390,7 @@ class _FieldState extends State<Field> {
           w: double.infinity,
           minH: widget.minHeight,
           r: 16,
-          bg: Z.white,
+          bg: widget.readOnly ? alpha(Z.lavender, 0.35) : Z.white,
           border: widget.error != null ? Z.coral : Z.lavender,
           shadow: zShadow(const Color(0x0A1A1B2F), 8, 3),
           pad: EdgeInsets.symmetric(horizontal: 16, vertical: widget.singleLine ? 0 : 12),

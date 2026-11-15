@@ -197,6 +197,47 @@
       "description": "Sign-up with e-mail code, sign-in, tokens, password reset",
       "item": [
         {
+          "name": "Is this username free?",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /auth/username-available answers 200\", function () {",
+                  "  if ([200].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/auth/username-available?username={{username}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "auth",
+                "username-available"
+              ],
+              "query": [
+                {
+                  "key": "username",
+                  "value": "{{username}}"
+                }
+              ]
+            },
+            "description": "Live check while the user types a username on the sign-up screen. A taken name comes with up to 3 free suggestions. At most 60 checks per IP every minute.\n\nErrors:\n- 400: `INVALID_INPUT` (the message lists the fields)\n- 429: `TOO_MANY_ATTEMPTS`, `RATE_LIMITED`, `BROWSING_PAUSED` or `LOCATION_JUMP`",
+            "auth": {
+              "type": "noauth"
+            }
+          }
+        },
+        {
           "name": "Sign-up step 1 - send the e-mail code",
           "event": [
             {
@@ -714,7 +755,7 @@
                 "me"
               ]
             },
-            "description": "Changing `email` also needs `current_password` (or a fresh Google `id_token` for Google-only accounts).\n\nErrors:\n- 400: `INVALID_INPUT` or `INVALID_MEDIA_URL`\n- 403: `REAUTH_REQUIRED`\n- 409: `EMAIL_TAKEN`"
+            "description": "The e-mail is locked after sign-up. Sending the current value is accepted; any other value is refused with `EMAIL_LOCKED`.\n\nErrors:\n- 400: `INVALID_INPUT` or `INVALID_MEDIA_URL`\n- 403: `EMAIL_LOCKED`"
           }
         },
         {

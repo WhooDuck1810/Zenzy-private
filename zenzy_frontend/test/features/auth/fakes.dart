@@ -75,10 +75,18 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Me> updateProfile(
-      {String? displayName, String? bio, String? avatarUrl, bool clearAvatar = false, String? email, String? currentPassword, String? idToken}) async {
+  Future<Me> updateProfile({String? displayName, String? bio, String? avatarUrl, bool clearAvatar = false}) async {
     _record('updateProfile', '$displayName');
     return Me(id: 'u1', username: 'minh', displayName: displayName ?? 'Minh');
+  }
+
+  /// Tên đã có người dùng; các tên khác còn trống.
+  final takenUsernames = <String>{};
+
+  @override
+  Future<UsernameCheck> usernameAvailable(String username) async {
+    _record('usernameAvailable', username);
+    return takenUsernames.contains(username) ? UsernameCheck(false, ['${username}01', '${username}02']) : const UsernameCheck(true, []);
   }
 
   @override

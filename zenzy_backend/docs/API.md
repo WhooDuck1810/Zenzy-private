@@ -72,6 +72,7 @@ from the Android emulator).
 
 | Method and path | Body / query | Success | Errors |
 |---|---|---|---|
+| `GET /auth/username-available?username=` | none (public, 60 per IP per minute) | `200 { username, available, suggestions: [] }`: a taken name comes with up to 3 free ones | 400, 429 |
 | `POST /auth/register` | `username` (3–30: a–z 0–9 `_` `.`, stored lower-case), `password` (8–128), `date_of_birth`, `email` (required) | `202 { verification_required: true, email, expires_in }`: a 6-digit code is e-mailed (development without SMTP also returns `dev_code`). **No account exists yet**; registering again with the same e-mail replaces the pending sign-up | 400, 409 `USERNAME_TAKEN` / `EMAIL_TAKEN`, 429 after 5 sign-ups / 15 min per IP, 503 `MAIL_NOT_CONFIGURED` |
 | `POST /auth/register/verify` | `email`, `code` (6 digits, valid 15 min) | `201 { user: Me, tokens }`: the account is created and signed in | 400 `INVALID_VERIFICATION_CODE`, 400 `SIGNUP_EXPIRED` (5th wrong code: sign up again), 409 if the username was taken meanwhile, 429 after 20 tries / 15 min per IP |
 | `POST /auth/register/resend` | `email` | `202`, same body as register (same answer when nothing is pending) | 429 after 3 / 15 min per address or 10 per IP |
@@ -82,7 +83,7 @@ from the Android emulator).
 | `POST /auth/refresh` | `refresh_token` | `200 Tokens`. Each refresh token works once. A token used again more than 10 s later means it was copied: every token of that sign-in is revoked | 401 `INVALID_REFRESH_TOKEN` / `REFRESH_TOKEN_REUSED` (send the user to login) |
 | `POST /auth/logout` | `refresh_token` | `204`; ends that sign-in (all of its tokens) | |
 | `GET /me` | | `200 { profile: Me + { friends_count, events_joined, posts_count }, privacy: Privacy, notification_settings: {TYPE: bool} }` | |
-| `PATCH /me` | any of `display_name` (1–50), `avatar_url` (from `/uploads/sign`) or `null`, `bio` (≤200), `email` or `null`; changing the e-mail also needs `current_password` (or `id_token` for Google-only accounts) | `200 Me` | 400 (`INVALID_MEDIA_URL` for an image that is not an upload), 403 `REAUTH_REQUIRED`, 409 `EMAIL_TAKEN` |
+| `PATCH /me` | any of `display_name` (1–50), `avatar_url` (from `/uploads/sign`) or `null`, `bio` (≤200); `email` is locked (only the current value is accepted) | `200 Me` | 400 (`INVALID_MEDIA_URL` for an image that is not an upload), 403 `EMAIL_LOCKED` |
 | `PUT /me/password` | `current_password`, `new_password`, `refresh_token` (optional: this session, which is kept) | `204`; every other session is signed out | 400 `WRONG_PASSWORD`, 409 `NO_PASSWORD` (Google-only: hide the option when `has_password` is false) |
 | `DELETE /me` | `password`, or `id_token` for Google accounts | `202 { status: "DELETION_ACCEPTED" }` (data and media deleted immediately) | 403 `REAUTH_FAILED` |
 | `PUT /me/guardian-consent` | `confirmed` (bool) | `200 { guardian_consent }` | |

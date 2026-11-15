@@ -290,7 +290,6 @@ void main() {
       vm = EditProfileViewModel(auth, session);
       expect((vm.name, vm.bio, vm.email), ('Minh', 'hi', 'minh@example.com'));
       expect(vm.canSave, isTrue);
-      expect(vm.emailChanged, isFalse);
     });
 
     test('fills the fields when the profile arrives after opening (cold start)', () {
@@ -304,21 +303,11 @@ void main() {
       expect(vm.name, 'Typed', reason: 'what the user typed is kept');
     });
 
-    test('email is validated; changing it needs re-confirmation', () {
+    test('the email is read-only: it follows the profile and cannot be edited', () {
       vm = EditProfileViewModel(auth, session);
-      vm.setEmail(' bad ');
-      expect((vm.showEmailError, vm.canSave), (true, false));
-      vm.setEmail(' New@Example.com ');
-      expect((vm.showEmailError, vm.canSave, vm.emailChanged), (false, true, true));
-      vm.setEmail('');
-      expect(vm.canSave, isTrue, reason: 'an empty email is allowed');
-      expect(vm.reauthWithGoogle, isFalse);
-    });
-
-    test('a Google-only account confirms with Google', () {
-      session = FakeAccountSession(const Me(id: 'u1', username: 'minh', displayName: 'Minh', hasPassword: false));
-      vm = EditProfileViewModel(auth, session);
-      expect(vm.reauthWithGoogle, isTrue);
+      expect(vm.email, 'minh@example.com');
+      session.setMe(const Me(id: 'u1', username: 'minh', displayName: 'Minh'));
+      expect(vm.email, '', reason: 'an account without email shows an empty field');
     });
 
     test('avatar: pick, remove, and a cancelled pick keeps the old photo', () {
