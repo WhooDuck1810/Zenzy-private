@@ -1,0 +1,302 @@
+import 'package:flutter/widgets.dart';
+
+import '../../../data/models.dart';
+import '../../../data/session.dart';
+import '../../../ui/components.dart';
+import '../../../ui/design/bottom_nav.dart';
+import '../../../ui/design/design.dart';
+import '../../../ui/i18n.dart';
+import '../../../ui/nav.dart';
+import '../../../ui/shell.dart';
+import '../../../ui/state.dart';
+import '../../report/view/report_sheet.dart';
+import '../viewmodel/profile_view_model.dart';
+
+/// Hồ sơ (UC-02 xem, UC-05 thao tác xã hội) — Figma 13. Hồ sơ của chính mình hay của người khác.
+class ProfilePage extends StatelessWidget {
+  const ProfilePage({super.key, this.userId});
+  final String? userId;
+  @override
+  Widget build(BuildContext context) => Watch([app.me], builder: (context) {
+        final me = app.me.value;
+        if (userId == null || userId == me?.id) return const _SelfProfile();
+        return _OtherProfile(userId!);
+      });
+}
+
+class _Stat extends StatelessWidget {
+  const _Stat(this.value, this.label, [this.onTap]);
+  final int value;
+  final String label;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) => Expanded(
+        child: Bx(onTap: onTap, child: Col([T('$value', 16, Z.navy, w: extraBold), T(label, 11, Z.purple)], gap: 4, cross: CrossAxisAlignment.center, fill: true)),
+      );
+}
+
+class _ProfileHeader extends StatelessWidget {
+  const _ProfileHeader(this.user, this.bio, {this.onSettings, this.onBack});
+  final PublicUser user;
+  final String bio;
+  final VoidCallback? onSettings;
+  final VoidCallback? onBack;
+  @override
+  Widget build(BuildContext context) => Col([
+        Bx(
+          w: double.infinity,
+          h: 140,
+          gradient: const LinearGradient(begin: Alignment.topCenter, end: Alignment.bottomCenter, colors: [Color(0xFF1A1A3F), Color(0xFF12122B)]),
+          child: Col([
+            const StatusBarSpace(darkIcons: false),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              child: Rw([
+                onBack != null ? IconBtn('s07/arrow_left', 'Back', onBack!, bg: Z.white) : const SizedBox(width: 48),
+                if (onSettings != null) IconBtn('s13/settings', 'Settings', onSettings!, bg: Z.white),
+              ], fill: true, main: MainAxisAlignment.spaceBetween),
+            ),
+          ], fill: true),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 24),
+          child: Col([
+            Transform.translate(
+              offset: const Offset(0, -45),
+              child: Bx(w: 92, h: 92, circle: true, bg: Z.white, border: Z.line, bw: 2, align: Alignment.center, child: Avatar(user, 84)),
+            ),
+            Transform.translate(
+              offset: const Offset(0, -35),
+              child: Col([
+                T(user.displayName, 22, Z.navy, w: extraBold),
+                T('@${user.username}', 13, Z.secondary),
+                if (bio.trim().isNotEmpty) T(bio, 13, Z.purple, lh: 1.45),
+              ], gap: 4, fill: true),
+            ),
+          ], fill: true),
+        ),
+      ], fill: true);
+}
+
+class _PostGrid extends StatelessWidget {
+  const _PostGrid(this.posts, this.empty);
+  final List<Post>? posts;
+  final String empty;
+  @override
+  Widget build(BuildContext context) {
+    final list = posts;
+    if (list == null) return const SkeletonList(rows: 2);
+    if (list.isEmpty) return EmptyState('Nothing here yet', tr(empty), icon: 's11/pencil');
+    return Padding(
+      padding: const EdgeInsets.all(12),
+      child: Col([
+        for (var i = 0; i < list.length; i += 3)
+          Rw([
+            for (final p in list.skip(i).take(3))
+              Expanded(
+                child: AspectRatio(
+                  aspectRatio: 1,
+                  child: Bx(
+                    r: 12,
+                    bg: Z.lavender,
+                    clip: true,
+                    onTap: () => Nav.go(PostDetailRoute(p.id)),
+                    child: p.photoUrls.isNotEmpty
+                        ? NetImage(p.photoUrls.first)
+                        : Padding(padding: const EdgeInsets.all(10), child: T(p.text, 11, Z.navy, maxLines: 6, lh: 1.35)),
+                  ),
+                ),
+              ),
+            for (var k = list.skip(i).take(3).length; k < 3; k++) const Expanded(child: SizedBox()),
+          ], gap: 8, fill: true),
+      ], gap: 8, fill: true),
+    );
+  }
+}
+
+/// Hồ sơ của chính mình. Chỉ vẽ giao diện; trạng thái nằm ở [ProfileViewModel].
+class _SelfProfile extends StatefulWidget {
+  const _SelfProfile();
+  @override
+  State<_SelfProfile> createState() => _SelfProfileState();
+}
+
+class _SelfProfileState extends State<_SelfProfile> {
+  late final vm = ProfileViewModel(app, app.posts);
+
+  @override
+  void dispose() {
+    vm.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: vm,
+        builder: (context, _) {
+          final m = vm.me;
+          return TabScaffold(ZTab.profile, [
+            if (m == null)
+              const SkeletonList()
+            else
+              Expanded(
+                child: ColoredBox(
+                  color: Z.white,
+                  child: SingleChildScrollView(
+                    child: Col([
+                      _ProfileHeader(m.asPublic(), m.bio, onSettings: () => Nav.go(const SettingsRoute())),
+                      Transform.translate(
+                        offset: const Offset(0, -20),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 24),
+                          child: Col([
+                            Bx(
+                              w: double.infinity,
+                              r: 12,
+                              border: Z.line,
+                              pad: const EdgeInsets.symmetric(vertical: 12),
+                              child: Rw([
+                                _Stat(m.friendsCount, tr('Friends'), () => Nav.go(const FriendsRoute(0))),
+                                _Stat(m.eventsJoined, tr('Events joined'), () => Nav.go(const MyEventsRoute())),
+                                _Stat(m.postsCount, tr('Posts')),
+                              ], fill: true),
+                            ),
+                            PrimaryButton(tr('Edit Profile'), () => Nav.go(const EditProfileRoute())),
+                            Rw([
+                              Expanded(child: SecondaryButton(tr('Friends'), () => Nav.go(const FriendsRoute(0)), icon: 's03/users')),
+                              Expanded(child: SecondaryButton(tr('My events'), () => Nav.go(const MyEventsRoute()), icon: 's03/calendar_check')),
+                              Expanded(child: SecondaryButton(tr('My shop'), () => Nav.go(const MyShopsRoute()), icon: 'shop/store')),
+                            ], gap: 8, fill: true),
+                          ], gap: 12, fill: true),
+                        ),
+                      ),
+                      Tabs([tr('Posts'), tr('Saved')], vm.tab.index, (i) => vm.selectTab(ProfileTab.values[i])),
+                      _PostGrid(vm.posts, vm.tab == ProfileTab.posts ? 'Your posts will appear here.' : 'Posts you save will appear here.'),
+                    ], fill: true),
+                  ),
+                ),
+              ),
+          ]);
+        },
+      );
+}
+
+/// Hồ sơ của người khác kèm thao tác xã hội. Trạng thái nằm ở [UserProfileViewModel].
+class _OtherProfile extends StatefulWidget {
+  const _OtherProfile(this.id);
+  final String id;
+  @override
+  State<_OtherProfile> createState() => _OtherProfileState();
+}
+
+class _OtherProfileState extends State<_OtherProfile> {
+  late final vm = UserProfileViewModel(app.users, app.friends, app.posts, app.chat, widget.id);
+
+  @override
+  void dispose() {
+    vm.dispose();
+    super.dispose();
+  }
+
+  Future<void> _run(Future<bool> action, {String? ok}) async {
+    if (await action) {
+      if (ok != null) toast(tr(ok));
+    } else if (vm.error != null) {
+      toast(errorText(vm.error!));
+    }
+  }
+
+  Future<void> _message(UserProfile u) async {
+    final c = await vm.openChat();
+    if (c != null) {
+      Nav.go(ConversationRoute(c.id, u.user.displayName, otherUserId: widget.id));
+    } else if (vm.error != null) {
+      toast(errorText(vm.error!));
+    }
+  }
+
+  void _menu(UserProfile u) {
+    showSheet<void>((context, _) => Col([
+          T(u.user.displayName, 18, Z.navy, w: bold),
+          if (u.friendshipStatus == 'FRIENDS')
+            SettingRow(tr('Unfriend'), icon: 's03/user', onTap: () {
+              closeSheet(context);
+              _run(vm.removeFriend());
+            }),
+          if (u.friendshipStatus != 'BLOCKED')
+            SettingRow(tr('Block'),
+                subtitle: tr("They won't see your location, profile or events, and can't message you."),
+                icon: 's05/eye_off',
+                danger: true, onTap: () async {
+              closeSheet(context);
+              if (await showConfirm(tr('Block this user?'), tr('Your friendship ends. Unblocking later does not make you friends again.'), tr('Block'))) {
+                _run(vm.block(), ok: 'Blocked');
+              }
+            }),
+          SettingRow(tr('Report user'), icon: 's07/shield_check', danger: true, onTap: () {
+            closeSheet(context);
+            showReport('USER', widget.id);
+          }),
+        ], fill: true));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: vm,
+        builder: (context, _) => Screen(
+          bg: Z.white,
+          child: switch (vm.state) {
+            Loading() => const Col([TopBar('Profile', onBack: Nav.back), SkeletonList()], fill: true),
+            Failed() => Col([
+                const TopBar('Profile', onBack: Nav.back),
+                EmptyState('User not found', tr('This profile is not available.'), icon: 's03/user'),
+              ], fill: true),
+            Ready(value: final u) => SingleChildScrollView(
+                child: Col([
+                  _ProfileHeader(u.user, u.bio, onSettings: () => _menu(u), onBack: Nav.back),
+                  Transform.translate(
+                    offset: const Offset(0, -20),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      child: Col([
+                        Bx(
+                          w: double.infinity,
+                          r: 12,
+                          border: Z.line,
+                          pad: const EdgeInsets.symmetric(vertical: 12),
+                          child: Rw([_Stat(u.friendsCount, tr('Friends')), _Stat(u.eventsJoined, tr('Events joined')), _Stat(u.postsCount, tr('Posts'))],
+                              fill: true),
+                        ),
+                        ..._socialActions(u),
+                      ], gap: 12, fill: true),
+                    ),
+                  ),
+                  if (u.friendshipStatus != 'BLOCKED') ...[Tabs([tr('Posts')], 0, (_) {}), _PostGrid(vm.posts, 'No posts yet.')],
+                  const NavBarSpace(),
+                ], fill: true),
+              ),
+          },
+        ),
+      );
+
+  List<Widget> _socialActions(UserProfile u) => switch (u.friendshipStatus) {
+        'FRIENDS' => [
+            Rw([
+              Expanded(child: PrimaryButton(tr('Message'), () => _message(u), icon: 's09/message_circle')),
+              Expanded(
+                child: SecondaryButton(tr(u.closeFriend ? 'Close friend ✓' : 'Add to close friends'), () => _run(vm.toggleCloseFriend(u)),
+                    color: u.closeFriend ? Z.coral : Z.navy),
+              ),
+            ], gap: 8, fill: true),
+          ],
+        'PENDING_OUTGOING' => [SecondaryButton(tr('Request sent · Cancel'), () => _run(vm.removeFriend()))],
+        'PENDING_INCOMING' => [
+            Rw([
+              Expanded(child: PrimaryButton(tr('Accept'), () => _run(vm.respond(u, true)))),
+              Expanded(child: SecondaryButton(tr('Decline'), () => _run(vm.respond(u, false)))),
+            ], gap: 8, fill: true),
+          ],
+        'BLOCKED' => [SecondaryButton(tr('Unblock'), () => _run(vm.unblock()), color: Z.coral)],
+        _ => [PrimaryButton(tr('Add friend'), () => _run(vm.addFriend(), ok: 'Friend request sent'), icon: 's03/users')],
+      };
+}

@@ -1,7 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:zenzy_frontend/data/api.dart';
 import 'package:zenzy_frontend/data/models.dart';
-import 'package:zenzy_frontend/data/repositories.dart';
+import 'package:zenzy_frontend/features/friends/data/friend_repository.dart';
+import 'package:zenzy_frontend/features/profile/data/user_repository.dart';
 import 'package:zenzy_frontend/features/map/data/map_repository.dart';
 import 'package:zenzy_frontend/features/privacy/data/privacy_repository.dart';
 import 'package:zenzy_frontend/features/privacy/data/privacy_store.dart';
@@ -123,9 +124,6 @@ class FakeUserRepository implements UserRepository {
   final queries = <String>[];
 
   @override
-  Api get api => throw UnimplementedError();
-
-  @override
   Future<UserProfile> profile(String id) => throw UnimplementedError();
 
   @override
@@ -140,9 +138,6 @@ class FakeUserRepository implements UserRepository {
 class FakeFriendRepository implements FriendRepository {
   List<FriendItem> items = const [];
   Object? failWith;
-
-  @override
-  Api get api => throw UnimplementedError();
 
   @override
   Future<Fetched<Paged<FriendItem>>> friends([String status = 'ACCEPTED']) async {

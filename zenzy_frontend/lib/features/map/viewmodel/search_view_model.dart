@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../data/models.dart';
-import '../../../data/repositories.dart' show UserRepository;
+import '../../profile/data/user_repository.dart';
 import '../../../services/location_service.dart';
 import '../data/map_repository.dart';
 

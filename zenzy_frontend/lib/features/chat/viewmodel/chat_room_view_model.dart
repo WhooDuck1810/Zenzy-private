@@ -4,7 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import '../../../data/models.dart';
 import '../../../data/realtime.dart';
-import '../../../data/repositories.dart' show UserRepository;
+import '../../profile/data/user_repository.dart';
 import '../data/chat_repository.dart';
 import '../data/chat_session.dart';
 
