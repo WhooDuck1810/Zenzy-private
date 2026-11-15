@@ -1,0 +1,262 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+
+import '../../../core/state/load_state.dart';
+import '../../../data/api.dart';
+import '../../../data/models.dart';
+import '../../../data/realtime.dart';
+import '../../../models/lat_lon.dart';
+import '../../../services/location_service.dart';
+import '../../privacy/data/privacy_store.dart';
+import '../data/map_repository.dart';
+
+/// Marker đang được chọn trên bản đồ (UC-03 bước 5).
+sealed class MapSelection {
+  const MapSelection();
+}
+
+class FriendSelection extends MapSelection {
+  const FriendSelection(this.friend);
+  final FriendLocation friend;
+}
+
+class EventSelection extends MapSelection {
+  const EventSelection(this.event);
+  final Event event;
+}
+
+class ShopSelection extends MapSelection {
+  const ShopSelection(this.shop);
+  final Shop shop;
+}
+
+/// Thẻ gợi ý ở đáy bản đồ khi không có marker nào được chọn, theo thứ tự ưu tiên.
+enum MapHint {
+  /// Chưa xin quyền vị trí.
+  allowLocation,
+
+  /// Người dùng đã từ chối quyền vị trí: phải mở Cài đặt.
+  locationDenied,
+  gpsOff,
+  notSharing,
+  noFriends,
+
+  /// Có live pin gần đây, xem [MapViewModel.nearestLiveEvent].
+  liveEvent,
+
+  /// Không tải được dữ liệu, xem [MapViewModel.state].
+  loadFailed,
+  none,
+}
+
+/// UC-03: bản đồ thời gian thực của bạn bè, sự kiện và cửa hàng trong 5 km (SEQ-01).
+class MapViewModel extends ChangeNotifier {
+  MapViewModel(
+    this._repo,
+    this._location,
+    this._privacy, {
+    required Stream<RtEvent> realtime,
+    required ValueListenable<bool> socketConnected,
+    this.loadDelay = const Duration(milliseconds: 250),
+    this.fallbackEvery = const Duration(seconds: 30),
+  }) : _socketConnected = socketConnected {
+    center = _location.center;
+    load(center);
+    _sub = realtime.listen(_onRealtime);
+    // REST dự phòng khi socket mất (spec 4.2), cùng nhịp với cập nhật vị trí.
+    _fallback = Timer.periodic(fallbackEvery, (_) {
+      if (!_socketConnected.value) load(center, silent: true);
+    });
+    _privacy.privacy.addListener(_notify);
+    checkLocation();
+  }
+
+  final MapRepository _repo;
+  final LocationService _location;
+  final PrivacyStore _privacy;
+  final ValueListenable<bool> _socketConnected;
+
+  /// Chờ bản đồ đứng yên chừng này rồi mới tải, để không gọi API liên tục khi đang kéo.
+  final Duration loadDelay;
+  final Duration fallbackEvery;
+
+  Ui<Nearby> state = const Loading();
+
+  /// Tâm của lần tải gần nhất.
+  late LatLon center;
+
+  bool showFriends = true;
+  bool showEvents = true;
+  bool showShops = true;
+  MapSelection? selected;
+
+  bool hasPermission = false;
+
+  /// Người dùng vừa từ chối quyền vị trí.
+  bool permissionDenied = false;
+  bool gpsOn = true;
+
+  Timer? _debounce;
+  Timer? _fallback;
+  StreamSubscription<RtEvent>? _sub;
+  int _generation = 0;
+  bool _disposed = false;
+
+  Nearby? get data => switch (state) { Ready<Nearby>(:final value) => value, _ => null };
+  bool get offline => switch (state) { Ready<Nearby>(:final offline) => offline, _ => false };
+  bool get loading => state is Loading<Nearby>;
+
+  /// Lỗi của lần tải đầu, null khi đang tải hoặc đã có dữ liệu.
+  Object? get loadError => switch (state) { Failed<Nearby>(:final error) => error, _ => null };
+  Privacy get privacy => _privacy.privacy.value;
+
+  // ---- marker ---------------------------------------------------------------------------------
+
+  List<FriendLocation> get visibleFriends => showFriends ? (data?.friends ?? const []) : const [];
+  List<Event> get visibleEvents => showEvents ? (data?.events ?? const []) : const [];
+  List<Shop> get visibleShops => showShops ? (data?.shops ?? const []) : const [];
+
+  void toggleFriends() => _change(() => showFriends = !showFriends);
+  void toggleEvents() => _change(() => showEvents = !showEvents);
+  void toggleShops() => _change(() => showShops = !showShops);
+
+  void select(MapSelection s) => _change(() => selected = s);
+  void clearSelection() => _change(() => selected = null);
+
+  /// Vị trí mới nhất của một người bạn đã chọn (marker vẫn di chuyển sau khi chọn).
+  FriendLocation currentOf(FriendLocation f) {
+    for (final x in data?.friends ?? const <FriendLocation>[]) {
+      if (x.user.id == f.user.id) return x;
+    }
+    return f;
+  }
+
+  /// Khoảng cách (mét) từ thiết bị tới một điểm.
+  double distanceTo(double latitude, double longitude) => LatLon(latitude, longitude).distanceTo(_location.center);
+
+  /// Live pin gần người dùng nhất, null nếu không có.
+  Event? get nearestLiveEvent {
+    final live = [
+      for (final e in data?.events ?? const <Event>[])
+        if (e.isLive) e,
+    ]..sort((a, b) => distanceTo(a.latitude, a.longitude).compareTo(distanceTo(b.latitude, b.longitude)));
+    return live.isEmpty ? null : live.first;
+  }
+
+  /// Thẻ gợi ý cần hiện khi không có marker nào được chọn.
+  MapHint get hint {
+    if (!hasPermission) return permissionDenied ? MapHint.locationDenied : MapHint.allowLocation;
+    if (!gpsOn) return MapHint.gpsOff;
+    final p = privacy;
+    if (!p.sharingEnabled && !p.ghostMode) return MapHint.notSharing;
+    final d = data;
+    if (d != null) {
+      final hasLive = d.events.any((e) => e.isLive);
+      if (d.friends.isEmpty && showFriends && !hasLive) return MapHint.noFriends;
+      return hasLive ? MapHint.liveEvent : MapHint.none;
+    }
+    return state is Failed<Nearby> ? MapHint.loadFailed : MapHint.none;
+  }
+
+  // ---- tải dữ liệu ----------------------------------------------------------------------------
+
+  /// Tải mọi thứ quanh [at]. [silent]: không hiện trạng thái đang tải và không chờ.
+  void load(LatLon at, {bool silent = false}) {
+    center = at;
+    _debounce?.cancel();
+    if (!silent && state is! Ready<Nearby>) _setState(const Loading());
+    _debounce = Timer(silent ? Duration.zero : loadDelay, () async {
+      final gen = ++_generation;
+      try {
+        final f = await _repo.nearby(at.latitude, at.longitude);
+        if (_disposed || gen != _generation) return;
+        offlineStatus.value = f.offline;
+        _setState(Ready(f.value, offline: f.offline));
+      } catch (e) {
+        if (_disposed || gen != _generation) return;
+        if (e is OfflineException) offlineStatus.value = true;
+        // Đang có dữ liệu thì giữ nguyên; chỉ báo lỗi khi chưa có gì để hiện.
+        if (state is! Ready<Nearby>) _setState(Failed(e));
+      }
+    });
+  }
+
+  /// Tải lại quanh vị trí thiết bị (nút "Thử lại").
+  void retry() => load(_location.center);
+
+  void _onRealtime(RtEvent e) {
+    final cur = data;
+    if (cur == null) return;
+    switch (e) {
+      case LocationUpdate():
+        if (cur.friends.any((f) => f.user.id == e.userId)) {
+          _setData(cur.copyWith(friends: [
+            for (final f in cur.friends) f.user.id == e.userId ? f.moved(e.latitude, e.longitude, e.updatedAt) : f,
+          ]));
+        } else {
+          load(center, silent: true); // bạn mới xuất hiện: tải lại để có hồ sơ
+        }
+      case LocationHide():
+        // Bạn bật Ghost Mode: gỡ marker ngay (NFR-04).
+        _setData(cur.copyWith(friends: [
+          for (final f in cur.friends)
+            if (f.user.id != e.userId) f,
+        ]));
+      case EventChanged():
+        load(center, silent: true);
+      default:
+    }
+  }
+
+  void _setData(Nearby n) => _setState(Ready(n, offline: offline));
+
+  // ---- quyền vị trí ---------------------------------------------------------------------------
+
+  /// Đọc lại quyền vị trí và trạng thái GPS (khi mở màn hình và khi app quay lại).
+  Future<void> checkLocation() async {
+    final ok = await _location.hasLocationPermission();
+    final gps = await _location.gpsEnabled();
+    if (ok) await _location.startLocation();
+    if (_disposed) return;
+    hasPermission = ok;
+    gpsOn = gps;
+    _notify();
+  }
+
+  /// Xin quyền vị trí; true nếu được cấp.
+  Future<bool> askLocation() async {
+    final ok = await _location.requestLocationPermission();
+    if (_disposed) return ok;
+    hasPermission = ok;
+    permissionDenied = !ok;
+    _notify();
+    return ok;
+  }
+
+  // ---------------------------------------------------------------------------------------------
+
+  void _setState(Ui<Nearby> s) {
+    state = s;
+    _notify();
+  }
+
+  void _change(VoidCallback f) {
+    f();
+    _notify();
+  }
+
+  void _notify() {
+    if (!_disposed) notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _debounce?.cancel();
+    _fallback?.cancel();
+    _sub?.cancel();
+    _privacy.privacy.removeListener(_notify);
+    super.dispose();
+  }
+}

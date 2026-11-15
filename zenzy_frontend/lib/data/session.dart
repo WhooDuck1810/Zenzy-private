@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
@@ -9,6 +8,12 @@ import '../core/state/load_state.dart';
 import '../features/auth/data/auth_repository.dart';
 import '../features/auth/data/auth_session.dart';
 import '../features/events/data/event_repository.dart';
+import '../features/map/data/location_repository.dart';
+import '../features/map/data/map_repository.dart';
+import '../features/privacy/data/privacy_repository.dart';
+import '../features/privacy/data/privacy_store.dart';
+import '../models/lat_lon.dart';
+import '../services/location_service.dart';
 import 'google_auth.dart';
 import 'api.dart';
 import 'models.dart';
@@ -16,29 +21,14 @@ import 'realtime.dart';
 import 'repositories.dart';
 import 'token_store.dart';
 
-/// Một điểm trên bản đồ. GeoJSON phía server dùng (kinh độ, vĩ độ); app luôn dùng cặp này.
-class LatLon {
-  const LatLon(this.latitude, this.longitude);
-  final double latitude;
-  final double longitude;
-
-  /// Khoảng cách (mét) theo công thức haversine.
-  double distanceTo(LatLon o) {
-    const r = 6371000.0;
-    double rad(double d) => d * math.pi / 180;
-    final dLat = rad(o.latitude - latitude);
-    final dLng = rad(o.longitude - longitude);
-    final a = math.pow(math.sin(dLat / 2), 2) + math.cos(rad(latitude)) * math.cos(rad(o.latitude)) * math.pow(math.sin(dLng / 2), 2);
-    return 2 * r * math.asin(math.sqrt(a));
-  }
-}
+export '../models/lat_lon.dart';
 
 /// Thảo Điền, TP.HCM: nơi bản đồ mở ra khi chưa biết vị trí thiết bị.
 const defaultCenter = LatLon(Env.homeLat, Env.homeLng);
 
 /// Toàn bộ app dùng chung: API client, repository, socket, chia sẻ vị trí và tài khoản đang đăng nhập.
 /// Tạo một lần khi khởi động ([Zenzy.init]).
-class Zenzy implements AuthSession {
+class Zenzy implements AuthSession, LocationService, PrivacyStore {
   Zenzy._();
   static late final Zenzy instance;
 
@@ -50,6 +40,7 @@ class Zenzy implements AuthSession {
   late final users = UserRepository(api);
   late final privacyRepo = PrivacyRepository(api);
   late final map = MapRepository(api);
+  late final location = LocationRepository(api);
   late final friends = FriendRepository(api);
   late final events = EventRepository(api);
   late final shops = ShopRepository(api);
@@ -59,14 +50,17 @@ class Zenzy implements AuthSession {
   late final reports = ReportRepository(api);
 
   final me = ValueNotifier<Me?>(null);
-  final privacy = ValueNotifier<Privacy>(const Privacy());
+  @override
+  final ValueNotifier<Privacy> privacy = ValueNotifier(const Privacy());
   final unreadNotifications = ValueNotifier(0);
 
   /// True khi lần gọi API gần nhất thất bại vì mất mạng (điều khiển các banner offline).
   final offline = offlineStatus;
 
   /// Vị trí thiết bị gần nhất, null khi chưa có quyền vị trí.
-  final position = ValueNotifier<LatLon?>(null);
+  @override
+  final ValueNotifier<LatLon?> position = ValueNotifier(null);
+  @override
   LatLon get center => position.value ?? defaultCenter;
 
   /// Tăng mỗi khi phiên kết thúc, để giao diện quay về màn đăng nhập.
@@ -139,6 +133,7 @@ class Zenzy implements AuthSession {
     } catch (_) {}
   }
 
+  @override
   void setPrivacy(Privacy p) {
     privacy.value = p;
     startLocation();
@@ -180,12 +175,14 @@ class Zenzy implements AuthSession {
   LatLon? _lastSent;
   DateTime _lastSentAt = DateTime.fromMillisecondsSinceEpoch(0);
 
+  @override
   Future<bool> hasLocationPermission() async {
     final p = await Geolocator.checkPermission();
     return p == LocationPermission.always || p == LocationPermission.whileInUse;
   }
 
   /// Xin quyền vị trí; true nếu được cấp (khi đó bắt đầu đọc vị trí).
+  @override
   Future<bool> requestLocationPermission() async {
     var p = await Geolocator.checkPermission();
     if (p == LocationPermission.denied) p = await Geolocator.requestPermission();
@@ -194,9 +191,11 @@ class Zenzy implements AuthSession {
     return ok;
   }
 
+  @override
   Future<bool> gpsEnabled() => Geolocator.isLocationServiceEnabled();
 
   /// Bắt đầu đọc vị trí nếu đã có quyền và đang đăng nhập.
+  @override
   Future<void> startLocation() async {
     if (!loggedIn || !await hasLocationPermission()) {
       stopLocation();
@@ -229,7 +228,7 @@ class Zenzy implements AuthSession {
     if (moved || now.difference(_lastSentAt) >= const Duration(minutes: 2)) {
       _lastSent = p;
       _lastSentAt = now;
-      privacyRepo.sendLocation(p.latitude, p.longitude, pos.accuracy).catchError((Object e) async {
+      location.send(p.latitude, p.longitude, pos.accuracy).catchError((Object e) async {
         if (e is ApiException && e.code == 'SHARING_OFF') {
           try {
             privacy.value = await privacyRepo.get();

@@ -1,0 +1,287 @@
+import 'package:flutter/widgets.dart';
+import 'package:geolocator/geolocator.dart';
+
+import '../../../data/models.dart';
+import '../../../data/session.dart';
+import '../../../ui/components.dart';
+import '../../../ui/design/bottom_nav.dart';
+import '../../../ui/design/design.dart';
+import '../../../ui/geo_map.dart';
+import '../../../ui/i18n.dart';
+import '../../../ui/nav.dart';
+import '../../../ui/shell.dart';
+import '../../../ui/time.dart';
+import '../viewmodel/map_view_model.dart';
+import 'map_helpers.dart';
+import 'widgets/map_widgets.dart';
+
+/// UC-03: bản đồ thời gian thực của bạn bè, sự kiện và cửa hàng trong 5 km.
+/// Chỉ vẽ bản đồ và điều khiển camera; dữ liệu, bộ lọc và quyền vị trí nằm ở [MapViewModel].
+class HomeMapPage extends StatefulWidget {
+  const HomeMapPage({super.key});
+  @override
+  State<HomeMapPage> createState() => _HomeMapPageState();
+}
+
+class _HomeMapPageState extends State<HomeMapPage> {
+  late final vm = MapViewModel(app.map, app, app, realtime: app.realtime.events, socketConnected: app.realtime.connected);
+  final camera = MapCamera();
+  bool centeredOnMe = false;
+  late final AppLifecycleListener _life;
+
+  @override
+  void initState() {
+    super.initState();
+    _life = AppLifecycleListener(onResume: vm.checkLocation);
+    mapFocus.addListener(_focus);
+    app.position.addListener(_onPosition);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _focus());
+  }
+
+  @override
+  void dispose() {
+    _life.dispose();
+    mapFocus.removeListener(_focus);
+    app.position.removeListener(_onPosition);
+    camera.dispose();
+    vm.dispose();
+    super.dispose();
+  }
+
+  /// Tìm kiếm / chi tiết yêu cầu căn bản đồ vào một điểm.
+  void _focus() {
+    final p = mapFocus.value;
+    if (p == null) return;
+    camera.moveTo(p);
+    centeredOnMe = true;
+    mapFocus.value = null;
+  }
+
+  /// Lần đầu biết vị trí thiết bị: đưa camera về đó.
+  void _onPosition() {
+    final p = app.position.value;
+    if (p != null && !centeredOnMe) {
+      centeredOnMe = true;
+      camera.moveTo(p, 15);
+    }
+  }
+
+  Future<void> _askLocation() async {
+    if (await vm.askLocation()) camera.followMe();
+  }
+
+  Future<void> _message(FriendLocation f) async {
+    try {
+      final c = await app.chat.openDirect(f.user.id);
+      Nav.go(ConversationRoute(c.id, f.user.displayName, otherUserId: f.user.id));
+    } catch (e) {
+      toast(errorText(e));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: vm,
+        builder: (context, _) {
+          final pins = <GeoPin>[
+            for (final sh in vm.visibleShops)
+              GeoPin(
+                  's${sh.id}',
+                  LatLon(sh.latitude, sh.longitude),
+                  PlaceMarker('shop/store', Z.navy, sh.name, sh.hasActiveDeal ? (sh.activeDeal?.discount ?? tr('Deal')) : null,
+                      () => vm.select(ShopSelection(sh)))),
+            for (final e in vm.visibleEvents)
+              GeoPin('e${e.id}', eventAt(e),
+                  PlaceMarker(eventIcon(e), e.isLive ? Z.coral : Z.purple, e.title, e.isLive ? 'LIVE' : null, () => vm.select(EventSelection(e)))),
+            for (final f in vm.visibleFriends)
+              GeoPin('f${f.user.id}', LatLon(f.latitude, f.longitude), FriendMarker(f, () => vm.select(FriendSelection(f)))),
+          ];
+          final navHeight = 64 + MediaQuery.paddingOf(context).bottom;
+          return Screen(
+            bg: const Color(0xFFE4E9F2),
+            child: Stack(children: [
+              Positioned.fill(
+                child: GeoMap(
+                  pins: pins,
+                  start: app.center,
+                  camera: camera,
+                  showMyLocation: vm.hasPermission,
+                  attributionBottom: navHeight + 100,
+                  onIdle: vm.load,
+                ),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                child: Col([
+                  const StatusBarSpace(),
+                  OfflineAware(vm.offline, vm.retry),
+                  Bx(
+                    margin: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    w: double.infinity,
+                    h: 54,
+                    circle: true,
+                    bg: Z.white,
+                    shadow: zShadow(const Color(0x1F000000), 8, 6),
+                    pad: const EdgeInsets.only(left: 16, right: 4),
+                    child: Rw([
+                      Expanded(
+                        child: Bx(
+                          h: 54,
+                          onTap: () => Nav.go(const SearchRoute()),
+                          child: const Rw([Svg('s03/search'), Expanded(child: T('Search places, events, friends...', 14, Z.secondary, maxLines: 1))],
+                              gap: 12, fill: true),
+                        ),
+                      ),
+                      IconBtn('s03/users', 'Nearby friends', () => Nav.go(const NearbyRoute()), tint: Z.purple),
+                      IconBtn('s03/sliders_horizontal', 'Location privacy', () => Nav.go(const PrivacyRoute()), badge: vm.privacy.ghostMode),
+                    ], gap: 8, fill: true),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 12),
+                    child: Rw([
+                      MapChip('s03/users', tr('Friends'), vm.showFriends, vm.toggleFriends),
+                      MapChip('s03/calendar_check', tr('Events'), vm.showEvents, vm.toggleEvents),
+                      MapChip('s03/store', tr('Shops'), vm.showShops, vm.toggleShops),
+                    ], gap: 8),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.only(left: 16, top: 10),
+                    child: Rw([const GhostIndicator(), if (vm.loading) Tag(tr('Loading nearby…'), bg: Z.white, fg: Z.secondary)], gap: 8),
+                  ),
+                ], fill: true),
+              ),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Col([
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: Padding(
+                      padding: const EdgeInsets.only(right: 16, bottom: 12),
+                      child: LocateButton(onTap: vm.hasPermission ? camera.followMe : _askLocation),
+                    ),
+                  ),
+                  ?_bottomCard(),
+                  gap(12),
+                  const ZenzyBottomNav(ZTab.map, onTab: Nav.tab, onAdd: showCreateChooser),
+                ], fill: true),
+              ),
+            ]),
+          );
+        },
+      );
+
+  Widget? _bottomCard() {
+    final sel = vm.selected;
+    if (sel != null) return _SelectionCard(sel, vm, onMessage: _message);
+    return switch (vm.hint) {
+      MapHint.allowLocation => MapInfoCard(
+          's04/locate_fixed',
+          tr("See who's around you"),
+          tr('Zenzy uses your location only while the app is open, to show friends and events near you.'),
+          tr('Allow location'),
+          _askLocation,
+        ),
+      MapHint.locationDenied => MapInfoCard(
+          's04/locate_fixed',
+          tr('Location is off for Zenzy'),
+          tr('The map works without your marker. Turn on location in Settings to show yourself.'),
+          tr('Open settings'),
+          Geolocator.openAppSettings,
+        ),
+      MapHint.gpsOff => MapInfoCard('s04/locate_fixed', tr('GPS is off'), tr('Turn on location services so friends can find you.'), tr('Turn on'),
+          Geolocator.openLocationSettings),
+      MapHint.notSharing => MapInfoCard("s03/users", tr("You're not sharing your location"), tr('Choose who can see you and for how long.'),
+          tr('Share'), () => Nav.go(const PrivacyRoute())),
+      MapHint.noFriends => MapInfoCard('s03/users', tr('No friends on the map yet'),
+          tr('Add friends to see them here when they share their location.'), tr('Add friends'), () => Nav.go(const FriendsRoute(2))),
+      MapHint.liveEvent => _LiveEventBanner(vm.nearestLiveEvent!, vm),
+      MapHint.loadFailed => MapInfoCard(
+          's06/wifi_off', tr('Let’s reconnect'), errorText(vm.loadError!), tr('Retry'), vm.retry),
+      MapHint.none => null,
+    };
+  }
+}
+
+class _LiveEventBanner extends StatelessWidget {
+  const _LiveEventBanner(this.e, this.vm);
+  final Event e;
+  final MapViewModel vm;
+  @override
+  Widget build(BuildContext context) {
+    void open() => Nav.go(EventDetailRoute(e.id));
+    return MapBottomCard(Bx(
+      onTap: open,
+      child: Rw([
+        Bx(w: 40, h: 40, circle: true, bg: Z.coral, align: Alignment.center, child: Svg(eventIcon(e), w: 20, h: 20, tint: Z.white)),
+        Expanded(
+          child: Col([
+            T(e.title, 13, Z.navy, w: bold, maxLines: 1),
+            T('${Time.distance(vm.distanceTo(e.latitude, e.longitude))} ${tr('away')} · ${tr('Happening right now')}', 11, Z.secondary,
+                maxLines: 1),
+          ], gap: 2),
+        ),
+        Pill(tr(e.hostId == app.me.value?.id ? 'View' : 'Join'), open),
+      ], gap: 12, fill: true),
+    ));
+  }
+}
+
+/// UC-03 bước 5: tóm tắt marker vừa chạm.
+class _SelectionCard extends StatelessWidget {
+  const _SelectionCard(this.sel, this.vm, {required this.onMessage});
+  final MapSelection sel;
+  final MapViewModel vm;
+  final ValueChanged<FriendLocation> onMessage;
+
+  @override
+  Widget build(BuildContext context) {
+    final List<Widget> row;
+    switch (sel) {
+      case FriendSelection(:final friend):
+        final cur = vm.currentOf(friend);
+        row = [
+          Avatar(cur.user, 44, onTap: () => Nav.go(ProfileRoute(cur.user.id))),
+          Expanded(
+            child: Col([
+              T(cur.user.displayName, 14, Z.navy, w: bold, maxLines: 1),
+              T('${Time.distance(vm.distanceTo(cur.latitude, cur.longitude))} · ${tr('updated')} ${Time.ago(cur.updatedAt)}', 11, Z.secondary,
+                  maxLines: 1),
+            ], gap: 2),
+          ),
+          Pill(tr('Message'), () => onMessage(cur)),
+        ];
+      case EventSelection(event: final e):
+        row = [
+          Bx(w: 44, h: 44, circle: true, bg: e.isLive ? Z.coral : Z.purple, align: Alignment.center, child: Svg(eventIcon(e), w: 20, h: 20, tint: Z.white)),
+          Expanded(
+            child: Col([
+              T(e.title, 14, Z.navy, w: bold, maxLines: 1),
+              T(e.isLive ? '${tr('Live now')} · ${e.placeName}' : Time.range(e.startTime, e.endTime), 11, Z.secondary, maxLines: 1),
+            ], gap: 2),
+          ),
+          Pill(tr('View'), () => Nav.go(EventDetailRoute(e.id))),
+        ];
+      case ShopSelection(shop: final s):
+        final deal = s.activeDeal;
+        row = [
+          const Bx(w: 44, h: 44, circle: true, bg: Z.navy, align: Alignment.center, child: Svg('shop/store', w: 20, h: 20, tint: Z.white)),
+          Expanded(
+            child: Col([
+              T(s.name, 14, Z.navy, w: bold, maxLines: 1),
+              T(deal != null ? '⚡ ${deal.title} · ${deal.discount}' : s.address, 11, deal != null ? Z.coral : Z.secondary, maxLines: 1),
+            ], gap: 2),
+          ),
+          Pill(tr('View'), () => Nav.go(ShopDetailRoute(s.id))),
+        ];
+    }
+    return MapBottomCard(Rw([
+      ...row,
+      Semantics(
+          button: true, label: tr('Close'), child: Bx(w: 36, h: 36, align: Alignment.center, onTap: vm.clearSelection, child: const Svg('s14/x_circle'))),
+    ], gap: 12, fill: true));
+  }
+}

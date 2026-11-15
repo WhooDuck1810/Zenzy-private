@@ -1,0 +1,17 @@
+import '../../../data/api.dart';
+import '../../../data/models.dart';
+
+/// Repository của miền Bản đồ (spec 4.5, COMP-04): bạn bè, sự kiện, cửa hàng quanh một điểm và tìm kiếm.
+class MapRepository {
+  MapRepository(this._api);
+  final Api _api;
+
+  /// Một endpoint gộp cho bản đồ (SEQ-01); mất mạng thì trả bản đã lưu (NFR-05).
+  /// [types] giới hạn loại trả về, ví dụ `friends`.
+  Future<Fetched<Nearby>> nearby(double lat, double lng, {int radius = 5000, String? types}) => _api.getCached(
+      'nearby', 'map/nearby', Nearby.fromJson, {'latitude': lat, 'longitude': lng, 'radius': radius, 'types': types});
+
+  /// Tìm cửa hàng và sự kiện (UC-04). [type] là `SHOP`, `EVENT` hoặc null cho cả hai.
+  Future<List<SearchHit>> search(String q, double? lat, double? lng, {String? type}) async =>
+      Paged.fromJson(await _api.get('search', {'q': q, 'latitude': lat, 'longitude': lng, 'type': type}), SearchHit.fromJson).items;
+}
