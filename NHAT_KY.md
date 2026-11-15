@@ -2,6 +2,38 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-11-15 (đợt 5): Feed sang MVVM
+
+### Đã làm
+
+- **Feed** (`features/feed/`, COMP-07):
+  - `data/`: `PostRepository` (tách khỏi `lib/data/repositories.dart`).
+  - `viewmodel/`: `FeedViewModel` (ba tab, phân trang theo con trỏ, bỏ kết quả của tab cũ đến muộn, kéo để làm
+    mới), `CreatePostViewModel` (bản nháp, tối đa 4 ảnh, giữ idempotency key khi thử lại, sửa bài),
+    `PostDetailViewModel` (bài + bình luận), và `PostActions` dùng chung cho like / lưu / xoá: đổi giao diện
+    ngay, server từ chối thì hoàn tác.
+  - `view/`: `feed_screen.dart`, `create_post_screen.dart`, `post_detail_screen.dart`, `widgets/post_card.dart`.
+    File cũ `lib/ui/screens/feed_screens.dart` đã xoá.
+- **Test**: từ 207 lên 238. Độ phủ dòng ViewModel + Repository: 99,1% (1013/1022).
+
+### Đã kiểm tra
+
+- `flutter analyze`: không còn lỗi hay cảnh báo. `flutter test --coverage`: 238/238 test qua.
+- CI của đợt 4 đã chạy xanh trên GitHub.
+- **Chưa** chạy app trên máy ảo hay điện thoại để bấm thử các màn Feed.
+
+### Còn nằm ở View
+
+- Mở thư viện ảnh, nén và tải ảnh (`pickAndUpload` trong `lib/ui/shell.dart`) do màn hình gọi; ViewModel chỉ
+  nhận kết quả qua `startUpload()` / `finishUpload()`. Sẽ gọn hơn khi có `UploadService`.
+- Theo dõi việc cuộn để tải trang kế tiếp ở `feed_screen.dart`.
+
+### Còn lại
+
+- Chuyển sang MVVM: Shops, Friends/Profile, Notifications, Report.
+- Tách phần đọc GPS khỏi `Zenzy` thành `LocationService` thật; tách `UploadService`.
+- Bảng "thay đổi so với spec" cho báo cáo (xem mục đợt 1).
+
 ## 2026-11-15 (đợt 4): Chat sang MVVM
 
 ### Đã làm

@@ -10,6 +10,7 @@ import '../features/auth/data/auth_session.dart';
 import '../features/chat/data/chat_repository.dart';
 import '../features/chat/data/chat_session.dart';
 import '../features/events/data/event_repository.dart';
+import '../features/feed/data/post_repository.dart';
 import '../features/map/data/location_repository.dart';
 import '../features/map/data/map_repository.dart';
 import '../features/privacy/data/privacy_repository.dart';
