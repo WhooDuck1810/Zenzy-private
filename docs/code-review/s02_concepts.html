@@ -1,0 +1,82 @@
+<h1 id="khai-niem">2. Khái niệm nền (đọc trước khi đọc code)</h1>
+<p>Phần này giải thích các ý tưởng lặp lại khắp project. Hiểu 12 ý dưới đây là hiểu khoảng 80% code. Mỗi ý có một ví dụ nhỏ; ví dụ có nhãn <i>minh hoạ</i> là code mẫu rút gọn để dễ hiểu, không nằm nguyên văn trong repo.</p>
+
+<h2>2.1 Dependency Injection (NestJS tự "lắp" các lớp với nhau)</h2>
+<p>Trong <code>app.module.ts</code>, mọi service được khai báo trong danh sách <code>providers</code>. Khi một class cần service khác, chỉ cần ghi nó trong <code>constructor</code>; NestJS tự tạo và truyền vào.</p>
+<pre>
+// thật, trích từ chat.service.ts (rút gọn)
+@Injectable()
+export class ChatService {
+  constructor(private readonly db: Db,
+              private readonly access: AccessService,
+              private readonly realtime: RealtimeGateway) {}
+}
+</pre>
+<div class="ana"><b>Ví dụ đời thường.</b> Giống nhà bếp nhà hàng: đầu bếp (<code>ChatService</code>) chỉ ghi "tôi cần kho (<code>Db</code>), quản lý quyền (<code>AccessService</code>) và loa (<code>RealtimeGateway</code>)"; quản lý nhà hàng (NestJS) mang đủ đồ đến. Nhờ vậy khi test, ta thay "kho thật" bằng "kho giả" rất dễ.</div>
+
+<h2>2.2 Controller và Service: hai tầng, hai việc khác nhau</h2>
+<p><b>Controller</b> = lễ tân: nhận request, kiểm tra dữ liệu đầu vào, gọi service, trả kết quả. <b>Service</b> = nhân viên nghiệp vụ: áp dụng luật (tối đa 5 sự kiện, chặn bạn bè...) và nói chuyện với DB. Controller <u>không</u> được tự quyết định ai thấy gì.</p>
+<pre>
+// minh hoạ
+@Post('events')                       // controller: chỉ nhận và kiểm tra
+create(@CurrentUser() u, @Body() body) {
+  const dto = parse(zCreateEvent, body);   // zod: sai thì 400
+  return this.events.create(u, dto);       // giao cho service
+}
+</pre>
+
+<h2>2.3 Guard: "người gác cổng" chạy trước mọi route</h2>
+<p><code>AuthGuard</code> (trong <code>common/http.ts</code>) đọc header <code>Authorization: Bearer &lt;token&gt;</code>, kiểm tra chữ ký JWT, rồi <b>đọc lại tài khoản từ DB</b> trên mỗi request. Nhờ đọc lại, một tài khoản bị khoá hay xoá bị chặn ngay lập tức, không phải đợi token hết hạn. Route nào muốn công khai thì gắn <code>@Public()</code> (đăng ký, đăng nhập, health). <code>RateLimitGuard</code> chạy sau để đếm số lần gọi.</p>
+
+<h2>2.4 zod: kiểm tra dữ liệu vào ở biên hệ thống</h2>
+<p>Mọi body/query đều đi qua <code>parse(schema, data)</code>. Sai kiểu hoặc thiếu trường thì ném lỗi 400 <code>INVALID_INPUT</code> kèm tên trường. Ví dụ thật từ <code>events.controller.ts</code>: <code>title: z.string().trim().min(3).max(80)</code> chính là tiêu chí chấp nhận US-11 ("tiêu đề 3 đến 80 ký tự").</p>
+
+<h2>2.5 JWT + refresh token xoay vòng</h2>
+<ul>
+<li><b>Access token</b>: JWT ký HS256, sống <b>15 phút</b> (NFR-08). Mang <code>sub</code> (id người dùng) và <code>role</code>.</li>
+<li><b>Refresh token</b>: chuỗi ngẫu nhiên 48 byte, sống <b>30 ngày</b>, DB chỉ lưu <b>băm SHA-256</b> của nó. Mỗi refresh token <b>chỉ dùng được một lần</b>; dùng xong server cấp cặp mới (xoay vòng).</li>
+<li>Nếu một token <u>đã dùng</u> bị đưa ra lại sau hơn 10 giây, server coi như bị đánh cắp và <b>xoá cả "họ" token</b> (<code>family_id</code>) → cả kẻ trộm lẫn chủ đều phải đăng nhập lại.</li>
+</ul>
+<div class="ana"><b>Ví dụ đời thường.</b> Vé xem phim dùng một lần: đưa vé cũ, nhận vé mới. Nếu ai đó đưa lại vé đã dùng, rạp huỷ hết vé của cả hai người để an toàn.</div>
+
+<h2>2.6 Idempotency key: bấm hai lần không tạo hai bản</h2>
+<p>Khi mạng chập chờn, app có thể gửi lại cùng một thao tác. App sinh một UUID (<code>Api.newKey()</code>) và gửi trong header <code>Idempotency-Key</code>. Server (<code>IdempotencyService</code>) nhớ key đó: lần gửi lại trả về kết quả cũ thay vì tạo bản thứ hai (NFR-06). Trong app, key <b>giữ nguyên khi thử lại, đổi sau khi thành công</b> (xem <code>EventDetailViewModel.join()</code>).</p>
+<div class="ana"><b>Ví dụ đời thường.</b> Mã đơn hàng: bấm "Đặt hàng" hai lần nhưng cùng mã đơn thì cửa hàng chỉ giao một lần.</div>
+
+<h2>2.7 Giao dịch (transaction) khi phải đổi nhiều tài liệu cùng lúc</h2>
+<p><code>Db.tx(fn)</code> bọc <code>session.withTransaction</code>. Ví dụ duyệt yêu cầu tham gia sự kiện phải làm 3 việc cùng lúc: đổi trạng thái yêu cầu, tăng <code>approved_count</code> của sự kiện, thêm người đó vào phòng chat. Nếu bước nào hỏng (hết chỗ), toàn bộ bị huỷ. Giống chuyển khoản: trừ tiền người này và cộng tiền người kia phải cùng thành công hoặc cùng thất bại.</p>
+
+<h2>2.8 Index và TTL của MongoDB</h2>
+<ul>
+<li><b>Unique index</b> là "luật cứng" ở tầng DB: <code>(event_id, user_id)</code> duy nhất nên không thể có hai yêu cầu tham gia cho cùng một người; <code>(reporter_id, target_type, target_id)</code> duy nhất nên mỗi người báo cáo một mục một lần.</li>
+<li><b>2dsphere</b>: truy vấn "trong bán kính X mét quanh điểm này". Lưu ý GeoJSON là <b>[kinh độ, vĩ độ]</b> (ngược thói quen).</li>
+<li><b>TTL</b> (<code>expireAfterSeconds</code>): MongoDB tự xoá tài liệu cũ. <code>user_locations</code> có TTL 900 giây = 15 phút, nên không lưu lịch sử vị trí (BR-05). Việc dọn chạy khoảng 1 phút một lần, vì vậy server cũng tự bỏ qua vị trí quá 15 phút khi đọc.</li>
+</ul>
+
+<h2>2.9 Socket.IO: server chủ động đẩy dữ liệu</h2>
+<p>Kết nối WebSocket với <code>auth: {token}</code>. Mỗi người vào "phòng" <code>user:&lt;id&gt;</code> và phòng của các hội thoại họ tham gia. Server chỉ gửi sự kiện vào đúng phòng sau khi <code>AccessService</code> đã quyết định ai được nhận. Các sự kiện: <code>location:update</code>, <code>location:hide</code>, <code>event:created/updated</code>, <code>chat:message</code>, <code>notification:new</code>. Nếu socket đứt, app tự quay lại gọi REST theo chu kỳ (spec 4.2).</p>
+
+<h2>2.10 MVVM + Repository trong Flutter</h2>
+<table>
+<tr><th>Lớp</th><th>Việc</th><th>Quy tắc</th><th>Ví dụ trong code</th></tr>
+<tr><td>View</td><td>Vẽ giao diện, chuyển thao tác cho ViewModel</td><td>Không chứa luật nghiệp vụ</td><td><code>EventDetailPage</code></td></tr>
+<tr><td>ViewModel</td><td>Giữ trạng thái màn hình (loading/ready/failed) và logic trình bày</td><td>Là <code>ChangeNotifier</code>; không import widget; không gọi mạng trực tiếp</td><td><code>EventDetailViewModel</code></td></tr>
+<tr><td>Repository</td><td>Nguồn dữ liệu duy nhất của một miền; chọn mạng hay cache</td><td>Không biết UI</td><td><code>EventRepository</code></td></tr>
+<tr><td>Service</td><td>Việc cấp thấp: API, socket, GPS, kho token</td><td>—</td><td><code>Api</code>, <code>Realtime</code>, <code>TokenStore</code></td></tr>
+</table>
+<p>Phụ thuộc chỉ đi một chiều: View → ViewModel → Repository → Service. Nhờ vậy ViewModel test được bằng "Repository giả" mà không cần giao diện hay mạng (NFR-18).</p>
+<div class="ana"><b>Ví dụ đời thường.</b> Nhà hàng: <b>khách</b> (View) gọi món; <b>phục vụ</b> (ViewModel) ghi order và báo khách đang chờ; <b>thủ kho</b> (Repository) biết lấy nguyên liệu từ kho lạnh hay chợ; <b>xe tải</b> (Api) chở hàng. Phục vụ không tự đi chợ.</div>
+
+<h2>2.11 LoadVM: ba trạng thái của mọi danh sách</h2>
+<p><code>core/state/load_state.dart</code> định nghĩa <code>Loading</code>, <code>Ready(value, offline)</code>, <code>Failed(error)</code> và <code>LoadVM&lt;T&gt;</code>. View chỉ cần <code>switch (vm.state)</code> là vẽ được skeleton / dữ liệu / màn lỗi có nút thử lại. <code>reload(silent: true)</code> tải ngầm không nháy màn hình. Biến <code>_generation</code> chống "đua": nếu hai lần tải chồng nhau thì kết quả cũ bị bỏ.</p>
+<pre>
+// thật, event_detail_screen.dart
+child: switch (vm.state) {
+  Loading()             =&gt; const SkeletonList(rows: 3),
+  Failed(:final error)  =&gt; ErrorState(errorText(error), vm.reload),
+  Ready(:final value)   =&gt; _body(value),
+},
+</pre>
+
+<h2>2.12 Offline: cache file + hàng đợi</h2>
+<p><code>Api.getCached(key, path, parse)</code>: có mạng thì lấy dữ liệu mới và ghi ra file JSON; mất mạng (<code>OfflineException</code>) thì đọc bản đã lưu và đánh dấu <code>offline: true</code> để hiện banner. Chat có thêm hàng đợi: tin nhắn viết lúc offline được lưu vào file, thử gửi lại mỗi 10 giây và mỗi khi socket kết nối lại (<code>Zenzy.startSession</code>).</p>

@@ -1,0 +1,128 @@
+<h1 id="backend">3. Backend (zenzy_backend/src)</h1>
+<p>Khoảng 5.700 dòng TypeScript. Quy ước: mỗi module có <code>*.controller.ts</code> (cổng HTTP, rất mỏng) và <code>*.service.ts</code> (luật nghiệp vụ). Phần nền dùng chung nằm trong <code>core/</code> và <code>common/</code>.</p>
+
+<h2 id="be-khoi-dong">3.1 Khởi động và ghép module</h2>
+<table>
+<tr><th>File</th><th>Làm gì</th></tr>
+<tr><td><code>main.ts</code> (12 dòng)</td><td>Gọi <code>createApp()</code>, lắng nghe cổng <code>PORT</code>, in log "Zenzy API listening".</td></tr>
+<tr><td><code>bootstrap.ts</code></td><td><code>createApp()</code>: dùng chung cho production và test. Bật <code>helmet</code> (header bảo mật), CORS theo danh sách cho phép, tiền tố <code>/v1</code> (trừ <code>/health</code>), adapter Socket.IO, phục vụ file ảnh local (<code>/media/</code>) và trang admin (<code>/admin/</code>).</td></tr>
+<tr><td><code>app.module.ts</code></td><td>Danh sách controller và provider. Đăng ký 3 thứ toàn cục: <code>AuthGuard</code>, <code>RateLimitGuard</code> (<code>APP_GUARD</code>) và <code>AllExceptionsFilter</code> (<code>APP_FILTER</code>). Có <code>HealthController</code> (<code>GET /health</code> ping DB, cho giám sát uptime NFR-11).</td></tr>
+</table>
+
+<h2 id="be-common">3.2 common/http.ts: bộ đồ nghề của mọi route</h2>
+<table>
+<tr><th>Thành phần</th><th>Ý nghĩa</th></tr>
+<tr><td><code>ApiError</code>, <code>Err.*</code></td><td>Lỗi có <code>code</code> máy đọc được. <code>Err.forbidden('EMAIL_LOCKED', ...)</code> → 403. Các mã spec yêu cầu: 400, 401, 403, 404, 409, 422 (từ cấm), 429.</td></tr>
+<tr><td><code>AllExceptionsFilter</code></td><td>Mọi lỗi (kể cả bất ngờ) thành JSON <code>{code, message, timestamp}</code>. Lỗi lạ chỉ ghi log, không lộ stack ra ngoài.</td></tr>
+<tr><td><code>parse(schema, data)</code></td><td>zod → 400 <code>INVALID_INPUT</code> nếu sai.</td></tr>
+<tr><td><code>zId</code>, <code>oid()</code></td><td>Chuyển chuỗi 24 hex thành <code>ObjectId</code>; id sai dạng → 404 (không lộ "id này không hợp lệ").</td></tr>
+<tr><td><code>@Public()</code>, <code>@Roles()</code>, <code>@CurrentUser()</code></td><td>Decorator: mở route công khai, yêu cầu role, lấy user đã xác thực.</td></tr>
+<tr><td><code>verifyAccessToken</code></td><td>Kiểm tra JWT HS256, <code>typ === 'access'</code>.</td></tr>
+<tr><td><code>AuthGuard</code></td><td>Xem mục 2.3. Với route admin còn kiểm tra IP có đang bị chặn (đăng nhập admin sai) hay không.</td></tr>
+<tr><td><code>publicUser</code>, <code>sid</code>, <code>iso</code></td><td>Chuyển DB → JSON. <code>publicUser</code> chỉ trả id, username, tên hiển thị, ảnh. <b>Không bao giờ</b> trả email, ngày sinh, hash.</td></tr>
+<tr><td><code>encodeCursor/decodeCursor</code></td><td>Phân trang bằng "con trỏ" (base64 JSON). Dùng cho feed 20 bài/lần, tìm kiếm, thông báo.</td></tr>
+</table>
+
+<h2 id="be-core">3.3 core/: nền tảng dùng chung</h2>
+<table>
+<tr><th>File</th><th>Vai trò, ý chính</th></tr>
+<tr><td><code>config.ts</code></td><td><code>AppConfig</code>: đọc biến môi trường một lần (JWT secret, TTL token, SMTP, S3, giới hạn chống scrape, <code>RATE_LIMIT_SCALE</code>...). Chỗ duy nhất đọc <code>process.env</code>.</td></tr>
+<tr><td><code>types.ts</code></td><td>Kiểu dữ liệu của mọi collection (<code>UserDoc</code>, <code>EventDoc</code>, <code>ParticipantDoc</code>...) và hằng số luật: <code>LOCATION_TTL_SECONDS = 900</code>, <code>MAX_ACTIVE_EVENTS = 5</code>, <code>REPORTS_TO_HIDE = 3</code>, <code>PAGE_SIZE = 20</code>. Hàm <code>point(lat, lng)</code> tạo GeoJSON đúng thứ tự [lng, lat].</td></tr>
+<tr><td><code>db.ts</code></td><td><code>Db</code>: <b>nơi duy nhất giữ kết nối MongoDB</b> (NFR-15: không client nào nối thẳng DB). Khi khởi động gọi <code>ensureSchema</code>. <code>tx()</code> = giao dịch. <code>isDuplicateKey(e)</code> nhận ra lỗi unique (mã 11000).</td></tr>
+<tr><td><code>schema.ts</code></td><td>Định nghĩa 30 collection kèm index (unique, 2dsphere, TTL) và validation JSON-schema (trường bắt buộc, enum trạng thái). <code>ensureSchema</code> áp dụng theo kiểu idempotent mỗi lần khởi động.</td></tr>
+<tr><td><code>access.service.ts</code></td><td><b>Lớp phân quyền trung tâm</b> (NFR-09, NFR-15). Mọi câu hỏi "A có được thấy B không" đều qua đây (xem 3.4).</td></tr>
+<tr><td><code>abuse.service.ts</code></td><td>Chống thu thập dữ liệu hàng loạt: giới hạn tần suất theo tài khoản và IP (<code>@RateLimit</code>), phát hiện "nhảy tâm tìm kiếm" quá xa quá nhiều, xem hồ sơ người lạ quá 60 lần/giờ thì tạm khoá 60 phút và email admin. <code>RateLimitGuard</code> áp giới hạn mặc định + riêng của route.</td></tr>
+<tr><td><code>realtime.gateway.ts</code></td><td>Socket.IO: xác thực token lúc kết nối, cho vào phòng, <b>tự ngắt khi token hết hạn</b>, các hàm <code>emitToUser(s)</code>, <code>emitToConversation</code> (có danh sách loại trừ bị chặn).</td></tr>
+<tr><td><code>support.services.ts</code></td><td>4 dịch vụ nhỏ: <code>TextModeration</code> (BR-01 từ cấm → 422), <code>IdempotencyService</code>, <code>PushService</code> (FCM, chưa cấu hình thì bỏ qua), <code>NotificationsService.notify()</code> (lưu thông báo + đẩy socket + push nếu người dùng không tắt).</td></tr>
+<tr><td><code>media.service.ts</code></td><td>Tạo "vé" upload S3 (presigned POST, giới hạn dung lượng và loại file). <code>assertOwnMediaUrls</code> bắt URL ảnh phải thuộc kho ảnh của server (không cho nhét link ngoài). <code>deleteUserMedia</code> xoá ảnh khi xoá tài khoản (NFR-10). Chưa cấu hình S3 → 503 <code>UPLOADS_NOT_CONFIGURED</code>.</td></tr>
+<tr><td><code>mail.service.ts</code></td><td>Gửi email qua SMTP (nodemailer): mã đăng ký, mã quên mật khẩu, cảnh báo admin. SMTP rỗng ở môi trường dev thì trả mã về trong <code>dev_code</code> (để test).</td></tr>
+<tr><td><code>jobs.service.ts</code></td><td>Chạy mỗi 30 giây: kết thúc sự kiện quá giờ, kết thúc flash deal hết hạn, tắt chia sẻ vị trí hết thời hạn. Cờ <code>running</code> chống chạy chồng. Mọi truy vấn đọc cũng tự kiểm tra thời gian nên không phụ thuộc job.</td></tr>
+</table>
+
+<h2 id="be-access">3.4 AccessService: "ông chủ quyết định ai thấy gì"</h2>
+<p>Đây là file quan trọng nhất về <b>quyền riêng tư</b>. Hàm cốt lõi:</p>
+<table>
+<tr><th>Hàm</th><th>Trả lời câu hỏi</th></tr>
+<tr><td><code>sharingActive(u)</code></td><td>User đang thật sự chia sẻ không? (status ACTIVE, không Ghost Mode, đã bật chia sẻ, chưa quá thời hạn).</td></tr>
+<tr><td><code>locationViewerIds(user)</code></td><td><b>Ai</b> được thấy vị trí của user lúc này? Dùng <u>trước mỗi lần phát socket</u>. Lọc theo: bạn bè đã chấp nhận, đúng nhóm (bạn bè / bạn thân), không nằm trong <code>hidden_from</code>, không bị chặn.</td></tr>
+<tr><td><code>visibleFriendLocations(viewer)</code></td><td>Vị trí của <b>những bạn bè nào</b> viewer được thấy (dùng cho <code>GET /map/nearby</code>). Chỉ lấy vị trí mới hơn 15 phút.</td></tr>
+<tr><td><code>visibleEventFilter(viewer)</code></td><td>Bộ lọc MongoDB để chỉ lấy sự kiện viewer được xem (loại host đã chặn; sự kiện CLOSE_FRIENDS chỉ hiện cho bạn thân của host).</td></tr>
+<tr><td><code>canSeeEvent / canSeeShop / canSeePost</code></td><td>Kiểm tra từng đối tượng: ẩn, gỡ, chặn, chưa duyệt (BR-04) đều trả "không thấy"; chủ sở hữu và admin có ngoại lệ.</td></tr>
+<tr><td><code>pairOf(a, b)</code></td><td>Sắp xếp hai id theo thứ tự chữ để quan hệ bạn bè (A,B) và (B,A) là <b>một</b> tài liệu duy nhất.</td></tr>
+</table>
+<div class="ex"><b>Ví dụ minh hoạ.</b> An chia sẻ cho "bạn thân", Bình là bạn thường, Châu là bạn thân. Khi An gửi vị trí, <code>locationViewerIds(An)</code> chỉ trả [Châu]. Bình không nhận socket và cũng không thấy An trong <code>/map/nearby</code>. Khi An bật Ghost Mode, hàm trả [] và <code>updatePrivacy</code> phát <code>location:hide</code> cho những người trước đó còn thấy.</div>
+
+<h2 id="be-auth">3.5 auth/: đăng ký, đăng nhập, token</h2>
+<table>
+<tr><th>File / hàm</th><th>Ý nghĩa</th></tr>
+<tr><td><code>auth.controller.ts</code></td><td>Route công khai: <code>POST /auth/register</code> (bước 1), <code>/register/verify</code> (bước 2), <code>/register/resend</code>, <code>/login</code>, <code>/google</code>, <code>/refresh</code>, <code>/logout</code>, <code>/password/forgot</code>, <code>/password/reset</code>, <code>GET /auth/username-available</code>. Có <code>zUsername</code>: 3–30 ký tự <code>[a-z0-9_.]</code>.</td></tr>
+<tr><td><code>register</code></td><td>Bước 1: kiểm tra username và email chưa dùng, lưu băm mật khẩu vào <code>pending_signups</code>, gửi mã 6 số. <b>Chưa tạo tài khoản.</b> Giới hạn 5 lần đăng ký/IP/15 phút.</td></tr>
+<tr><td><code>verifySignup</code></td><td>Bước 2: đúng mã thì tạo tài khoản và đăng nhập. Sai 5 lần thì huỷ đăng ký đang chờ.</td></tr>
+<tr><td><code>login</code></td><td>So bcrypt (<b>luôn so</b> kể cả khi user không tồn tại, với <code>DUMMY_HASH</code>, để thời gian phản hồi không tiết lộ username có thật). Sai nhiều lần liên tiếp: khoá 1 phút (sau 5 lần), 5 phút (10), 10 phút (15); sau 20 lần phải dùng "quên mật khẩu". Chặn IP sau 30 lần sai trong 15 phút. Admin không đăng nhập qua đây.</td></tr>
+<tr><td><code>issueTokens</code> / <code>refresh</code> / <code>logout</code></td><td>Cấp, xoay vòng và thu hồi token (mục 2.5).</td></tr>
+<tr><td><code>googleSignIn</code></td><td>Xác minh ID token Google (lớp <code>GoogleVerifier</code>, test thay bằng bản giả). Lần đầu chưa có username thì trả 400 <code>PROFILE_REQUIRED</code>; app hỏi username + ngày sinh rồi gọi lại.</td></tr>
+<tr><td><code>changePassword</code>, <code>forgotPassword</code>, <code>resetPassword</code></td><td>Đổi mật khẩu thì đăng xuất mọi phiên khác. Quên mật khẩu gửi mã 6 số; sai quá 10 lần/ngày thì khoá chức năng.</td></tr>
+<tr><td><code>usernameAvailable</code></td><td>Trả <code>{available, suggestions}</code>; gợi ý tối đa 3 tên còn trống (thêm hậu tố số). App gọi khi gõ tên (debounce 450 ms).</td></tr>
+<tr><td><code>ageOn</code>, <code>needsGuardianConsent</code></td><td>Tính tuổi; dưới 16 mà chưa có đồng ý phụ huynh thì không được bật chia sẻ vị trí (NFR-20).</td></tr>
+<tr><td><code>selfUser</code></td><td>Chuyển user thành JSON của <b>chính mình</b> (có email, ngày sinh, không có hash).</td></tr>
+<tr><td><code>security.service.ts</code> / <code>security.controller.ts</code></td><td>Khu vực chống tấn công theo IP: đăng nhập admin (3 lần sai khoá IP 24 giờ + email cảnh báo), và <code>GET /internal/download-auth</code> (Caddy gọi để kiểm tra mật khẩu trang tải APK, sai 10 lần/24 giờ thì khoá IP).</td></tr>
+</table>
+<div class="ex"><b>Ví dụ: chuỗi khoá đăng nhập.</b> Gõ sai mật khẩu 5 lần → "thử lại sau 60 giây". Sai tiếp tới lần thứ 10 → 5 phút. Lần thứ 20 → bắt buộc "Quên mật khẩu". Đây là yêu cầu bổ sung ngoài spec (spec chỉ ghi 5 lần/15 phút), nên cần ghi trong bảng thay đổi.</div>
+
+<h2 id="be-users">3.6 users/ và friends/</h2>
+<table>
+<tr><th>Hàm</th><th>Ý nghĩa</th></tr>
+<tr><td><code>UsersService.me</code></td><td><code>GET /me</code>: hồ sơ của mình + cài đặt riêng tư + cài đặt thông báo.</td></tr>
+<tr><td><code>UsersService.updateProfile</code></td><td>Chỉ cho sửa tên hiển thị, avatar, bio. <b>Email bị khoá</b>: gửi email khác với hiện tại → 403 <code>EMAIL_LOCKED</code>.</td></tr>
+<tr><td><code>profile</code></td><td>Hồ sơ công khai của người khác: chỉ id, tên, bio, ảnh, số liệu, trạng thái kết bạn. Người đã chặn mình trông như "không tồn tại" (404). Có đếm lượt xem hồ sơ người lạ để chống scrape.</td></tr>
+<tr><td><code>search</code></td><td>Tìm theo username: phải gõ ≥ 3 ký tự, tối đa 10 kết quả, loại người chặn hai chiều; người tắt "cho tìm thấy" chỉ hiện khi gõ đúng toàn bộ username.</td></tr>
+<tr><td><code>deleteAccount</code></td><td>Xoá ngay dữ liệu cá nhân và ảnh (đáp ứng "72 giờ" của NFR-10). Cần mật khẩu hoặc Google id_token để xác nhận lại; chấp nhận trường rỗng/null (đã sửa lỗi 400).</td></tr>
+<tr><td><code>FriendsService.sendRequest / respond / remove</code></td><td>Kết bạn hai bước. Trùng yêu cầu → 409. Bị chặn → 403. Huỷ bạn thì hai bên tự ẩn vị trí nhau (<code>hideEachOther</code> phát <code>location:hide</code>).</td></tr>
+<tr><td><code>setClose</code></td><td>Đánh dấu "bạn thân" lưu trong <code>close_for</code> (mảng id những người đã đánh dấu), nên hai chiều độc lập.</td></tr>
+<tr><td><code>block / unblock / listBlocks</code></td><td>Chặn kết thúc tình bạn; bỏ chặn <b>không</b> khôi phục (US-05).</td></tr>
+</table>
+
+<h2 id="be-location">3.7 location/: Ghost Mode, chia sẻ, bản đồ</h2>
+<table>
+<tr><th>Hàm / route</th><th>Ý nghĩa</th></tr>
+<tr><td><code>PUT /me/privacy</code> → <code>updatePrivacy</code></td><td>Đổi Ghost Mode, bật/tắt chia sẻ, nhóm xem, giờ hết hạn, độ chính xác, danh sách ẩn. Tính <code>before</code> = ai xem được trước đó, <code>after</code> = ai xem được sau; phát <code>location:hide</code> cho <code>before − after</code>, phát vị trí mới cho <code>after − before</code>. Tắt chia sẻ thì <b>xoá</b> vị trí đã lưu (SEQ-02).</td></tr>
+<tr><td><code>PUT /me/location</code> → <code>updateLocation</code></td><td>Ghi đè một tài liệu duy nhất theo <code>_id = user_id</code> (BR-05, không có lịch sử). Nếu không chia sẻ → 409 <code>SHARING_OFF</code>. Tắt "chính xác" thì làm tròn ~1 km. Rồi phát socket chỉ cho <code>locationViewerIds</code>.</td></tr>
+<tr><td><code>GET /map/nearby</code></td><td><b>Một lệnh</b> trả cả bạn bè, sự kiện, cửa hàng (SEQ-01, NFR-01). Ba truy vấn chạy song song bằng <code>Promise.all</code>. Có <code>checkSearchCenter</code> chống nhảy tâm.</td></tr>
+<tr><td><code>GET /search</code></td><td>Tìm cửa hàng và sự kiện theo từ khoá, sắp theo khoảng cách bằng <code>$geoNear</code>, phân trang bằng cursor.</td></tr>
+<tr><td><code>stopExpiredSharing</code>, <code>expireTimeLimitedSharing</code></td><td>Hết thời hạn chia sẻ thì xử lý giống Ghost Mode (UC-23 bước 6).</td></tr>
+</table>
+
+<h2 id="be-events">3.8 events/: sự kiện và tham gia</h2>
+<table>
+<tr><th>Hàm</th><th>Ý nghĩa</th></tr>
+<tr><td><code>create</code></td><td>Kiểm tra giờ, từ cấm (BR-01 → 422). Trong một giao dịch: tăng bộ đếm ghi của host (để hai lần tạo đồng thời xung đột nhau), đếm sự kiện đang hoạt động, quá <code>5</code> thì 409 <code>EVENT_LIMIT</code> (BR-02), rồi tạo cả <b>phòng chat sự kiện</b> và sự kiện.</td></tr>
+<tr><td><code>requestJoin</code></td><td>Các điều kiện: không phải sự kiện của mình, host chưa chặn, sự kiện còn mở và chưa đầy, chưa có yêu cầu. Unique index (<code>event_id,user_id</code>) là hàng rào cuối cùng chống trùng. Gửi thông báo cho host. Người từng huỷ/rời được gửi lại; người bị từ chối hoặc kick thì không.</td></tr>
+<tr><td><code>decide</code></td><td>Chỉ host (BR-06, 403 nếu không phải). Giao dịch: đổi trạng thái yêu cầu → tăng <code>approved_count</code> chỉ khi còn chỗ (điều kiện trong chính câu <code>findOneAndUpdate</code> nên không bị đua) → đủ người thì <code>FULL</code> → thêm vào hội thoại.</td></tr>
+<tr><td><code>withdraw</code>, <code>kick</code>, <code>releaseSeat</code></td><td>Rời/huỷ yêu cầu/bị đuổi: trả chỗ, <code>FULL</code> thành <code>OPEN</code>, rút khỏi phòng chat.</td></tr>
+<tr><td><code>cancel</code>, <code>update</code>, <code>detail</code>, <code>participants</code>, <code>mine</code></td><td>Huỷ (thông báo thành viên), sửa (host), xem chi tiết (404 nếu không được thấy), danh sách (host thấy mọi trạng thái, người khác chỉ APPROVED), sự kiện của tôi.</td></tr>
+<tr><td><code>broadcast</code></td><td>Phát <code>event:created/updated</code> chỉ cho người đang online và <b>được phép thấy</b> sự kiện (<code>filterEventViewers</code>).</td></tr>
+<tr><td><code>endPastEvents</code></td><td>Do <code>JobsService</code> gọi: sự kiện quá giờ thành ENDED.</td></tr>
+</table>
+<div class="ex"><b>Ví dụ minh hoạ: hai người cùng tranh chỗ cuối.</b> Sự kiện tối đa 10, đã duyệt 9. Host bấm duyệt Lan và Mai gần như cùng lúc. Câu cập nhật có điều kiện <code>approved_count &lt; max_participants</code> chỉ thành công cho một người; người kia nhận 409 <code>EVENT_FULL</code> và giao dịch của họ bị huỷ nên trạng thái yêu cầu vẫn là PENDING. Không cần khoá thủ công nào.</div>
+
+<h2 id="be-shops">3.9 shops/, posts/, chat/, notifications/</h2>
+<table>
+<tr><th>Module</th><th>Hàm chính và luật</th></tr>
+<tr><td>shops</td><td><code>create</code> → cửa hàng luôn <b>PENDING</b> và vô hình với người khác (BR-04) tới khi admin duyệt; <code>update</code> bởi chủ (cửa hàng bị REJECTED sửa xong thì thành PENDING lại); <code>nearby</code> trả cửa hàng APPROVED trong bán kính kèm "huy hiệu deal"; deal: tạo phải sau khi shop APPROVED và <code>end &gt; start</code>, <code>endPastDeals</code> chuyển ENDED.</td></tr>
+<tr><td>posts</td><td>Feed 20 bài/lần theo cursor (<code>FOR_YOU</code>, <code>FOLLOWING</code> (= bạn bè đã chấp nhận, vì spec không có quan hệ "theo dõi"), <code>NEARBY</code>); tối đa 500 ký tự, 4 ảnh, từ cấm → 422; like/save là PUT/DELETE idempotent; bài ẩn và bài của người chặn mình không bao giờ xuất hiện; <code>present</code> tra tên và ảnh tác giả lúc đọc (không sao chép vào bài). Toạ độ bài làm tròn ~100 m với người không phải bạn.</td></tr>
+<tr><td>chat</td><td><code>create</code>: chat 1-1 cần là bạn bè và không chặn nhau; <code>send</code>: kiểm tra thành viên, lưu tin, cập nhật <code>last_message</code>, phát <code>chat:message</code> vào phòng (trừ người bị chặn), người không online nhận push (trừ khi tắt tiếng); <code>hide</code>: xoá khỏi danh sách của riêng mình, tin mới sẽ đưa lại. Phòng sự kiện đóng khi sự kiện bị ẩn/gỡ.</td></tr>
+<tr><td>notifications</td><td>Danh sách + đánh dấu đã đọc (<code>read-all</code>, từng cái), cài đặt bật/tắt từng loại, đăng ký/gỡ token FCM (<code>/me/device-tokens</code>).</td></tr>
+</table>
+
+<h2 id="be-moderation">3.10 moderation/: báo cáo và quản trị</h2>
+<table>
+<tr><th>Hàm</th><th>Ý nghĩa</th></tr>
+<tr><td><code>report</code> (<code>POST /reports</code>)</td><td>Chỉ báo cáo được thứ mình thấy, không báo cáo của mình. Unique index (<code>reporter_id,target_type,target_id</code>) nên báo lần hai trả <code>created: false</code> (200). Đủ <b>3 người</b> (<code>REPORTS_TO_HIDE</code>) thì bài/sự kiện tự ẩn (BR-03); cửa hàng và người dùng thì <b>không</b> tự ẩn (đã ghi trong nhật ký).</td></tr>
+<tr><td><code>queue</code>, <code>resolve</code></td><td>Hàng đợi admin sắp theo số báo cáo; <code>resolve</code> với DISMISS / REMOVE / REMOVE_WARN / REMOVE_SUSPEND chạy trong một giao dịch: cập nhật nội dung, đóng báo cáo, <b>ghi audit log</b>, rồi báo chủ nội dung (SEQ-05).</td></tr>
+<tr><td><code>shops</code>, <code>reviewShop</code></td><td>Danh sách chờ duyệt; duyệt (ghi <code>reviewed_by</code>) hoặc từ chối (bắt buộc lý do, thông báo chủ shop).</td></tr>
+<tr><td><code>users</code>, <code>setUserStatus</code></td><td>Tìm tài khoản kèm số báo cáo; khoá/mở khoá cần lý do, ghi audit, ngắt socket người bị khoá.</td></tr>
+</table>
+<p><b>Audit log</b> (<code>admin_audit_log</code>): chỉ có <code>insertOne</code> trong code, không có update/delete (BR-07). Spec còn nói có thể thắt chặt hơn bằng user DB chỉ có quyền insert (đánh dấu [verify]).</p>
+
+<h2 id="be-admin">3.11 Trang admin (admin/index.html + app.js)</h2>
+<p>Trang tĩnh viết bằng JS thuần (233 dòng), nằm ở <code>/admin/</code>. Đăng nhập qua <code>POST /admin/login</code>, token lưu trong <code>sessionStorage</code> (đóng tab là mất). Có các tab: hàng đợi báo cáo, duyệt cửa hàng, quản lý tài khoản. Mọi quyền thật nằm ở server (<code>@Roles('ADMIN')</code>); trang chỉ là giao diện. Tài khoản admin tạo bằng script <code>db-init.ts</code> với biến <code>ADMIN_USERNAME/ADMIN_PASSWORD</code>; mật khẩu chỉ lưu dạng băm.</p>
