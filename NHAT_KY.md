@@ -2,6 +2,72 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-11-21 (đợt 12): tổng kết ngày, việc đang dở và việc làm tiếp ngày 22/11
+
+### Hôm nay đã làm (21/11/2026)
+
+- Đối chiếu code với spec và tiêu chí chấm A02 (báo cáo miệng, không sửa code): xem danh sách thiếu và lệch trong mục
+  "Việc còn lại" bên dưới.
+- Seed 20 người dùng, 20 shop, 20 sự kiện quanh TP.HCM và đo thời gian phản hồi với 20 người cùng lúc (đợt 11).
+  Seed cả lên production (database `Zenzy` trên Atlas), commit `a57417b` và `ba29487`.
+- Đã push nhánh `duc` lên GitHub; GitHub Actions chạy xong, job `server` và `app` đều qua.
+- Kiểm tra bản web thật không đăng nhập (API 401, `/download/` cần mật khẩu, bundle web không chứa khoá hay mật khẩu) và
+  kiểm tra rò rỉ giữa hai người dùng trên server local (không lộ email, ngày sinh, vị trí người lạ, API admin chặn 403).
+
+### Đang làm dở: PDF review code để giải thích code cho thầy (thư mục `docs/code-review/`)
+
+Đã có:
+- `extract.py`: trích class và hàm kèm comment của 206 file (backend, Flutter, test, script) ra `symbols.json`
+  (file sinh ra, chạy lại `python docs/code-review/extract.py`; không commit). Kết quả: 1754 mục.
+- `s01_overview.html`: tổng quan, sơ đồ kiến trúc, công nghệ, cấu trúc thư mục, một request đi qua những đâu.
+- `s02_concepts.html`: 12 khái niệm nền, mỗi ý có ví dụ đời thường.
+- `s03_backend.html`: giải thích từng file và hàm backend (common, core, auth, users, friends, location, events, shops,
+  posts, chat, moderation, admin).
+- Công cụ xuất PDF: Edge có sẵn (`C:\Program Files (x86)\Microsoft\Edge\Application\msedge.exe`), dùng
+  `--headless --print-to-pdf`. Không có weasyprint hay reportlab.
+
+Chưa làm (làm tiếp theo thứ tự này):
+1. `s04_frontend.html`: `data/` (Api, session `Zenzy`, realtime, token_store, models), `core/state/load_state.dart`, từng
+   feature MVVM (auth, map, events, feed, chat, shops, friends, privacy, profile, notifications, report), `ui/`
+   (components, design, nav, i18n, shell, geo_map), `platform/`, `services/`. Đã đọc code các phần này, chỉ còn viết.
+2. `s05_flows.html`: luồng đầu-cuối: đăng ký 2 bước, đăng nhập và refresh token, mở bản đồ, Ghost Mode, tạo và tham gia
+   sự kiện (có giao dịch), chat (socket + hàng đợi offline), báo cáo và kiểm duyệt.
+3. `s06_tests_deploy.html`: test backend (13 file e2e), test Flutter (323 test), CI, deploy AWS, scripts, docs.
+4. `s07_qa.html`: khoảng 30 câu thầy có thể hỏi khi bảo vệ, kèm trả lời.
+5. `build_pdf.py`: ghép các phần, tạo bìa và mục lục, tạo phụ lục "toàn bộ file và hàm" từ `symbols.json`, rồi xuất PDF.
+6. Mở PDF, kiểm tra tiếng Việt, ngắt trang, sơ đồ; sửa nếu lỗi.
+- Ghi chú khi viết: ví dụ code mẫu rút gọn phải ghi nhãn "minh hoạ"; số collection là 30, không phải 28.
+
+### Việc còn lại cho dự án (tổng hợp từ nhật ký và `NEED_FIXING.md`, chưa làm)
+
+Tính năng thiếu so với spec:
+- Push FCM (UC-22, Must); lớp Service chưa tách (`LocationService`, `PermissionService`, `PushService`, `UploadService`);
+  cache offline bằng file JSON thay Hive/Isar và chưa cache ảnh; skeleton cho bản đồ và feed; thử lại tự động với backoff;
+  vị trí chạy nền; quyền thông báo và camera đúng thời điểm; chưa có thư mục iOS.
+- Bảng "thay đổi so với spec" chính thức cho báo cáo (Rule 1); test thủ công ánh xạ US-xx kèm báo cáo kết quả (2.5).
+
+Lỗi và rủi ro:
+- Đăng nhập và đăng ký bước 1 chậm khi 20 người cùng lúc (p95 khoảng 1,9 giây); nghi `bcryptjs`, thử đổi sang `bcrypt` hoặc
+  `argon2`.
+- Cảnh báo index `post_comments` trùng khoá khi khởi động server.
+- `PUT /me/guardian-consent` do chính người dùng tự xác nhận; khoá đăng nhập có thể bị lợi dụng; `GET /users/{id}` vẫn
+  đoán được id; BR-03 vẫn tự ẩn bài và sự kiện khi 3 báo cáo.
+
+Việc bạn cần tự làm:
+- MongoDB Atlas: xoá `0.0.0.0/0` nếu có, user chỉ `readWrite` trên đúng database.
+- Đổi mật khẩu Atlas và mật khẩu SMTP (đã xuất hiện trong cuộc trò chuyện), cập nhật SSM `/zenzy/prod/MONGODB_URI`, chạy lại
+  `deploy.ps1`. Đặt mật khẩu admin mạnh (`setup-admin.ps1`). Cân nhắc đổi Gmail SMTP sang SES hoặc Brevo khi người dùng tăng.
+- Dọn 20 tài khoản seed trên production khi không cần nữa: xoá user có email đuôi `@zenzy-loadtest.vn` cùng shop, sự kiện,
+  bài viết của họ (chưa có script dọn).
+
+Chưa kiểm chứng:
+- Bấm thử tay các màn sau refactor MVVM; upload ảnh đầu-cuối khi đã đăng nhập; xoá tài khoản Google thật; cài APK release
+  lên điện thoại; đo qua 4G, Atlas và EC2 thật; đo với giới hạn tốc độ thật.
+- Chưa xác nhận `deploy-site.ps1` (bản web và APK mới) đã chạy xong trong Terminal; cần kiểm tra bản web và `/download/`.
+- Chạy lại bộ kiểm tra rò rỉ dữ liệu trên production sau khi có một tài khoản thử đăng nhập được.
+
+Ghi chú: mục "Chưa deploy lên AWS" ở đợt 10 đã lỗi thời (backend đã deploy); CI đã chạy trên GitHub và qua.
+
 ## 2026-11-21 (đợt 11): seed dữ liệu thật quanh TP.HCM và đo thời gian phản hồi với 20 người dùng
 
 ### Môi trường (không đụng production)

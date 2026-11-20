@@ -1,0 +1,85 @@
+<h1 id="tong-quan">1. Tổng quan dự án Zenzy</h1>
+
+<p>Zenzy là ứng dụng di động (Flutter) cho người trẻ: <b>bản đồ bạn bè thời gian thực</b>, <b>chia sẻ vị trí có kiểm soát</b> (Ghost Mode, bạn thân, giới hạn thời gian), <b>sự kiện</b>, <b>bảng tin</b>, <b>chat</b> và <b>cửa hàng kèm flash deal</b>. Có thêm trang web quản trị (admin) để duyệt cửa hàng, xử lý báo cáo và khoá tài khoản.</p>
+
+<div class="ana"><b>Cách hình dung nhanh.</b> Zenzy giống một toà nhà có ba tầng. Tầng trên cùng là <b>app Flutter</b> (cái người dùng nhìn thấy). Tầng giữa là <b>API NestJS</b> (người gác cổng kiêm kế toán: kiểm tra bạn là ai, bạn được xem gì, luật có cho phép không). Tầng dưới là <b>MongoDB</b> (kho hồ sơ). App <u>không bao giờ</u> được vào kho trực tiếp; mọi thứ phải qua tầng giữa. Đây là nguyên tắc số một của spec: "quyền riêng tư luôn được thực thi ở server".</div>
+
+<h2 id="kien-truc">1.1 Kiến trúc tổng thể</h2>
+<div class="diagram">
+<svg viewBox="0 0 760 330" xmlns="http://www.w3.org/2000/svg" font-family="Inter,Arial,sans-serif" font-size="13">
+ <rect x="10" y="20" width="200" height="170" rx="12" fill="#EAE8F8" stroke="#7C66DC"/>
+ <text x="110" y="45" text-anchor="middle" font-weight="700">App Flutter (Android / Web)</text>
+ <rect x="25" y="60" width="170" height="30" rx="6" fill="#fff" stroke="#7C66DC"/><text x="110" y="80" text-anchor="middle">View (màn hình)</text>
+ <rect x="25" y="97" width="170" height="30" rx="6" fill="#fff" stroke="#7C66DC"/><text x="110" y="117" text-anchor="middle">ViewModel (trạng thái)</text>
+ <rect x="25" y="134" width="170" height="30" rx="6" fill="#fff" stroke="#7C66DC"/><text x="110" y="154" text-anchor="middle">Repository → Api (Dio)</text>
+ <rect x="280" y="20" width="230" height="250" rx="12" fill="#FFECEC" stroke="#FF5C5C"/>
+ <text x="395" y="45" text-anchor="middle" font-weight="700">API NestJS (Node.js, TypeScript)</text>
+ <rect x="295" y="58" width="200" height="28" rx="6" fill="#fff" stroke="#FF5C5C"/><text x="395" y="77" text-anchor="middle">AuthGuard + RateLimitGuard</text>
+ <rect x="295" y="92" width="200" height="28" rx="6" fill="#fff" stroke="#FF5C5C"/><text x="395" y="111" text-anchor="middle">Controller (zod kiểm tra input)</text>
+ <rect x="295" y="126" width="200" height="28" rx="6" fill="#fff" stroke="#FF5C5C"/><text x="395" y="145" text-anchor="middle">Service (luật nghiệp vụ)</text>
+ <rect x="295" y="160" width="200" height="28" rx="6" fill="#fff" stroke="#FF5C5C"/><text x="395" y="179" text-anchor="middle">AccessService (ai thấy gì)</text>
+ <rect x="295" y="194" width="200" height="28" rx="6" fill="#fff" stroke="#FF5C5C"/><text x="395" y="213" text-anchor="middle">RealtimeGateway (Socket.IO)</text>
+ <rect x="295" y="228" width="200" height="28" rx="6" fill="#fff" stroke="#FF5C5C"/><text x="395" y="247" text-anchor="middle">Db (kết nối MongoDB duy nhất)</text>
+ <rect x="580" y="20" width="170" height="70" rx="12" fill="#E4F1EA" stroke="#1F9D55"/><text x="665" y="50" text-anchor="middle" font-weight="700">MongoDB Atlas</text><text x="665" y="70" text-anchor="middle">30 collection</text>
+ <rect x="580" y="110" width="170" height="55" rx="12" fill="#F8F9FC" stroke="#6B7085"/><text x="665" y="133" text-anchor="middle" font-weight="700">AWS S3</text><text x="665" y="152" text-anchor="middle">ảnh (upload có chữ ký)</text>
+ <rect x="580" y="185" width="170" height="55" rx="12" fill="#F8F9FC" stroke="#6B7085"/><text x="665" y="208" text-anchor="middle" font-weight="700">Gmail SMTP</text><text x="665" y="227" text-anchor="middle">mã 6 số qua email</text>
+ <rect x="580" y="260" width="170" height="55" rx="12" fill="#F8F9FC" stroke="#6B7085"/><text x="665" y="283" text-anchor="middle" font-weight="700">Google OAuth</text><text x="665" y="302" text-anchor="middle">xác minh ID token</text>
+ <rect x="10" y="215" width="200" height="100" rx="12" fill="#F8F9FC" stroke="#6B7085"/><text x="110" y="240" text-anchor="middle" font-weight="700">Trang admin (web JS)</text><text x="110" y="262" text-anchor="middle">gọi cùng API với</text><text x="110" y="280" text-anchor="middle">token role ADMIN</text>
+ <path d="M210 105 H280" stroke="#1A1B2F" stroke-width="2" marker-end="url(#a)"/><text x="245" y="97" text-anchor="middle" font-size="11">HTTPS + JWT</text>
+ <path d="M210 135 H280" stroke="#7C66DC" stroke-width="2" stroke-dasharray="5 4" marker-end="url(#a)"/><text x="245" y="152" text-anchor="middle" font-size="11">Socket.IO</text>
+ <path d="M510 55 H580" stroke="#1A1B2F" stroke-width="2" marker-end="url(#a)"/>
+ <path d="M510 135 H580" stroke="#1A1B2F" stroke-width="2" marker-end="url(#a)"/>
+ <path d="M510 205 H580" stroke="#1A1B2F" stroke-width="2" marker-end="url(#a)"/>
+ <path d="M510 270 H580" stroke="#1A1B2F" stroke-width="2" marker-end="url(#a)"/>
+ <path d="M210 260 C245 260 245 230 280 230" stroke="#1A1B2F" stroke-width="2" fill="none" marker-end="url(#a)"/>
+ <defs><marker id="a" markerWidth="8" markerHeight="8" refX="7" refY="4" orient="auto"><path d="M0 0 L8 4 L0 8 z" fill="#1A1B2F"/></marker></defs>
+</svg>
+</div>
+
+<h2 id="cong-nghe">1.2 Công nghệ và lý do chọn</h2>
+<table>
+<tr><th>Lớp</th><th>Công nghệ</th><th>Vì sao</th></tr>
+<tr><td>App</td><td>Flutter + Dart, <code>ChangeNotifier</code>, <code>dio</code>, <code>socket_io_client</code>, <code>maplibre_gl</code>, <code>geolocator</code>, <code>flutter_secure_storage</code></td><td>Một codebase cho Android và web. Không dùng thư viện state ngoài (Provider/Bloc) để MVVM thật đơn giản, dễ giải thích và dễ test.</td></tr>
+<tr><td>API</td><td>NestJS 11, TypeScript, <code>zod</code>, <code>jsonwebtoken</code>, <code>bcryptjs</code>, <code>socket.io</code>, <code>helmet</code></td><td>NestJS chia module rõ ràng, có Guard/Filter dựng sẵn. TypeScript cho kiểu dữ liệu chặt. zod kiểm tra input từng route.</td></tr>
+<tr><td>DB</td><td>MongoDB (replica set), index 2dsphere, TTL, unique, JSON-schema validation</td><td>Truy vấn "trong bán kính 5 km" bằng <code>2dsphere</code>; vị trí tự hết hạn bằng TTL; unique index chặn trùng yêu cầu, trùng báo cáo. Giao dịch nhiều tài liệu cần replica set (Atlas có sẵn).</td></tr>
+<tr><td>Ảnh</td><td>S3 + presigned POST</td><td>App tải ảnh thẳng lên S3 bằng "vé" ký sẵn; MongoDB chỉ lưu URL.</td></tr>
+<tr><td>Triển khai</td><td>Docker, AWS CloudFormation (EC2, ECR, S3, SSM), Caddy (HTTPS tự động), GitHub Actions</td><td>Một máy EC2 nhỏ đủ cho khoảng 50 người dùng đồng thời (NFR-12).</td></tr>
+</table>
+
+<h2 id="cau-truc">1.3 Cấu trúc thư mục (repo)</h2>
+<pre>
+Zenzycopy/
+├─ zenzy_backend/            ← API NestJS
+│  ├─ src/
+│  │  ├─ main.ts, bootstrap.ts, app.module.ts   ← khởi động, ghép module
+│  │  ├─ common/http.ts      ← lỗi chuẩn, guard đăng nhập, zod helper, phân trang
+│  │  ├─ core/               ← nền tảng dùng chung (db, schema, access, abuse, realtime, media, mail...)
+│  │  ├─ auth/ users/ friends/ location/ events/ shops/ posts/ chat/ notifications/ moderation/
+│  │  └─ (mỗi module: *.controller.ts = cổng HTTP, *.service.ts = luật nghiệp vụ)
+│  ├─ admin/                 ← trang quản trị (HTML + JS thuần)
+│  ├─ test/                  ← test end-to-end (Jest + Mongo trong bộ nhớ)
+│  ├─ scripts/               ← db-init, seed-demo, loadtest, sinh Postman
+│  ├─ deploy/                ← CloudFormation, script deploy, Caddyfile, trang tải APK
+│  └─ docs/                  ← openapi.yaml, API.md, Postman, hướng dẫn AWS
+├─ zenzy_frontend/
+│  ├─ lib/
+│  │  ├─ main.dart, app.dart ← khởi động app
+│  │  ├─ core/               ← LoadVM (loading/ready/failed), env, validators
+│  │  ├─ data/               ← Api, session (Zenzy), realtime, models, token_store
+│  │  ├─ features/<tên>/     ← view/ + viewmodel/ + data/ (feature-first MVVM)
+│  │  ├─ ui/                 ← thiết kế dùng chung: components, design, nav, i18n
+│  │  ├─ platform/ services/ models/
+│  └─ test/                  ← unit test ViewModel + Repository
+├─ .github/workflows/ci.yml  ← CI: lint + test mỗi lần push
+├─ NHAT_KY.md                ← nhật ký thay đổi so với spec (Rule 1)
+└─ Zenzy_Specification (4).pdf
+</pre>
+
+<h2 id="mot-request">1.4 Một request đi qua những đâu (bản đồ tư duy)</h2>
+<ol>
+<li><b>View</b> (màn hình) chỉ vẽ và báo "người dùng bấm gì" cho <b>ViewModel</b>.</li>
+<li><b>ViewModel</b> giữ trạng thái (đang tải / có dữ liệu / lỗi) và gọi <b>Repository</b>.</li>
+<li><b>Repository</b> gọi <code>Api</code> (Dio) → HTTP có <code>Authorization: Bearer ...</code>.</li>
+<li>Server: <b>AuthGuard</b> kiểm tra token → <b>RateLimitGuard</b> đếm tần suất → <b>Controller</b> kiểm tra input bằng zod → <b>Service</b> làm nghiệp vụ, hỏi <b>AccessService</b> "người này có được thấy không" → ghi <b>MongoDB</b> → (nếu cần) <b>RealtimeGateway</b> đẩy sự kiện cho đúng người.</li>
+<li>Lỗi bất kỳ đều đi qua <b>AllExceptionsFilter</b> và ra dạng <code>{code, message, timestamp}</code>.</li>
+</ol>
