@@ -2,6 +2,89 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-11-21 (đợt 11): seed dữ liệu thật quanh TP.HCM và đo thời gian phản hồi với 20 người dùng
+
+### Môi trường (không đụng production)
+
+- Chạy server local (`PORT=3100`) với MongoDB replica set trong Docker (`docker-compose.dev.yml`), database riêng
+  `zenzy_loadtest`. Không gọi tới `zenzy.dpdns.org` hay Atlas; script từ chối chạy nếu địa chỉ là server đã deploy.
+- Server chạy với `SMTP_HOST` rỗng (mã đăng ký trả về `dev_code`, không gửi email thật) và `RATE_LIMIT_SCALE=1000`,
+  `GEO_JUMPS_PER_HOUR=100000`, `SIGNUP_IP_LIMIT=100000`, vì 20 người dùng ảo cùng một địa chỉ IP sẽ chạm giới hạn
+  chống scrape. `BCRYPT_ROUNDS` giữ mặc định 10 như production.
+- Đo qua HTTP và Socket.IO thật (Node `fetch` và `socket.io-client`), không gọi thẳng vào service.
+
+### Dữ liệu seed (`zenzy_backend/scripts/loadtest.ts`, lệnh `npm run loadtest -- seed`)
+
+- **20 người dùng** tên Việt thật (ví dụ `nguyen.minhanh`, `tran.baongoc`, `le.hoangnam`), có tên hiển thị, bio và ngày
+  sinh khác nhau, mật khẩu chung nằm trong script. Mỗi người kết bạn với 3 người khác (60 quan hệ), vài người là bạn
+  thân, tất cả bật chia sẻ vị trí và rải quanh trung tâm Quận 1.
+- **20 shop** tạo qua API rồi duyệt trong database (không có API tạo admin): tên quán tự đặt (không dùng thương hiệu
+  thật), địa chỉ là đường và quận có thật ở TP.HCM (Nguyễn Huệ, Pasteur, Vĩnh Khánh, Thảo Điền, Phú Mỹ Hưng...),
+  giờ mở cửa, menu 3 món có giá thật, 6 shop có flash deal đang chạy.
+- **20 sự kiện** ở công viên, thư viện, trường, sân thể thao có thật (Tao Đàn, Bến Bạch Đằng, Thủ Thiêm, Nhà thi đấu Phú
+  Thọ, ĐH Bách Khoa...), đủ 4 loại EVENT/SPORTS/STUDY/OTHER, giờ bắt đầu và giới hạn người khác nhau; 40 yêu cầu tham gia,
+  20 đã được duyệt. Thêm 20 bài viết trên feed.
+- Seed chạy lại được (đăng nhập thay vì tạo lại nếu username đã có). Mất khoảng 16 giây.
+
+### Kết quả đo (20 người dùng cùng lúc, 5 vòng, 1 database local)
+
+Bảng dưới là lần chạy cuối của `npm run loadtest -- bench`; đơn vị mili giây.
+
+| Kịch bản | p50 | p95 | Ngưỡng spec |
+|---|---|---|---|
+| Mở app `GET /me` | 86 | 174 | NFR-02 < 500 |
+| Bản đồ `GET /map/nearby` 5 km (bạn bè + sự kiện + shop) | 273 | 340 | NFR-01, NFR-02 |
+| Bản đồ 15 km | 287 | 317 | NFR-02 |
+| Gửi vị trí `PUT /me/location` | 120 | 144 | NFR-02 |
+| Feed 20 bài đầu | 160 | 243 | NFR-21 < 2 s |
+| Danh sách sự kiện / chi tiết | 174 / 97 | 261 / 130 | NFR-02 |
+| Xin tham gia sự kiện / huỷ yêu cầu | 137 / 98 | 178 / 109 | NFR-02 |
+| Tạo shop (20 cùng lúc) / tạo sự kiện | 99 / 145 | 102 / 165 | NFR-02 |
+| Tìm shop / sự kiện / người dùng | 138 / 172 / 136 | 169 / 200 / 160 | NFR-02 |
+| Chat gửi tin (HTTP) | 97 | 120 | NFR-02 |
+| Chat tin tới người nhận qua socket | 96 | 119 | NFR-03 < 2 s |
+| Vị trí bạn bè tới qua socket | 113 | 126 | NFR-04 < 5 s |
+| Tạo tài khoản mới, bước 2 (xác minh) | 149 | 164 | NFR-02 |
+| **Đăng nhập, 20 người cùng lúc** | **1897** | **1899** | NFR-02 (vượt) |
+| **Tạo tài khoản mới, bước 1, 20 người cùng lúc** | **1866** | **1888** | NFR-02 (vượt) |
+
+- Không có lỗi 5xx nào. Lần chạy đầu có 7 phản hồi 400 `OWN_EVENT`, đó là luật đúng (không xin vào sự kiện của chính
+  mình); đã đưa vào danh sách kết quả chấp nhận được của script.
+- **Chạy tự nhiên (`npm run loadtest -- soak`)**: 20 người dùng, 90 giây, thao tác ngẫu nhiên có nghỉ 0,5 đến 2,5 giây
+  (bản đồ, gửi vị trí, feed, tìm kiếm, sự kiện, bạn bè, thông báo, hội thoại): 1166 request, 0 lỗi, p95 lớn nhất là
+  bản đồ 108 ms, các thao tác khác dưới 105 ms.
+
+### Phát hiện
+
+1. **Đăng nhập và đăng ký chậm khi nhiều người cùng lúc.** Một lần đăng nhập đơn lẻ mất khoảng 107 ms, nhưng 20 lần
+   cùng lúc cho p95 gần 1,9 giây. Nguyên nhân khả dĩ: dùng `bcryptjs` (JavaScript thuần) với cost 10, mỗi lần băm chiếm
+   luồng chính của Node nên các request khác cũng bị chờ. Chưa sửa vì bạn chỉ yêu cầu đo; cách sửa nhỏ là đổi sang gói
+   `bcrypt` (chạy trên thread pool) hoặc `argon2`. Trong thực tế hiếm khi 20 người đăng nhập cùng một giây, nhưng đây là
+   điểm duy nhất vượt NFR-02.
+2. **Bản đồ** là endpoint chậm nhất khi nhiều người cùng bấm (p95 340 ms ở 20 người, 37 ms khi một người). Với 20 shop
+   và 20 sự kiện chưa thấy lag; vẫn trong ngưỡng 500 ms, nhưng chỉ còn dư khoảng 160 ms.
+3. Khi khởi động server có cảnh báo `post_comments: 2 index(es) already exist with other options` ở database mới,
+   nghĩa là `schema.ts` khai báo hai index trùng khoá nhưng khác tuỳ chọn. Không gây lỗi, nên chưa sửa.
+
+### Hoạt ảnh và trạng thái loading trong app (đọc code, chưa đo trên máy thật)
+
+- Có đủ ba trạng thái Loading, Ready, Failed trong `core/state/load_state.dart`, có banner offline và nút thử lại
+  (`OfflineAware`). Đã dùng ở các màn hình danh sách.
+- Spec 3.3 yêu cầu **skeleton** cho bản đồ và feed. Hiện có `SkeletonList` ở chi tiết bài viết, các chỗ khác dùng vòng
+  quay `Spinner`; bản đồ chỉ hiện thẻ "Loading nearby…". Chưa đạt đúng chữ của spec.
+- Hoạt ảnh ít: chuyển trang 120 đến 160 ms, camera bản đồ 600 ms, vài hiệu ứng 200 ms. Không có thành phần nào dài
+  quá 600 ms nên không gây cảm giác chậm.
+- Chưa có tự động thử lại với backoff luỹ thừa (spec 3.2); app chỉ có timeout kết nối 10 giây, nhận 20 giây và nút thử
+  lại thủ công.
+
+### Chưa làm hoặc chưa kiểm chứng
+
+- Chưa đo trên điện thoại thật qua 4G (NFR-01 đòi bản đồ tương tác trong 3 giây ở p95); số trên chỉ là thời gian phía
+  server trong mạng local.
+- Chưa đo với MongoDB Atlas và EC2 thật, nơi độ trễ mạng cao hơn; cần chạy cùng kịch bản có kiểm soát nếu muốn số
+  cho báo cáo.
+- 20 người dùng cùng một IP nên giới hạn tốc độ đã bị nới; giới hạn thật chưa được đo trong lần này.
+
 ## 2026-11-15 (đợt 8): deploy AWS và sửa upload ảnh trên bản web
 
 ### Đã làm

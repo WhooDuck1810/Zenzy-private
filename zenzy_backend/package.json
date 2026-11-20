@@ -17,6 +17,7 @@
     "db:init": "node --env-file-if-exists=.env -r ts-node/register scripts/db-init.ts",
     "docs": "node -r ts-node/register scripts/docs-server.ts",
     "docs:postman": "node -r ts-node/register scripts/postman.ts",
+    "loadtest": "node --env-file-if-exists=.env -r ts-node/register scripts/loadtest.ts",
     "seed:demo": "node --env-file-if-exists=.env -r ts-node/register scripts/seed-demo.ts"
   },
   "dependencies": {
