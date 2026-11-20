@@ -6,3 +6,4 @@ coverage/
 !.env.example
 *.log
 media-local/
+loadtest-*.json
