@@ -77,6 +77,18 @@ Bảng dưới là lần chạy cuối của `npm run loadtest -- bench`; đơn 
 - Chưa có tự động thử lại với backoff luỹ thừa (spec 3.2); app chỉ có timeout kết nối 10 giây, nhận 20 giây và nút thử
   lại thủ công.
 
+### Seed lên production (theo yêu cầu, 21/11/2026)
+
+- Production dùng database `Zenzy` trên Atlas (xác nhận bằng cách so tên người dùng với `GET /auth/username-available` của
+  `zenzy.dpdns.org`). Production gửi email thật nên không lấy được mã đăng ký; vì vậy chạy một server tạm trên máy
+  (`SMTP_HOST` rỗng, `JOBS_ENABLED=false`) trỏ vào database này, rồi chạy `npm run loadtest -- seed` qua API thật. Server
+  tạm đã tắt sau khi seed.
+- Kết quả trong `Zenzy`: người dùng 13 lên 33, shop 3 lên 23, sự kiện 2 lên 22, flash deal 6, bài viết 24. Đăng nhập thử
+  trên production bằng một tài khoản seed trả 200.
+- Script đã sửa để chỉ duyệt đúng 20 shop của seed (trước đó duyệt mọi shop PENDING, sẽ động tới shop thật).
+- Tài khoản seed có email `<username>@zenzy-loadtest.vn` và mật khẩu chung nằm trong `scripts/loadtest.ts`. Muốn dọn
+  thì xoá các user có email đuôi `@zenzy-loadtest.vn` cùng shop, sự kiện, bài viết của họ (chưa có script dọn).
+
 ### Chưa làm hoặc chưa kiểm chứng
 
 - Chưa đo trên điện thoại thật qua 4G (NFR-01 đòi bản đồ tương tác trong 3 giây ở p95); số trên chỉ là thời gian phía

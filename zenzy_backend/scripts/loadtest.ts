@@ -185,7 +185,7 @@ async function seed(): Promise<void> {
   const mongo = new MongoClient(MONGO_URI);
   await mongo.connect();
   const db = mongo.db(MONGO_DB);
-  await db.collection('shops').updateMany({ status: 'PENDING' }, { $set: { status: 'APPROVED' } });
+  await db.collection('shops').updateMany({ status: 'PENDING', name: { $in: SHOPS.map((x) => x.name) } }, { $set: { status: 'APPROVED' } });
   console.log('20 shops approved');
   const shopRows = await db.collection('shops').find({}).toArray();
   for (const sh of SHOPS.filter((s) => s.deal)) {
