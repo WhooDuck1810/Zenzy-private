@@ -1,0 +1,60 @@
+<h1 id="test-deploy">6. Test, CI, deploy, script và tài liệu</h1>
+
+<h2 id="test-be">6.1 Test backend (zenzy_backend/test)</h2>
+<p>Dùng <b>Jest</b> + <b>supertest</b> + <b>mongodb-memory-server</b> (MongoDB replica set chạy trong bộ nhớ, tự bật khi chạy test, nên không cần cài Mongo). Mỗi file test dựng <b>toàn bộ ứng dụng thật</b> trên một cổng ngẫu nhiên với database tên ngẫu nhiên (<code>zenzy_test_xxxx</code>), rồi gọi API qua HTTP như app thật. Đây là test end-to-end của phía server (khoảng 75 test). Cấu hình trong <code>helpers.ts</code>: <code>BCRYPT_ROUNDS=4</code> cho nhanh, <code>RATE_LIMIT_SCALE=1000</code> để test không dính giới hạn, Google verifier được thay bằng bản giả.</p>
+<table>
+<tr><th>File</th><th>Kiểm tra gì</th></tr>
+<tr><td><code>helpers.ts</code>, <code>global-setup/teardown.ts</code></td><td>Dựng app, tạo user (<code>registerUser</code>, <code>signUp</code> hai bước), socket client, dọn DB. Không phải test.</td></tr>
+<tr><td><code>auth.e2e-spec.ts</code></td><td>Đăng ký hai bước, 5 mã sai thì huỷ đăng ký, khoá tài khoản sau 5/10/15 lần sai và bắt đặt lại sau 20, refresh xoay vòng và thu hồi khi token đã dùng bị đưa lại, đăng nhập admin (3 lần sai khoá IP), mật khẩu trang tải (10 lần sai), Google, đổi mật khẩu và hồ sơ, tài khoản bị khoá, xoá tài khoản (NFR-10), quên mật khẩu, <b>email bị khoá</b>, <b>kiểm tra username trống kèm gợi ý</b>, giới hạn mã đặt lại sai theo ngày, từ chối link ảnh lạ.</td></tr>
+<tr><td><code>map.e2e-spec.ts</code></td><td>Chưa đồng ý chia sẻ thì gửi vị trí bị từ chối, chỉ bạn bè thấy kèm <code>updated_at</code> và nhận cập nhật trực tiếp, chỉ giữ một tài liệu vị trí mỗi người, bỏ qua vị trí quá 15 phút, Ghost Mode xoá vị trí và phát <code>location:hide</code>, nhóm bạn thân, hết hạn chia sẻ tự dừng, chặn một chiều cũng mất khỏi bản đồ, dưới 16 tuổi cần phụ huynh, bán kính chỉ trả shop và sự kiện trong vùng (đúng thứ tự lng/lat), socket tự đóng khi token hết hạn.</td></tr>
+<tr><td><code>events.e2e-spec.ts</code></td><td>Tiêu đề 3–80 và khoảng thời gian, từ cấm 422 không lưu gì, idempotency key không tạo trùng, sự kiện thứ sáu bị 409 <code>EVENT_LIMIT</code>, xin tham gia → host được báo, trùng bị từ chối, chỉ host duyệt, đầy thì FULL, người bị host chặn không vào được, sự kiện bạn thân vô hình với người khác, sự kiện đã kết thúc không còn trong danh sách.</td></tr>
+<tr><td><code>social.e2e-spec.ts</code></td><td>Lời mời kết bạn (trùng bị từ chối, chỉ người nhận trả lời, cờ bạn thân), chat 1-1 cần là bạn và tin đến qua socket, gửi tin idempotent, feed 20 bài/trang theo cursor, từ cấm, tác giả bị chặn, cài đặt thông báo và đánh dấu đã đọc, socket từ chối kết nối không token, upload trả 503 khi chưa cấu hình S3.</td></tr>
+<tr><td><code>moderation.e2e-spec.ts</code></td><td>Mỗi người một báo cáo mỗi mục, không báo cáo của mình, 3 người khác nhau thì ẩn; admin 403 với người thường; hàng đợi sắp theo số báo cáo, REMOVE chạy một giao dịch kèm audit, admin đầu tiên thắng; DISMISS khôi phục nội dung; REMOVE_SUSPEND khoá chủ; shop PENDING vô hình, deal cần APPROVED; báo cáo không tự ẩn shop; không có API sửa hoặc xoá audit (BR-07).</td></tr>
+<tr><td><code>abuse.e2e-spec.ts</code></td><td>Chống scrape: tìm người ≥ 3 ký tự, tối đa 10 kết quả, không trả bio; lần tìm thứ 31 trong giờ → 429; toạ độ bài viết làm tròn ~100 m với người không phải bạn; nhảy tâm tìm kiếm quá xa → <code>LOCATION_JUMP</code>; xem quá nhiều hồ sơ người lạ thì tạm dừng.</td></tr>
+<tr><td><code>extras.e2e-spec.ts</code>, <code>coverage.e2e-spec.ts</code></td><td>Số bạn bè/sự kiện/bài trong hồ sơ, <code>GET /me/events</code>, quy tắc hiển thị feed của từng bài, giờ mở cửa và ảnh bìa của shop, upload local (chữ ký sai bị từ chối), trang admin được phục vụ. <code>coverage</code> bổ sung: tắt tiếng/ẩn hội thoại, huỷ bạn, danh sách chặn, cài đặt thông báo, bỏ like/lưu, bình luận, danh sách deal theo trạng thái.</td></tr>
+<tr><td><code>openapi.e2e-spec.ts</code></td><td>Danh sách route của server phải bằng đúng danh sách trong <code>openapi.yaml</code>; mỗi thao tác có summary, tag và responses, mọi <code>$ref</code> phân giải được; route công khai trong tài liệu phải là route chạy được không cần token.</td></tr>
+<tr><td><code>postman.e2e-spec.ts</code></td><td>Bộ Postman đã commit đúng bằng thứ script sinh ra, có đúng một request cho mỗi thao tác của <code>openapi.yaml</code>, và chạy từ trên xuống như Postman Runner (token và id truyền qua các request, body hợp lệ).</td></tr>
+</table>
+
+<h2 id="test-fe">6.2 Test Flutter (zenzy_frontend/test)</h2>
+<p>323 test unit cho <b>ViewModel</b> và <b>Repository</b> (đúng NFR-18). Không dựng giao diện, không có mạng: <code>test/support/fake_api.dart</code> là <code>Api</code> giả ghi lại request và trả dữ liệu dựng sẵn; mỗi feature có <code>fakes.dart</code> (ví dụ <code>FakeAuthRepository</code>, <code>FakeMapRepository</code>). Dùng <code>fake_async</code> để điều khiển thời gian (debounce 450 ms, đếm ngược gửi lại mã) mà không phải chờ thật.</p>
+<table>
+<tr><th>Khu vực</th><th>Ví dụ kiểm tra</th></tr>
+<tr><td><code>features/auth</code></td><td>Đăng nhập thành công/sai; đăng ký debounce; tên bị lấy khoá nút; gợi ý; gửi lại mã sau N giây; Google <code>PROFILE_REQUIRED</code>.</td></tr>
+<tr><td><code>features/map</code></td><td>Tải sau khi đứng yên; realtime dịch marker; REST dự phòng khi socket mất; <code>MapHint</code> đúng thứ tự.</td></tr>
+<tr><td><code>features/events</code>, <code>feed</code>, <code>chat</code>, <code>shops</code>, <code>friends</code>, <code>privacy</code>, <code>profile</code>, <code>notifications</code>, <code>report</code></td><td>Mỗi ViewModel: trạng thái loading/ready/failed, thao tác thành công/thất bại, giữ nháp khi lỗi, idempotency key giữ khi thử lại. Mỗi Repository: gọi đúng đường dẫn, đúng phương thức, đúng body.</td></tr>
+</table>
+<div class="ex"><b>Ví dụ minh hoạ: test debounce không chờ 450 ms thật.</b> <code>fakeAsync((async) { vm.setUsername('lan'); async.elapse(Duration(milliseconds: 449)); expect(repo.checks, 0); async.elapse(Duration(milliseconds: 1)); expect(repo.checks, 1); })</code>. Thời gian ảo trôi trong tích tắc nên test vẫn nhanh.</div>
+<p>Lưu ý: độ phủ dòng của <code>ViewModel + Repository</code> ghi trong nhật ký là 99,3% (1415/1425 dòng), vượt mức 70% của spec. Hai file <code>widget_test.dart</code> chỉ là test khởi tạo.</p>
+
+<h2 id="ci">6.3 CI (.github/workflows/ci.yml)</h2>
+<p>Chạy trên mỗi <code>push</code> và <code>pull_request</code>, hai job song song: <b>server</b> (<code>npm ci</code>, <code>typecheck</code>, <code>lint</code>, <code>npm test</code>) và <b>app</b> (<code>flutter pub get</code>, <code>flutter analyze</code>, <code>flutter test --coverage</code>). Đây là yêu cầu "lint và test chạy mỗi lần push" của NFR-18. Lần chạy gần nhất cả hai job đều qua.</p>
+
+<h2 id="deploy">6.4 Triển khai AWS (zenzy_backend/deploy)</h2>
+<table>
+<tr><th>File</th><th>Vai trò</th></tr>
+<tr><td><code>Dockerfile</code></td><td>Build hai giai đoạn: giai đoạn 1 cài đủ gói, biên dịch TypeScript, <code>npm prune --omit=dev</code>; giai đoạn 2 chỉ chứa <code>dist</code>, <code>node_modules</code> sản xuất và thư mục <code>admin</code>, chạy bằng user <code>node</code> (không root), có <code>HEALTHCHECK</code> gọi <code>/health</code>.</td></tr>
+<tr><td><code>aws/zenzy-stack.yaml</code></td><td>CloudFormation: kho ảnh Docker ECR, bucket S3 cho ảnh (chặn public, mã hoá, CORS), IAM role cho EC2, EC2 + Elastic IP, security group, các tham số SSM. Một lệnh dựng toàn bộ hạ tầng.</td></tr>
+<tr><td><code>aws/deploy.ps1</code></td><td>Build image, đẩy lên ECR, rồi dùng SSM chạy lệnh khởi động lại container API trên EC2 (không cần SSH). Chờ <code>/health</code> trả 200.</td></tr>
+<tr><td><code>aws/deploy-site.ps1</code></td><td>Build web Flutter và APK ký, tải lên S3 (riêng tư), máy chủ tải về bằng URL có chữ ký 15 phút qua SSM, ghi mã băm mật khẩu trang <code>/download/</code> vào SSM. Hỏi mật khẩu khi chạy; chỉ mã băm bcrypt được gửi đi.</td></tr>
+<tr><td><code>aws/setup-admin.ps1</code></td><td>Tạo hoặc đổi tài khoản admin (mật khẩu chỉ lưu dạng băm trong DB).</td></tr>
+<tr><td><code>aws/media-cors.json</code></td><td>Luật CORS của bucket ảnh để trình duyệt (bản web) tải ảnh lên bằng presigned POST.</td></tr>
+<tr><td><code>site/Caddyfile</code></td><td>Caddy làm "cửa trước": HTTPS tự động (Let's Encrypt), <code>/v1 /socket.io /health /admin /media</code> chuyển cho API; <code>/download*</code> yêu cầu mật khẩu (Caddy hỏi API qua <code>forward_auth</code>); còn lại phục vụ web Flutter kèm Content-Security-Policy. Header bảo mật HSTS, nosniff...</td></tr>
+<tr><td><code>site/setup.sh</code></td><td>Chạy trên EC2: giải nén gói site, cập nhật Caddyfile, gắn thư mục <code>/srv</code>, khởi động lại Caddy.</td></tr>
+<tr><td><code>site/download/index.html</code></td><td>Trang tải APK.</td></tr>
+</table>
+<div class="ana"><b>Ví dụ đời thường.</b> Giống chuỗi cà phê: <code>zenzy-stack.yaml</code> là bản vẽ cửa hàng (dựng một lần); <code>deploy.ps1</code> là "cập nhật công thức" (đẩy bản mới); <code>deploy-site.ps1</code> là thay bảng hiệu và menu in; <code>Caddy</code> là nhân viên đứng cửa chỉ khách đi đúng quầy.</div>
+<p>Bí mật (JWT secret, chuỗi Mongo, SMTP...) nằm trong <b>AWS SSM Parameter Store</b> và được nạp vào máy lúc khởi tạo, <b>không</b> nằm trong repo. <code>.env</code> chỉ dùng chạy local và đã được <code>.gitignore</code>; repo chỉ có <code>.env.example</code>.</p>
+
+<h2 id="scripts">6.5 Script và tài liệu</h2>
+<table>
+<tr><th>File</th><th>Vai trò</th></tr>
+<tr><td><code>scripts/db-init.ts</code></td><td>Áp schema (index, validation) và tạo tài khoản admin.</td></tr>
+<tr><td><code>scripts/seed-demo.ts</code></td><td>Dữ liệu demo cũ (7 user) qua API.</td></tr>
+<tr><td><code>scripts/loadtest.ts</code></td><td>Seed 20 user, 20 shop, 20 sự kiện quanh TP.HCM và đo thời gian phản hồi với 20 người cùng lúc (<code>seed</code>, <code>bench</code>, <code>soak</code>). Từ chối chạy với server đã deploy.</td></tr>
+<tr><td><code>scripts/postman.ts</code></td><td>Sinh bộ Postman (86 request) từ <code>openapi.yaml</code>.</td></tr>
+<tr><td><code>scripts/docs-server.ts</code></td><td>Mở trang Swagger UI để xem API.</td></tr>
+<tr><td><code>docs/openapi.yaml</code>, <code>API.md</code>, <code>postman/</code></td><td>Hợp đồng API: endpoint, request/response, mã lỗi (tiêu chí 1.5/2.4). Hai test <code>openapi</code> và <code>postman</code> giữ chúng khớp với code thật.</td></tr>
+<tr><td><code>docs/DEPLOY-AWS.md</code>, <code>README*.md</code></td><td>Hướng dẫn dựng và chạy (tiêu chí 2.7).</td></tr>
+<tr><td><code>NHAT_KY.md</code></td><td>Nhật ký thay đổi và lý do (Rule 1 của A02).</td></tr>
+</table>

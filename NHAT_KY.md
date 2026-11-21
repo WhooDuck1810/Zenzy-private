@@ -14,6 +14,16 @@ Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên
 - Kiểm tra bản web thật không đăng nhập (API 401, `/download/` cần mật khẩu, bundle web không chứa khoá hay mật khẩu) và
   kiểm tra rò rỉ giữa hai người dùng trên server local (không lộ email, ngày sinh, vị trí người lạ, API admin chặn 403).
 
+### Cập nhật 22/11: PDF review code đã xong
+
+- Đã viết nốt `s04_frontend.html`, `s05_flows.html`, `s06_tests_deploy.html`, `s07_qa.html` và `build_pdf.py`.
+- Xuất `docs/code-review/Zenzy_Code_Review.pdf`: 62 trang, gồm tổng quan, khái niệm nền, giải thích backend và Flutter,
+  7 luồng đầu-cuối, test, CI, deploy, 30 câu hỏi bảo vệ, bảng thuật ngữ và phụ lục 206 file / 1521 hàm (sinh tự động).
+- Dựng lại bằng: `python docs/code-review/extract.py` rồi `python docs/code-review/build_pdf.py` (cần Edge).
+- Chưa làm: bạn tự đọc lại một lượt để chắc hiểu 3 luồng trọng tâm (mục 5.2, 5.3-5.4, 5.5); các ví dụ ghi "minh hoạ" là
+  code mẫu rút gọn; phụ lục chỉ liệt kê tên hàm và comment gốc, không giải thích từng dòng.
+- Các mục bên dưới (danh sách file đã viết, việc làm tiếp) là trạng thái cuối ngày 21/11, giữ lại để tham khảo.
+
 ### Đang làm dở: PDF review code để giải thích code cho thầy (thư mục `docs/code-review/`)
 
 Đã có:

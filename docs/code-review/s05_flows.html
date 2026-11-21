@@ -1,0 +1,60 @@
+<h1 id="luong">5. Các luồng đầu-cuối (đi theo từng bước qua code)</h1>
+<p>Bảy luồng này khớp SEQ-01 đến SEQ-05 của spec. Mỗi bước ghi rõ <b>file</b> và <b>hàm</b>, để khi thầy hỏi "chuyện gì xảy ra khi bấm nút X" bạn lần được theo đường đi.</p>
+
+<h2>5.1 Đăng ký hai bước (UC-01)</h2>
+<ol>
+<li><b>RegisterViewModel</b> kiểm tra form bằng <code>validators.dart</code>. Khi gõ tên, sau 450 ms gọi <code>AuthRepository.usernameAvailable</code> → <code>GET /auth/username-available</code>; tên đã bị lấy thì hiện gợi ý và khoá nút.</li>
+<li>Bấm Đăng ký → <code>POST /auth/register</code> (route <code>@Public</code>). Controller dùng zod: username, mật khẩu ≥ 8, ngày sinh, email.</li>
+<li><code>AuthService.register</code>: kiểm tra username/email chưa dùng; lưu <b>băm bcrypt</b> của mật khẩu vào <code>pending_signups</code> (chưa tạo user); sinh mã 6 số, <code>MailService.sendSignupCode</code> gửi email. Dev (SMTP rỗng) thì trả mã trong <code>dev_code</code>.</li>
+<li>App chuyển sang <b>VerifyEmailPage</b>. Nhập mã → <code>POST /auth/register/verify</code> → <code>verifySignup</code>: đúng mã thì <code>insertUser</code> (tài khoản + <code>credentials</code> tách riêng), xoá bản chờ, <code>issueTokens</code> → app nhận token, <code>Zenzy.onAuthenticated</code> lưu vào <code>TokenStore</code> và <code>startSession</code>.</li>
+</ol>
+<div class="ana"><b>Vì sao hai bước?</b> Để không ai đăng ký bằng email người khác. Tài khoản chỉ tồn tại sau khi chứng minh sở hữu email. Đây là thay đổi so với spec (spec chỉ có username + mật khẩu), đã ghi trong nhật ký.</div>
+
+<h2>5.2 Đăng nhập, token hết hạn và refresh (NFR-08)</h2>
+<ol>
+<li><code>LoginViewModel</code> → <code>POST /auth/login</code>. Server <code>AuthService.login</code>: đếm lần sai theo IP, kiểm tra khoá tài khoản, <b>luôn</b> chạy <code>bcrypt.compare</code> (kể cả user không tồn tại, với <code>DUMMY_HASH</code>).</li>
+<li>Sai → ghi <code>login_attempts</code> và <code>login_failures</code> (khoá 1/5/10 phút ở lần 5/10/15; lần 20 bắt đặt lại mật khẩu). Đúng → xoá bộ đếm, <code>issueTokens</code>.</li>
+<li>Sau 15 phút access token hết hạn. Request tiếp theo nhận <b>401</b>; <code>Api.raw</code> gọi <code>refreshIfStale</code> → <code>POST /auth/refresh</code> → <code>AuthService.refresh</code> đổi refresh token cũ lấy cặp mới (xoay vòng, cùng <code>family_id</code>).</li>
+<li>Refresh token không hợp lệ (hết hạn 30 ngày, bị thu hồi): <code>onSessionExpired</code> → <code>Zenzy.endSession</code> → <code>loggedOutTick++</code> → <code>ZenzyApp._loggedOut</code> đưa về <code>LoginRoute</code>.</li>
+</ol>
+
+<h2>5.3 Mở bản đồ (SEQ-01, UC-03)</h2>
+<ol>
+<li><code>HomeMapPage</code> tạo <code>MapViewModel</code>; <code>checkLocation()</code> xem quyền/GPS để chọn <code>MapHint</code>. Không có quyền thì bản đồ vẫn mở, chỉ thiếu marker của mình.</li>
+<li><code>load(center)</code> → <code>MapRepository.nearby</code> → <code>GET /map/nearby?latitude&amp;longitude&amp;radius=5000</code>.</li>
+<li>Server <code>LocationController.nearby</code>: <code>checkSearchCenter</code> (chống nhảy tâm) rồi chạy <b>song song</b> <code>visibleFriends</code>, <code>EventsService.list</code>, <code>ShopsService.nearby</code>. Bạn bè đi qua <code>AccessService.visibleFriendLocations</code> (loại Ghost Mode, bị chặn, không thuộc nhóm xem, quá 15 phút).</li>
+<li>App vẽ marker, lưu cache offline qua <code>getCached</code>. Mất mạng thì hiện bản cache + banner offline.</li>
+<li>Realtime: socket kết nối bằng token. Bạn di chuyển → server <code>updateLocation</code> → <code>locationViewerIds</code> → <code>emitToUsers('location:update')</code> → <code>Realtime</code> → <code>MapViewModel._onRealtime</code> dịch marker. Socket đứt thì cứ 30 giây tải lại bằng REST.</li>
+</ol>
+
+<h2>5.4 Bật Ghost Mode (SEQ-02, UC-07)</h2>
+<ol>
+<li>Người dùng gạt công tắc ở <code>PrivacyPage</code> → <code>PrivacyViewModel</code> → <code>PUT /me/privacy {ghost_mode:true}</code>. Giao diện hiện chỉ báo ngay.</li>
+<li><code>LocationService.updatePrivacy</code>: tính <code>before</code> = những ai đang thấy bạn; lưu cờ; tính <code>after</code> (rỗng vì Ghost Mode); <b>xoá</b> <code>user_locations</code> của bạn; phát <code>location:hide</code> cho <code>before − after</code>.</li>
+<li>Bạn bè nhận <code>LocationHide</code> → <code>MapViewModel</code> xoá marker (spec: trong 5 giây). App gọi <code>Zenzy.setPrivacy</code> nên <b>GPS ngừng gửi</b> (<code>_onPosition</code> thoát sớm khi <code>ghostMode</code>).</li>
+<li>Nếu <code>PUT /me/location</code> vẫn lọt tới server, <code>updateLocation</code> trả 409 <code>SHARING_OFF</code>: server không tin app.</li>
+</ol>
+
+<h2>5.5 Tạo sự kiện và tham gia (SEQ-03, SEQ-04)</h2>
+<ol>
+<li><b>Tạo</b>: <code>CreateEventViewModel</code> kiểm tra form, sinh <b>idempotency key</b>, <code>POST /events</code>. Server: zod (tiêu đề 3–80), <code>TextModeration</code> (từ cấm → 422), rồi <code>db.tx</code>: tăng <code>event_writes</code> của host, đếm sự kiện hoạt động (≥ 5 → 409 <code>EVENT_LIMIT</code>), tạo <b>phòng chat</b> và sự kiện. Phát <code>event:created</code> chỉ cho người được phép thấy.</li>
+<li><b>Xin tham gia</b>: <code>EventDetailViewModel.join</code> → <code>POST /events/{id}/requests</code> với key. <code>requestJoin</code> kiểm tra chặn, đầy, hết giờ, trùng (unique index). Tạo <code>PENDING</code> và gửi thông báo cho host.</li>
+<li><b>Host duyệt</b>: <code>ManageRequestsViewModel</code> → <code>PATCH /events/{id}/requests/{rid} {status:"APPROVED"}</code>. <code>decide</code>: <code>loadAsHost</code> (không phải host → 403, BR-06), rồi <b>một giao dịch</b>: đổi trạng thái, tăng <code>approved_count</code> nếu còn chỗ, chuyển <code>FULL</code> nếu đủ, thêm vào <code>conversation.member_ids</code>.</li>
+<li>Người xin nhận thông báo và <code>EventChanged</code> làm màn chi tiết tải ngầm; họ vào được phòng chat sự kiện.</li>
+</ol>
+
+<h2>5.6 Nhắn tin (UC-06)</h2>
+<ol>
+<li><code>ChatRoomViewModel</code> → <code>ChatRepository.send</code>: có key riêng cho mỗi tin; <b>online</b> thì <code>POST /conversations/{id}/messages</code>; <b>offline</b> thì đưa vào hàng đợi (lưu file) và hiện ngay dạng "đang chờ".</li>
+<li>Server <code>ChatService.send</code>: là thành viên? chat 1-1 thì phải còn là bạn và không bị chặn; lưu <code>messages</code>; cập nhật <code>last_message</code>; <code>emitToConversation('chat:message')</code> trừ người bị chặn; người không online (<code>isOnline</code>) nhận push nếu không tắt tiếng.</li>
+<li>Người nhận: <code>Realtime</code> → <code>ChatRoomViewModel</code> thêm tin vào danh sách (đo ở bản test: khoảng 100 ms, spec yêu cầu &lt; 2 giây).</li>
+<li>Có mạng lại: <code>Zenzy</code> gọi <code>chat.flush()</code> (mỗi 10 giây và khi socket nối lại), gửi theo thứ tự, dừng ở tin đầu tiên còn lỗi mạng.</li>
+</ol>
+
+<h2>5.7 Báo cáo và kiểm duyệt (SEQ-05, UC-16, UC-19)</h2>
+<ol>
+<li>Người dùng bấm Báo cáo → <code>ReportViewModel</code> → <code>POST /reports</code> (target_type, target_id, reason).</li>
+<li><code>ModerationService.report</code>: <code>loadTarget</code>, <code>visibleTo</code> (chỉ báo cáo thứ mình thấy), không báo cáo của mình. <code>insertOne</code> vào <code>reports</code>; trùng khoá unique → trả <code>created:false</code>.</li>
+<li>Đếm số người báo cáo khác nhau đang mở. Đủ 3 và là bài/sự kiện → <code>hide</code> (HIDDEN) cho tới khi admin xem (BR-03).</li>
+<li>Admin vào <code>/admin/</code>, <code>GET /admin/reports</code> (<code>@Roles('ADMIN')</code>, người thường → 403). Chọn hành động → <code>PATCH /admin/reports/{id}</code> → <code>resolve</code> trong <b>một giao dịch</b>: sửa nội dung, đóng báo cáo, <b>ghi <code>admin_audit_log</code></b>, thông báo chủ nội dung kèm lý do.</li>
+</ol>
