@@ -1,0 +1,112 @@
+<h1 id="frontend">4. App Flutter (zenzy_frontend/lib)</h1>
+<p>Khoảng 13.000 dòng Dart. Thư mục <code>features/</code> chứa 11 tính năng, mỗi tính năng có đúng ba thư mục <code>view/</code>, <code>viewmodel/</code>, <code>data/</code> theo spec 4.5. Phần dùng chung nằm ở <code>core/</code>, <code>data/</code>, <code>ui/</code>, <code>platform/</code>, <code>services/</code>.</p>
+
+<h2 id="fe-khoidong">4.1 Khởi động app</h2>
+<table>
+<tr><th>File</th><th>Làm gì</th></tr>
+<tr><td><code>main.dart</code></td><td>Thứ tự khởi động: ràng buộc Flutter → (Android) vẽ tràn status bar, khoá dọc → <code>initializeDateFormatting</code> → <code>I18n.instance.load()</code> (đọc ngôn ngữ đã lưu) → <code>Zenzy.init()</code> (nạp token, hàng đợi chat, bật phiên nếu đã đăng nhập) → <code>runApp</code>.</td></tr>
+<tr><td><code>app.dart</code></td><td><code>ZenzyApp</code>: <code>MaterialApp</code> với <code>navigatorKey</code> (để điều hướng không cần context), đổi ngôn ngữ vi/en, theme màu coral/navy, bọc <code>PhoneFrame</code> + <code>DesignScale</code> (scale thiết kế 402 px). Lắng nghe <code>app.loggedOutTick</code>: phiên hết hạn thì tự về màn đăng nhập.</td></tr>
+<tr><td><code>core/config/env.dart</code></td><td><code>Env</code>: cấu hình lúc build qua <code>--dart-define</code> (<code>API_BASE_URL</code>, <code>GOOGLE_WEB_CLIENT_ID</code>). Mặc định: Android emulator <code>10.0.2.2:3100</code>; bản web cùng địa chỉ trang đang mở (<code>/v1</code> do Caddy chuyển cho API) nên không cần CORS. Tâm bản đồ mặc định Thảo Điền, style bản đồ OpenFreeMap.</td></tr>
+<tr><td><code>core/utils/validators.dart</code></td><td>Kiểm tra giống server: <code>validUsername</code> (<code>^[a-z0-9_.]{3,30}$</code>), <code>validEmail</code>, <code>validPassword</code> (≥ 8), <code>digitsOnly</code> (ô mã 6 số).</td></tr>
+</table>
+
+<h2 id="fe-data">4.2 data/: tầng Service (Api, phiên, realtime, token)</h2>
+<table>
+<tr><th>File</th><th>Ý chính</th></tr>
+<tr><td><code>api.dart</code> → <code>Api</code></td><td>Client HTTP dùng Dio. Gắn Bearer token cho mọi request. Gặp 401 (không phải route <code>auth/</code>) thì gọi <code>refreshIfStale</code> rồi gửi lại <b>đúng một lần</b>. <code>_refreshing</code> là một Future dùng chung: 10 request cùng bị 401 chỉ tạo <b>một</b> lần refresh (vì refresh token chỉ dùng được một lần). Lỗi mạng → <code>OfflineException</code>; lỗi server → <code>ApiException(status, code, message, retryAfter)</code>. Timeout: kết nối 10 giây, nhận/gửi 20 giây. Có <code>getCached</code> (cache offline), <code>upload</code> (xin vé <code>uploads/sign</code> rồi POST multipart thẳng lên S3) và <code>newKey()</code> (UUID cho idempotency).</td></tr>
+<tr><td><code>session.dart</code> → <code>Zenzy</code></td><td><b>Singleton "gốc" của app</b>: tạo <code>Api</code>, <code>Realtime</code>, <code>TokenStore</code> và <b>mọi Repository</b> (<code>app.events</code>, <code>app.map</code>...). Giữ <code>me</code>, <code>privacy</code>, <code>position</code> dạng <code>ValueNotifier</code>. <code>startSession</code>: bật socket, hàng đợi chat (thử lại 10 giây/lần), đếm thông báo chưa đọc (60 giây/lần), bắt đầu đọc GPS. <code>endSession</code>: huỷ timer, ngắt socket, xoá cache và token, tăng <code>loggedOutTick</code>. Phần GPS: lấy vị trí cuộc sống mỗi ~15 giây, chỉ <b>gửi lên server khi đang chia sẻ và không Ghost Mode</b>, gửi dày khi đã di chuyển &gt; 20 m và thưa (2 phút) khi đứng yên (spec 3.2).</td></tr>
+<tr><td><code>realtime.dart</code> → <code>Realtime</code></td><td>Client Socket.IO. Chuyển các sự kiện thô thành lớp có kiểu (<code>sealed class RtEvent</code>: <code>LocationUpdate</code>, <code>LocationHide</code>, <code>EventChanged</code>, <code>ChatMessage</code>, <code>NewNotification</code>) và phát qua một <code>Stream</code> mà ViewModel đăng ký nghe. Lỗi xác thực thì làm mới token rồi nối lại.</td></tr>
+<tr><td><code>token_store.dart</code> → <code>TokenStore</code></td><td>Cặp token lưu bằng <code>flutter_secure_storage</code> (Android Keystore, NFR-07). Lưu cả <code>userId</code> để cache offline của các tài khoản không lẫn nhau. Kho bị đặt lại thì tự đăng xuất.</td></tr>
+<tr><td><code>models.dart</code></td><td>Mọi lớp dữ liệu từ JSON (<code>Event</code>, <code>Shop</code>, <code>Post</code>, <code>Message</code>, <code>Privacy</code>, <code>Nearby</code>, <code>Paged&lt;T&gt;</code>...). Các hàm <code>str / intOf / dbl / boolOf</code> đọc JSON an toàn (sai kiểu thì dùng giá trị mặc định thay vì crash). Hàm <code>copyWith</code> để "sửa" một đối tượng bất biến.</td></tr>
+<tr><td><code>google_auth.dart</code></td><td>Đăng nhập Google qua <code>google_sign_in</code> v7 (Credential Manager). Cần <code>GOOGLE_WEB_CLIENT_ID</code> để Google phát ID token đúng đối tượng.</td></tr>
+<tr><td><code>local_files*.dart</code></td><td>Kho văn bản nhỏ: Android ghi file trong thư mục dữ liệu app, web dùng <code>localStorage</code>. Chọn bản đúng lúc biên dịch bằng <code>export ... if (dart.library.js_interop)</code>.</td></tr>
+</table>
+<div class="ex"><b>Ví dụ minh hoạ: mười request cùng lúc bị 401.</b> Access token vừa hết hạn, màn hình gọi 10 API cùng lúc. Cả 10 nhận 401 và gọi <code>refreshIfStale(tokenCũ)</code>. Request đầu tiên khởi chạy <code>_refresh()</code>, gán Future vào <code>_refreshing</code>; chín request còn lại thấy <code>_refreshing != null</code> nên chỉ <i>chờ</i> kết quả đó. Server nhận đúng một lần refresh, cả 10 request gửi lại với token mới. Nếu không làm vậy, lần refresh thứ hai sẽ dùng lại token đã dùng và server sẽ coi là bị đánh cắp rồi đăng xuất người dùng.</div>
+
+<h2 id="fe-core">4.3 core/state/load_state.dart</h2>
+<p>Xem mục 2.11. Thêm ba chi tiết:</p>
+<ul>
+<li><code>LoadVM(loader)</code> tự gọi <code>reload()</code> ngay khi tạo.</li>
+<li><code>update(transform)</code> sửa dữ liệu <i>cục bộ</i> mà không tải lại: ví dụ like một bài, đổi giao diện ngay.</li>
+<li><code>offlineStatus</code> là biến toàn cục cho banner "đang offline": đặt <code>true</code> khi lần tải gần nhất rơi vào cache.</li>
+</ul>
+<p><code>ui/state.dart</code> cung cấp widget <code>Load&lt;T&gt;</code> (tạo và huỷ <code>LoadVM</code> theo vòng đời widget) và <code>Watch</code> (dựng lại khi một <code>ValueNotifier</code> đổi).</p>
+
+<h2 id="fe-features">4.4 features/: từng tính năng (View / ViewModel / Repository)</h2>
+<p>Mẫu chung của mọi tính năng: <b>View</b> chỉ <code>ListenableBuilder(listenable: vm, ...)</code> và gọi <code>vm.hàm()</code>; <b>ViewModel</b> là <code>ChangeNotifier</code> có <code>_disposed</code> để không báo sau khi đóng; <b>Repository</b> chỉ là các hàm mỏng gọi <code>Api</code> và trả mô hình.</p>
+
+<h3>auth/ (UC-01)</h3>
+<table>
+<tr><th>ViewModel</th><th>Ý nghĩa</th></tr>
+<tr><td><code>AuthFormViewModel</code> (lớp cha)</td><td>Cờ <code>busy</code> và <code>error</code> của thao tác gần nhất; các VM đăng nhập/đăng ký kế thừa.</td></tr>
+<tr><td><code>LoginViewModel</code></td><td>Kiểm tra form → <code>AuthRepository.login</code> → <code>onAuthenticated</code>. Trả <code>LoginOutcome</code> (thành công, cần đặt lại mật khẩu...).</td></tr>
+<tr><td><code>RegisterViewModel</code></td><td>Bước 1. Kiểm tra form; <b>debounce 450 ms</b> gọi <code>username-available</code> khi gõ tên (Timer); có <code>_generation</code>/kiểm tra "kết quả cũ" để câu trả lời đến muộn không đè kết quả mới; <code>usernameTaken</code> khoá nút Đăng ký; <code>pickSuggestion</code> điền tên gợi ý.</td></tr>
+<tr><td><code>VerifyEmailViewModel</code></td><td>Bước 2: nhập mã 6 số; nút "Gửi lại" có đếm ngược.</td></tr>
+<tr><td><code>GoogleSignInViewModel</code>, <code>GoogleProfileViewModel</code></td><td>Gửi ID token; nếu server báo <code>PROFILE_REQUIRED</code> thì sang màn hoàn tất hồ sơ (username + ngày sinh).</td></tr>
+<tr><td><code>ForgotPasswordViewModel</code>, <code>GuardianConsentViewModel</code></td><td>Quên mật khẩu 2 bước; đồng ý phụ huynh cho người dưới 16 tuổi (NFR-20).</td></tr>
+</table>
+
+<h3>map/ (UC-03, UC-04, SEQ-01)</h3>
+<table>
+<tr><th>Thành phần</th><th>Ý nghĩa</th></tr>
+<tr><td><code>MapViewModel</code></td><td>Màn quan trọng nhất. Gọi <code>/map/nearby</code> sau khi bản đồ đứng yên <b>250 ms</b> (<code>loadDelay</code>, không gọi liên tục lúc kéo). Nghe <code>Realtime</code>: <code>location:update</code> dịch marker, <code>location:hide</code> xoá marker. <b>REST dự phòng</b>: mỗi 30 giây nếu socket mất thì tải lại. Bộ lọc bạn bè/sự kiện/cửa hàng. <code>MapHint</code> chọn thẻ gợi ý theo thứ tự ưu tiên (chưa xin quyền → bị từ chối → GPS tắt → chưa chia sẻ → chưa có bạn → có live pin → lỗi tải), đúng bảng ở spec 3.3.</td></tr>
+<tr><td><code>NearbyViewModel</code></td><td>Danh sách bạn đang chia sẻ quanh bạn, gần nhất trước; pha loading, Ghost Mode, lỗi kết nối (khớp mockup 04, 05, 06).</td></tr>
+<tr><td><code>SearchViewModel</code></td><td>Tìm shop/sự kiện/người; <b>debounce</b> trước khi gọi server; <code>noResults</code> cho trạng thái "không có kết quả".</td></tr>
+<tr><td><code>MapRepository</code>, <code>LocationRepository</code></td><td><code>nearby</code>, <code>search</code> và <code>PUT /me/location</code>.</td></tr>
+<tr><td><code>ui/geo_map.dart</code></td><td>Widget bản đồ bọc <code>maplibre_gl</code>: đặt <code>GeoPin</code> (widget gắn vào toạ độ) bằng phép chiếu Web Mercator, <code>MapCamera.moveTo/followMe</code>.</td></tr>
+</table>
+
+<h3>events/ (UC-08 đến UC-11)</h3>
+<table>
+<tr><th>ViewModel</th><th>Ý nghĩa</th></tr>
+<tr><td><code>EventDetailViewModel</code></td><td>Hai <code>LoadVM</code> (sự kiện + người tham gia); <code>join/withdraw/cancel</code> đi qua <code>_act</code> (chống bấm đúp bằng <code>busy</code>, gom lỗi vào <code>error</code>); lắng nghe <code>EventChanged</code> để tải ngầm; <b>idempotency key</b> giữ qua các lần thử lại.</td></tr>
+<tr><td><code>CreateEventViewModel</code></td><td>Form tạo/sửa sự kiện hoặc live pin; kiểm tra tiêu đề 3–80 ký tự, giờ kết thúc sau giờ bắt đầu; lỗi mạng thì giữ dữ liệu nhập để thử lại.</td></tr>
+<tr><td><code>EventListViewModel</code>, <code>ManageRequestsViewModel</code></td><td>Sự kiện của tôi (tổ chức / tham gia, có cache offline); host duyệt, từ chối, đuổi thành viên theo ba nhóm: chờ duyệt, đã duyệt, khác.</td></tr>
+</table>
+
+<h3>feed/ (UC-21), chat/ (UC-06)</h3>
+<table>
+<tr><th>Thành phần</th><th>Ý nghĩa</th></tr>
+<tr><td><code>FeedViewModel</code></td><td>Phân trang theo cursor: <code>reload</code> (trang đầu, có chế độ <code>silent</code>), <code>loadMore</code> khi cuộn tới cuối, <code>replace/remove/delete</code> sửa danh sách tại chỗ. Ba tab FOR_YOU / FOLLOWING / NEARBY.</td></tr>
+<tr><td><code>PostActions</code></td><td>Like và lưu <b>cập nhật giao diện ngay</b> rồi mới gọi server; server từ chối thì hoàn tác (optimistic update).</td></tr>
+<tr><td><code>CreatePostViewModel</code></td><td>≤ 500 ký tự, ≤ 4 ảnh; bị từ chối vì từ cấm (422) thì giữ bản nháp; ảnh nén ≤ 500 KB trước khi tải.</td></tr>
+<tr><td><code>ChatRepository</code></td><td><code>send</code>: có mạng thì gửi ngay, không thì <b>xếp hàng</b> vào file (mỗi tin có key riêng); <code>flush</code> gửi lại theo thứ tự và dừng ở tin đầu tiên còn lỗi mạng để không đảo thứ tự.</td></tr>
+<tr><td><code>ChatRoomViewModel</code></td><td>Tải tin, nhận <code>chat:message</code> realtime, tải tin cũ hơn khi cuộn, trộn tin đang chờ vào danh sách; đánh dấu đã đọc.</td></tr>
+<tr><td><code>ConversationsViewModel</code>, <code>NewChatViewModel</code></td><td>Danh sách hội thoại (lọc loại, tắt tiếng, ẩn); tạo chat 1-1 hoặc nhóm bạn bè.</td></tr>
+</table>
+
+<h3>shops/, friends/, privacy/, profile/, notifications/, report/</h3>
+<table>
+<tr><th>Tính năng</th><th>Ý nghĩa</th></tr>
+<tr><td>shops (UC-12 đến UC-15)</td><td><code>CreateShopViewModel</code> (form shop và menu <code>MenuDraft</code>), <code>MyShopViewModel</code> (trạng thái PENDING/APPROVED/REJECTED kèm lý do), <code>FlashDealViewModel</code>, <code>ShopDetailViewModel</code>; <code>DealBanner</code> đếm ngược giây còn lại bằng <code>Timer</code> (chỉ để vẽ).</td></tr>
+<tr><td>friends (UC-05)</td><td><code>FriendsViewModel</code>: ba tab (bạn bè, lời mời, tìm người); tìm theo username có debounce 300 ms (server yêu cầu ≥ 3 ký tự); gửi/nhận/huỷ lời mời, bạn thân, chặn.</td></tr>
+<tr><td>privacy (UC-07, UC-23)</td><td><code>PrivacyViewModel</code>: Ghost Mode, nhóm xem, thời hạn chia sẻ (danh sách <code>shareDurations</code>, mục cuối là "đến khi tắt"), danh sách ẩn; lưu rồi gọi <code>setPrivacy</code> để GPS dừng/bắt đầu gửi ngay. <code>BlocklistViewModel</code>.</td></tr>
+<tr><td>profile (UC-02)</td><td><code>ProfileViewModel</code>, <code>UserProfileViewModel</code>; <code>EditProfileViewModel</code> (<b>email chỉ xem</b>), <code>ChangePasswordViewModel</code>, <code>SettingsViewModel</code> (ngôn ngữ, đăng xuất, xoá tài khoản cần xác nhận lại mật khẩu hoặc Google).</td></tr>
+<tr><td>notifications (UC-22)</td><td>Danh sách tự làm mới khi có <code>notification:new</code>; đánh dấu đã đọc; bật/tắt push theo loại.</td></tr>
+<tr><td>report (UC-16)</td><td><code>ReportViewModel</code> + bảng chọn lý do (SPAM, SCAM, HARASSMENT, ILLEGAL, SENSITIVE, OTHER); báo lại cùng mục thì server trả <code>created:false</code> và app trả <code>ReportOutcome.alreadyReported</code> (không tạo bản trùng).</td></tr>
+</table>
+
+<h2 id="fe-ui">4.5 ui/: giao diện dùng chung</h2>
+<table>
+<tr><th>File</th><th>Ý nghĩa</th></tr>
+<tr><td><code>design/design.dart</code></td><td>Bảng màu <code>Z</code> (navy, coral, lavender...) lấy từ Figma; các widget gói <code>T</code> (chữ), <code>Bx</code> (hộp), <code>Col</code>/<code>Rw</code>, <code>Img</code>, <code>Svg</code>.</td></tr>
+<tr><td><code>components.dart</code></td><td>Bộ widget tái dùng: <code>Screen</code>, <code>TopBar</code>, <code>PrimaryButton</code>, <code>Field</code> (có <code>readOnly</code>), <code>Avatar</code>, <code>NetImage</code>, <code>Toggle</code>, <code>SkeletonList</code>, <code>EmptyState</code>, <code>ErrorState</code>, <code>OfflineBanner</code>, <code>Refreshable</code>, <code>showConfirm</code>, <code>toast</code>, và <code>errorText(e)</code> biến mọi lỗi thành câu dễ hiểu theo ngôn ngữ.</td></tr>
+<tr><td><code>nav.dart</code></td><td>Mọi màn hình là một lớp <code>AppRoute</code> (sealed class). <code>Nav.go</code> (đẩy màn), <code>back</code>, <code>root</code> (thay cả ngăn xếp: đăng nhập/đăng xuất), <code>replace</code>, <code>openFromNotification</code> (mở đúng màn mà thông báo trỏ tới).</td></tr>
+<tr><td><code>shell.dart</code></td><td><code>TabScaffold</code> (thanh tab Map · Feed · + · Chat · Profile), <code>GhostIndicator</code>, <code>OfflineAware</code> (banner offline kèm nút thử lại), <code>pickAndUpload</code> (chọn ảnh → nén → tải lên → trả URL).</td></tr>
+<tr><td><code>i18n.dart</code>, <code>strings_vi.dart</code></td><td><code>tr("English text")</code> tra bản dịch tiếng Việt; chuỗi tiếng Anh <b>chính là khoá</b>. <code>apiErrorMessages</code> ánh xạ mã lỗi API → câu thân thiện (ví dụ <code>EMAIL_LOCKED</code>).</td></tr>
+<tr><td><code>time.dart</code></td><td>Lưu UTC, hiển thị theo múi giờ thiết bị: <code>ago</code>, <code>range</code>, <code>remaining</code>, <code>distance</code>, <code>vnd</code>.</td></tr>
+<tr><td><code>design/phone_frame.dart</code></td><td>Bản web chỉ có giao diện điện thoại: màn rộng được vẽ trong khung 402×874.</td></tr>
+</table>
+
+<h2 id="fe-platform">4.6 platform/ và services/</h2>
+<p><b>platform/</b> giải bài toán "cùng một API, khác cách làm trên Android và web": <code>image_compress_io.dart</code> dùng <code>flutter_image_compress</code> (native), <code>image_compress_web.dart</code> dùng canvas của trình duyệt; <code>google_button_web.dart</code> là nút do Google vẽ (trình duyệt bắt buộc). File chọn bản đúng bằng <b>conditional export</b>.</p>
+<p><b>services/location_service.dart</b> chỉ là <b>interface</b> (<code>abstract interface class LocationService</code>): ViewModel phụ thuộc vào interface, bản thật là <code>Zenzy</code>, còn test dùng bản giả. Cùng kiểu này có <code>AuthSession</code>, <code>AccountSession</code>, <code>ChatSession</code>, <code>PrivacyStore</code>. Đây là cách app thoả "dependencies chỉ đi một chiều" dù <code>Zenzy</code> là singleton toàn cục.</p>
+<div class="ana"><b>Ví dụ đời thường.</b> Ổ cắm điện: ViewModel chỉ biết hình dạng ổ cắm (interface). Lúc chạy thật cắm vào điện lưới (<code>Zenzy</code>), lúc test cắm vào pin (bản giả). ViewModel không cần đổi một dòng.</div>
+
+<h2 id="fe-an-toan">4.7 Những điểm cần nhớ khi bảo vệ (Flutter)</h2>
+<ul>
+<li><b>Vì sao không dùng Provider/Bloc?</b> Spec chỉ yêu cầu MVVM; <code>ChangeNotifier</code> + <code>ListenableBuilder</code> có sẵn trong Flutter, đủ dùng và dễ unit-test.</li>
+<li><b>Vì sao có <code>_disposed</code> và <code>_generation</code>?</b> Tránh gọi <code>notifyListeners</code> sau khi màn hình đóng, và tránh kết quả tải cũ đè kết quả mới (race condition).</li>
+<li><b>Vì sao <code>Zenzy</code> là singleton?</b> Cần một nơi sở hữu phiên (token, socket, GPS, timer) sống xuyên các màn; View/ViewModel chỉ nhận Repository qua constructor nên vẫn test được.</li>
+<li><b>Tách MapLibre khỏi Google Maps</b> là thay đổi so với spec (lý do: miễn phí, không cần API key); đã ghi trong nhật ký.</li>
+</ul>
