@@ -47,8 +47,17 @@ class ChatRepository {
     } catch (_) {}
   }
 
-  Future<Fetched<Paged<Conversation>>> conversations([String? type]) => _api.getCached(
-      'conversations_${type ?? 'ALL'}', 'conversations', (j) => Paged.fromJson(j, Conversation.fromJson), {'type': type});
+  /// Cuộc trò chuyện đã tắt tiếng (biết được từ lần tải danh sách gần nhất): không bật banner hay thông báo.
+  final mutedIds = <String>{};
+
+  Future<Fetched<Paged<Conversation>>> conversations([String? type]) async {
+    final r = await _api.getCached(
+        'conversations_${type ?? 'ALL'}', 'conversations', (j) => Paged.fromJson(j, Conversation.fromJson), {'type': type});
+    for (final c in r.value.items) {
+      c.muted ? mutedIds.add(c.id) : mutedIds.remove(c.id);
+    }
+    return r;
+  }
 
   Future<Conversation> openDirect(String userId) async =>
       Conversation.fromJson(await _api.send('POST', 'conversations', json: {'type': 'DIRECT', 'member_ids': [userId]}));
@@ -67,7 +76,10 @@ class ChatRepository {
     } catch (_) {}
   }
 
-  Future<void> mute(String id, bool muted) => _api.call('PATCH', 'conversations/$id', json: {'muted': muted});
+  Future<void> mute(String id, bool muted) async {
+    await _api.call('PATCH', 'conversations/$id', json: {'muted': muted});
+    muted ? mutedIds.add(id) : mutedIds.remove(id);
+  }
   Future<void> hide(String id) => _api.call('DELETE', 'conversations/$id');
 
   /// Gửi ngay, hoặc xếp hàng khi offline; idempotency key chống gửi trùng khi thử lại.

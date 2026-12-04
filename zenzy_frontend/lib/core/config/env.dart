@@ -21,6 +21,19 @@ class Env {
   /// Web OAuth client ID cho đăng nhập Google. Để trống = nút Google báo chưa cấu hình (giống app Kotlin).
   static const googleWebClientId = String.fromEnvironment('GOOGLE_WEB_CLIENT_ID');
 
+  /// Firebase Cloud Messaging (thông báo đẩy khi app đã tắt, UC-22). Lấy trong Firebase console → Project
+  /// settings → app Android. Để trống = không dùng FCM; app vẫn tự hiện thông báo khi còn chạy.
+  ///
+  /// ```bash
+  /// flutter build apk --dart-define=FCM_PROJECT_ID=... --dart-define=FCM_APP_ID=1:...:android:...
+  ///   --dart-define=FCM_API_KEY=... --dart-define=FCM_SENDER_ID=...
+  /// ```
+  static const fcmProjectId = String.fromEnvironment('FCM_PROJECT_ID');
+  static const fcmAppId = String.fromEnvironment('FCM_APP_ID');
+  static const fcmApiKey = String.fromEnvironment('FCM_API_KEY');
+  static const fcmSenderId = String.fromEnvironment('FCM_SENDER_ID');
+  static bool get fcmConfigured => fcmProjectId != '' && fcmAppId != '' && fcmApiKey != '' && fcmSenderId != '';
+
   /// Thảo Điền, TP.HCM: tâm bản đồ khi chưa biết vị trí thiết bị.
   static const homeLat = 10.8035;
   static const homeLng = 106.7350;

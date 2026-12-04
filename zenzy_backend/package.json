@@ -1,6 +1,6 @@
 {
   "name": "zenzy-server",
-  "version": "1.0.0",
+  "version": "1.6.0",
   "private": true,
   "description": "Zenzy backend API (NestJS + MongoDB + Socket.IO)",
   "license": "UNLICENSED",

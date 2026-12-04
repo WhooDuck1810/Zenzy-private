@@ -1,0 +1,48 @@
+# Các phiên bản của Zenzy
+
+Đánh số theo [Semantic Versioning](https://semver.org/lang/vi/) `MAJOR.MINOR.PATCH`:
+
+- **MAJOR** (`1.0.0` → `2.0.0`): thay đổi lớn, làm lại cả ứng dụng hoặc đổi API theo cách app cũ không dùng được nữa.
+- **MINOR** (`1.5.0` → `1.6.0`): thêm tính năng mới, hoặc một thay đổi lớn mà app cũ vẫn chạy được.
+- **PATCH** (`1.5.0` → `1.5.1`): sửa lỗi, chỉnh nhỏ, cập nhật tài liệu hoặc nhật ký.
+
+Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đầu bằng số bản đó. Số bản của app nằm ở
+`zenzy_frontend/pubspec.yaml` (`1.6.0+10600`: số sau dấu `+` là mã bản Android, tính bằng
+`MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
+
+## 1.6.0 (2026-12-04)
+Thông báo trong app dạng banner gọn, thông báo đẩy trên điện thoại (có xin quyền), kế hoạch tháng 12.
+
+## 1.5.x (2026-11-21 → 2026-12-04)
+- 1.5.5: tài liệu: ảnh phục vụ thẳng từ S3, không qua CloudFront.
+- 1.5.4: hoàn thành PDF code review (62 trang) và script dựng PDF.
+- 1.5.3: nhật ký, bản nháp PDF code review.
+- 1.5.2: seed production với dữ liệu demo 20 người dùng, chỉ duyệt các shop seed.
+- 1.5.1: script seed 20 người dùng và đo thời gian phản hồi.
+- **1.5.0**: sửa xoá tài khoản, khoá e-mail, kiểm tra tên người dùng ngay khi gõ.
+
+## 1.4.x (2026-11-15)
+- 1.4.7 → 1.4.9: cho phép `blob:` trong CSP web để tải ảnh lên; nhật ký deploy AWS.
+- 1.4.1 → 1.4.6: chuyển dần Auth, Map, Privacy, Chat, Feed, Shops, Report và các màn còn lại sang MVVM.
+- **1.4.0**: chuyển Events sang MVVM, bật CI, bắt đầu nhật ký.
+
+## 1.3.0 (2026-11-14)
+Bộ Postman cho mọi API, sửa tài liệu tìm kiếm.
+
+## 1.2.x (2026-11-14)
+- 1.2.2: server nhận Google client ID của iOS.
+- 1.2.1: cấu hình workspace Postman.
+- **1.2.0**: siết bảo mật đăng nhập và chống cào dữ liệu; thêm Swagger, test API đầy đủ, cài đặt một bước.
+
+## 1.1.x (2026-11-13)
+- 1.1.1: icon ứng dụng.
+- **1.1.0**: quên mật khẩu, đăng nhập Google, bản web.
+
+## 1.0.0 (2026-11-12)
+Chuyển app từ Kotlin sang Flutter, dùng backend theo spec.
+
+## 0.x (2026-11-10 → 2026-11-11)
+- 0.3.2, 0.3.3: README_DUC.md; bỏ theo dõi `node_modules`.
+- 0.3.0, 0.3.1: thêm giao diện, hình ảnh, cấu hình backend; sửa `.gitignore`.
+- 0.2.0, 0.2.1: mockup giao diện; bản demo chỉ có giao diện.
+- 0.1.0: commit đầu tiên của monorepo.

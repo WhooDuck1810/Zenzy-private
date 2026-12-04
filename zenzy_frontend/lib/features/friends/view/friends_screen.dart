@@ -8,6 +8,7 @@ import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../../ui/state.dart';
 import '../viewmodel/friends_view_model.dart';
+import '../../notifications/view/notification_permission.dart';
 
 /// Bạn bè (UC-05): bạn bè, lời mời, tìm người. Chỉ vẽ giao diện; danh sách, tìm kiếm và thao tác nằm ở
 /// [FriendsViewModel].
@@ -43,6 +44,8 @@ class _FriendsPageState extends State<FriendsPage> {
   Future<void> _run(Future<bool> action, {String? ok}) async {
     if (await action) {
       if (ok != null) toast(tr(ok));
+      // Spec 3.2: hỏi quyền thông báo sau lời mời kết bạn / yêu cầu tham gia đầu tiên (một lần).
+      if (ok == 'Friend request sent') askNotificationPermission();
     } else if (vm.error != null) {
       toast(errorText(vm.error!));
     }

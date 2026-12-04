@@ -7,6 +7,7 @@ import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../../ui/state.dart';
 import '../viewmodel/notification_settings_view_model.dart';
+import 'notification_permission.dart';
 
 /// Nhãn của từng mục trong `notificationTypes`.
 const _labels = [
@@ -53,6 +54,7 @@ class _NotificationSettingsPageState extends State<NotificationSettingsPage> {
               Failed(:final error) => [ErrorState(errorText(error), vm.reload)],
               Ready() => [
                   PageBody([
+                    const NotificationPermissionCard(),
                     const T('Turn off a type to stop push notifications for it. The list in the app still updates.', 12, Z.secondary, lh: 1.4),
                     ZCard([
                       for (final (i, type) in notificationTypes.indexed) ...[

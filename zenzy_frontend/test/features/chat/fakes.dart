@@ -16,6 +16,9 @@ class FakeChatRepository implements ChatRepository {
   @override
   final ValueNotifier<List<Message>> queued = ValueNotifier(const []);
 
+  @override
+  final mutedIds = <String>{};
+
   List<Conversation> conversationList = const [];
   bool conversationsOffline = false;
 

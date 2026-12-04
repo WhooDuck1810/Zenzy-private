@@ -120,7 +120,15 @@ export class PushService {
           await this.client!.request({
             url,
             method: 'POST',
-            data: { message: { token: t.token, notification: { title, body }, data } },
+            data: {
+              message: {
+                token: t.token,
+                notification: { title, body },
+                data,
+                // Same channel as the notifications the app shows itself, so the user controls both in one place.
+                android: { priority: 'high', notification: { channel_id: PUSH_CHANNEL_ID, tag: data.notification_id ?? data.conversation_id } },
+              },
+            },
           });
         } catch (e) {
           const status = (e as { response?: { status?: number } }).response?.status;
@@ -131,6 +139,22 @@ export class PushService {
     );
   }
 }
+
+/** Android notification channel; the app creates it with the same id (`PushService` in the app). */
+export const PUSH_CHANNEL_ID = 'zenzy_alerts';
+
+/** Push title per type; the body is the notification's own message. */
+export const PUSH_TITLES: Record<NotificationType, string> = {
+  FRIEND_REQUEST: 'Friend request',
+  FRIEND_ACCEPTED: 'New friend',
+  EVENT_JOIN_REQUEST: 'Join request',
+  EVENT_REQUEST_RESULT: 'Event request',
+  EVENT_UPDATE: 'Event update',
+  CHAT_MESSAGE: 'New message',
+  SHOP_REVIEW: 'Shop review',
+  MODERATION: 'Moderation',
+  ACCOUNT: 'Account',
+};
 
 export function serializeNotification(n: NotificationDoc) {
   return { id: n._id.toHexString(), type: n.type, payload: n.payload, read_at: iso(n.read_at), created_at: iso(n.created_at) };
@@ -147,6 +171,10 @@ export class NotificationsService {
   /**
    * Stores a notification, emits `notification:new` to the user's sockets, and sends a push
    * unless the user turned that type off (the in-app list always updates, UC-22).
+   *
+   * One delivery path per moment, so the phone never shows the same alert twice: while the app holds
+   * a socket it shows the alert itself (a compact banner in the foreground, a system notification in
+   * the background); FCM is used only when no socket is connected (app closed or asleep).
    */
   async notify(userId: ObjectId, type: NotificationType, message: string, payload: Record<string, unknown> = {}): Promise<void> {
     const doc: NotificationDoc = {
@@ -159,6 +187,7 @@ export class NotificationsService {
     };
     await this.db.notifications.insertOne(doc);
     this.realtime.emitToUser(userId, 'notification:new', serializeNotification(doc));
+    if (await this.realtime.isOnline(userId)) return;
     await this.pushIfEnabled(userId, type, message, { notification_id: doc._id.toHexString(), ...stringMap(payload) });
   }
 
@@ -167,7 +196,7 @@ export class NotificationsService {
     if (!this.push.enabled) return;
     const user = await this.db.users.findOne({ _id: userId }, { projection: { notification_settings: 1 } });
     if (!user || user.notification_settings?.[type] === false) return;
-    void this.push.send(userId, 'Zenzy', message, { type, ...data });
+    void this.push.send(userId, PUSH_TITLES[type], message, { type, ...data });
   }
 }
 
