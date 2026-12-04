@@ -3,7 +3,7 @@ import { ObjectId } from 'mongodb';
 import { Err, iso, point } from '../common/http';
 import { AccessService } from '../core/access.service';
 import { Db } from '../core/db';
-import { TextModeration } from '../core/support.services';
+import { ContentScreening } from '../core/screening.service';
 import { DealDoc, MenuItem, ShopDoc, UserDoc } from '../core/types';
 
 export interface ShopInput {
@@ -53,7 +53,7 @@ export class ShopsService {
   constructor(
     private readonly db: Db,
     private readonly access: AccessService,
-    private readonly text: TextModeration,
+    private readonly screening: ContentScreening,
   ) {}
 
   /** The deal that is running now (started, not ended, not cancelled) for each shop. */
@@ -97,7 +97,8 @@ export class ShopsService {
   }
 
   async create(user: UserDoc, input: ShopInput) {
-    await this.text.assertClean(input.name, input.description, input.address, ...input.menu.map((m) => m.name)); // BR-01
+    // BR-01 / AI -> 422. Every new shop waits for an admin anyway (BR-04); a hold only adds a note for the admin.
+    const hold = await this.screening.screen(user, input.name, input.description, input.address, ...input.menu.map((m) => m.name));
     const now = new Date();
     const shop: ShopDoc = {
       _id: new ObjectId(),
@@ -110,6 +111,7 @@ export class ShopsService {
       hidden: false,
       reviewed_by: null,
       reject_reason: null,
+      screening_note: hold?.note ?? null,
       menu: menuOf(input.menu),
       hours: input.hours ?? '',
       cover_url: input.cover_url ?? null,
@@ -122,8 +124,11 @@ export class ShopsService {
 
   async update(user: UserDoc, shopId: ObjectId, patch: Partial<ShopInput>) {
     const shop = await this.loadOwned(user, shopId);
-    await this.text.assertClean(patch.name, patch.description, patch.address, ...(patch.menu ?? []).map((m) => m.name));
+    const hold = await this.screening.screen(user, patch.name, patch.description, patch.address, ...(patch.menu ?? []).map((m) => m.name));
     const set: Partial<ShopDoc> = { updated_at: new Date() };
+    // A held edit of an approved shop hides it until an admin dismisses the system report.
+    if (hold && shop.status === 'APPROVED') set.hidden = true;
+    if (hold && shop.status === 'PENDING') set.screening_note = hold.note;
     if (patch.name !== undefined) set.name = patch.name;
     if (patch.description !== undefined) set.description = patch.description;
     if (patch.address !== undefined) set.address = patch.address;
@@ -138,8 +143,10 @@ export class ShopsService {
       set.status = 'PENDING';
       set.reject_reason = null;
       set.reviewed_by = null;
+      set.screening_note = hold?.note ?? null;
     }
     const updated = await this.db.shops.findOneAndUpdate({ _id: shop._id }, { $set: set }, { returnDocument: 'after' });
+    if (hold && shop.status === 'APPROVED') await this.screening.flag('SHOP', shop._id, hold);
     return this.detailOf(updated!, user);
   }
 
@@ -190,7 +197,7 @@ export class ShopsService {
     const starts = input.start_time ?? now;
     if (input.end_time <= starts) throw Err.badRequest('INVALID_INPUT', 'end_time must be later than start_time');
     if (input.end_time <= now) throw Err.badRequest('INVALID_INPUT', 'end_time must be in the future');
-    await this.text.assertClean(input.title, input.discount);
+    await this.screening.assertAllowed(input.title, input.discount);
     const deal: DealDoc = {
       _id: new ObjectId(),
       shop_id: shop._id,
@@ -225,7 +232,7 @@ export class ShopsService {
       const starts = patch.start_time ?? deal.starts_at;
       const ends = patch.end_time ?? deal.ends_at;
       if (ends <= starts) throw Err.badRequest('INVALID_INPUT', 'end_time must be later than start_time');
-      await this.text.assertClean(patch.title, patch.discount);
+      await this.screening.assertAllowed(patch.title, patch.discount);
       set.starts_at = starts;
       set.ends_at = ends;
       if (patch.title !== undefined) set.title = patch.title;

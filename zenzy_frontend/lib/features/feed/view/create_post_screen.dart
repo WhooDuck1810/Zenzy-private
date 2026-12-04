@@ -30,7 +30,7 @@ class _PostEditorPageState extends State<PostEditorPage> {
 
   Future<void> _post() async {
     if (!await vm.submit()) return;
-    toast(tr(vm.editing ? 'Saved' : 'Posted'));
+    toast(tr(vm.waitingForReview ? 'Posted. An admin will check it before others can see it.' : vm.editing ? 'Saved' : 'Posted'));
     Nav.back();
   }
 

@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Zenzy API (1.6.0)",
+    "name": "Zenzy API (1.7.0)",
     "description": "Every operation of the Zenzy server, generated from docs/openapi.yaml.\n\n**Start here**\n1. Open the collection > Variables and set `username` (a free name) and `email` (an inbox you can read).\n2. Send Auth > \"Sign-up step 1\", copy the 6-digit code from the e-mail into the variable `code`, send \"Sign-up step 2\".\n   The tokens are stored automatically and every other request uses them. Later, \"Sign in\" does the same.\n3. Requests that create something (event, shop, post, chat) store its id for the requests after them.\n\nAccess tokens live 15 minutes: send Auth > \"Exchange a refresh token\" (or \"Sign in\") when requests start answering 401.\nThe Admin folder needs an ADMIN account in `admin_username` / `admin_password`.\nThe server limits how often some routes may be called (429 with `retry_after`), so do not run the collection in a loop.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -1561,7 +1561,7 @@
                 "events"
               ]
             },
-            "description": "Errors:\n- 400: `INVALID_INPUT` (the message lists the fields)\n- 409: `EVENT_LIMIT` (5 active events)\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed"
+            "description": "Errors:\n- 400: `INVALID_INPUT` (the message lists the fields)\n- 409: `EVENT_LIMIT` (5 active events)\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed, or `CONTENT_REJECTED` (with `category`): the AI screening found it clearly offensive or harmful. Nothing is saved"
           }
         },
         {
@@ -1727,7 +1727,7 @@
                 "{{event_id}}"
               ]
             },
-            "description": "Errors:\n- 403: `NOT_HOST`\n- 409: `EVENT_NOT_ACTIVE` or `MAX_BELOW_APPROVED`\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed"
+            "description": "Errors:\n- 403: `NOT_HOST`\n- 409: `EVENT_NOT_ACTIVE` or `MAX_BELOW_APPROVED`\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed, or `CONTENT_REJECTED` (with `category`): the AI screening found it clearly offensive or harmful. Nothing is saved"
           }
         },
         {
@@ -2028,7 +2028,7 @@
                 "shops"
               ]
             },
-            "description": "Errors:\n- 400: `INVALID_INPUT` (the message lists the fields)\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed"
+            "description": "Errors:\n- 400: `INVALID_INPUT` (the message lists the fields)\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed, or `CONTENT_REJECTED` (with `category`): the AI screening found it clearly offensive or harmful. Nothing is saved"
           }
         },
         {
@@ -2138,7 +2138,7 @@
                 "{{shop_id}}"
               ]
             },
-            "description": "Errors:\n- 403: `NOT_OWNER`\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed"
+            "description": "Errors:\n- 403: `NOT_OWNER`\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed, or `CONTENT_REJECTED` (with `category`): the AI screening found it clearly offensive or harmful. Nothing is saved"
           }
         },
         {
@@ -2335,7 +2335,7 @@
                 "posts"
               ]
             },
-            "description": "Errors:\n- 400: `INVALID_INPUT` (the message lists the fields)\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed"
+            "description": "Errors:\n- 400: `INVALID_INPUT` (the message lists the fields)\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed, or `CONTENT_REJECTED` (with `category`): the AI screening found it clearly offensive or harmful. Nothing is saved"
           }
         },
         {
@@ -2513,7 +2513,7 @@
                 "{{post_id}}"
               ]
             },
-            "description": "Errors:\n- 403: `NOT_AUTHOR`\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed"
+            "description": "Errors:\n- 403: `NOT_AUTHOR`\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed, or `CONTENT_REJECTED` (with `category`): the AI screening found it clearly offensive or harmful. Nothing is saved"
           }
         },
         {
@@ -2667,7 +2667,7 @@
                 "comments"
               ]
             },
-            "description": "Errors:\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed"
+            "description": "Errors:\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed, or `CONTENT_REJECTED` (with `category`): the AI screening found it clearly offensive or harmful. Nothing is saved"
           }
         },
         {

@@ -2,6 +2,26 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-04 (đợt 14): lọc nội dung bằng AI (thử trên máy, chưa deploy)
+
+- Server có thêm `ContentClassifier` (`src/core/classifier.ts`) và `ContentScreening` (`src/core/screening.service.ts`).
+  Bật bằng `MODERATION_AI=onnx|llm|both`; mặc định `off` giữ đúng spec (chỉ từ cấm).
+- Các tầng: từ cấm → 422 `BANNED_KEYWORD`; AI chắc chắn có hại → 422 `CONTENT_REJECTED`; AI nghi ngờ, tác giả đang bị
+  báo cáo, hoặc AI lỗi với tài khoản dưới 7 ngày → bài / sự kiện lưu `HIDDEN` kèm một báo cáo của hệ thống trong hàng
+  chờ admin (Dismiss = cho hiện, Remove = gỡ). Cửa hàng mới chỉ thêm `screening_note` ở trang duyệt cửa hàng. Bình
+  luận và deal chỉ bị từ chối, không bị giữ.
+- App hiện "Đã đăng. Bài sẽ hiện với mọi người sau khi admin duyệt." khi bài / sự kiện bị giữ, và lỗi tiếng Việt cho
+  `CONTENT_REJECTED`. API trả thêm `status` của bài viết.
+- Thử trên máy với 33 câu tiếng Việt: bản nhẹ chặn 12/12 câu chửi bới, không chặn nhầm câu nào (1 câu tiếng lóng bị
+  giữ chờ duyệt), nhưng không nhận ra rao bán ma tuý / lừa đảo; Qwen3Guard bắt thêm 4/6 câu loại đó, tốn khoảng 520 MB
+  RAM và 1 giây mỗi câu. Chi tiết và bảng so sánh: KE_HOACH_THANG12.md mục 5.
+- Test: backend 93 (thêm 18 trong `test/screening.e2e-spec.ts`, mô hình được thay bằng bản giả), Flutter 338, lint sạch.
+  Các test cũ chạy với `MODERATION_HOLD_REPORTED=false` để giữ đúng hành vi spec.
+- Thêm **từ cần duyệt** (`banned_keywords.action = REVIEW`, 30 từ khởi đầu trong `src/core/watch-words.ts`, `db:init`
+  thêm vào): bù phần mô hình nhẹ không hiểu (cá độ, lừa đảo việc làm, ma tuý, mại dâm, giấy tờ giả, tự tử).
+- Image API đổi sang `node:24-bookworm-slim`, có sẵn mô hình (khoá revision + SHA-256); thử container giới hạn 700 MB:
+  32/33 câu đúng, 0 từ chối nhầm, khoảng 340 MB RAM. Script bật trên AWS: `deploy/aws/enable-ai.ps1` (chưa chạy).
+
 ## 2026-12-04 (đợt 13): thông báo pop-up trong app, thông báo trên điện thoại, kế hoạch tháng 12
 
 Kế hoạch cho các yêu cầu mới (người dùng ảo, sở thích, lọc AI, duyệt sự kiện, bộ lọc bán kính) và kết quả đối chiếu

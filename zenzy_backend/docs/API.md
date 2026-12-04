@@ -16,8 +16,8 @@ from the Android emulator).
   across retries of that action.
 - Errors always look like `{ "code": "EVENT_LIMIT", "message": "…", "timestamp": "…" }`.
   Status codes: `400` invalid input (`INVALID_INPUT` + field messages), `401` not authenticated, `403` not
-  allowed, `404` not found (also for hidden or blocked items), `409` conflict, `422` `BANNED_KEYWORD`,
-  `429` `TOO_MANY_ATTEMPTS`, `503` feature not configured.
+  allowed, `404` not found (also for hidden or blocked items), `409` conflict, `422` `BANNED_KEYWORD`
+  or `CONTENT_REJECTED` (`{ category }`, see "AI screening" below), `429` `TOO_MANY_ATTEMPTS`, `503` feature not configured.
 - Anti-scraping (all `429`, with `retry_after` in seconds and the `Retry-After` header):
   - `RATE_LIMITED`: too many calls in a window. Every signed-in user: 600 requests / minute. Per route
     (account / IP): `GET /users` 30 / 100 an hour, `GET /users/{id}` 300 / 600 an hour, `GET /posts`
@@ -62,7 +62,9 @@ from the Android emulator).
 
 // Post
 { "id", "author": PublicUser, "text", "photo_urls": [], "place_name", "latitude", "longitude",
-  "like_count", "comment_count", "liked_by_me", "saved_by_me", "is_mine", "created_at", "updated_at" }
+  "like_count", "comment_count", "liked_by_me", "saved_by_me", "is_mine",
+  "status": "ACTIVE" | "HIDDEN",   // HIDDEN: only the author sees it, waiting for an admin
+  "created_at", "updated_at" }
 
 // Notification
 { "id", "type": "FRIEND_REQUEST" | …, "payload": { "message": "…", …ids }, "read_at": null, "created_at" }
@@ -208,6 +210,30 @@ foreground, a system notification in the background) and the server sends **no**
 socket is connected, so one alert is never shown twice. The push title depends on the type (`Friend request`,
 `Join request`, `New message`, …) and uses the Android channel `zenzy_alerts`.
 
+## AI screening (extension of BR-01 / BR-04)
+
+Off unless `MODERATION_AI` is set (`onnx`, `llm` or `both`; see `.env.example`). Text of posts, comments,
+events, shops and deals is checked in tiers:
+
+1. Banned keywords: `422 BANNED_KEYWORD`, nothing saved (unchanged).
+2. AI says clearly harmful (toxicity score ≥ `MODERATION_REJECT_AT`, or Qwen3Guard "Unsafe" for violence,
+   illegal acts or sexual content): `422 CONTENT_REJECTED { category }`, nothing saved.
+3. AI is unsure (score ≥ `MODERATION_REVIEW_AT`, or "Controversial", or self-harm / political / unethical):
+   posts and events are saved `HIDDEN` and a report from the system (reporter id `000000000000000000000000`)
+   goes into `GET /admin/reports` with the AI note; `DISMISS` publishes, `REMOVE` removes. A new shop is
+   PENDING anyway, so it only gets `screening_note`; an edit of an approved shop hides it.
+4. Watch words: entries of `banned_keywords` with `action: "REVIEW"` (and a `reason`) hold the post or event
+   the same way instead of refusing it. `npm run db:init` adds a starter list (`src/core/watch-words.ts`:
+   gambling, job scams, drugs, sex work, fake papers, self-harm). These work even with `MODERATION_AI=off`.
+5. Authors with open reports from people, or with content removed / a warning by an admin: their new posts
+   and events are held the same way (`MODERATION_HOLD_REPORTED`).
+6. Model unavailable or too slow: accounts younger than `MODERATION_NEW_USER_DAYS` are held, others publish.
+
+Comments and deals are never held: only tiers 1 and 2 apply.
+
+The API image already contains the model (`/app/models/vn-toxicity`, pinned revision, SHA-256 checked at
+build). On AWS, `deploy/aws/enable-ai.ps1` turns it on (SSM parameters + reload + watch words).
+
 ## Reports and administration (UC-16 to UC-20)
 
 | Method and path | Body / query | Success | Errors |
@@ -216,7 +242,7 @@ socket is connected, so one alert is never shown twice. The push title depends o
 | `POST /admin/login` | `username`, `password` | `200 { user: Me, tokens }`, only for `ADMIN` accounts (public route) | 401 `INVALID_CREDENTIALS` (message says how many tries are left), 403 `IP_BLOCKED` `{ retry_after }`: 3 wrong tries from one IP in 24 h block it from the admin sign-in and every `/admin/*` route for 24 h and e-mail `ADMIN_ALERT_EMAIL` |
 | `GET /admin/reports` | `status` = `OPEN` (default) / `RESOLVED`, `cursor` | `200 { items: [{ report_id, target_type, target_id, report_count, reasons, notes, first_reported_at, last_reported_at, target: {…} \| null }], next_cursor }` sorted by count, then oldest | 403 |
 | `PATCH /admin/reports/{report_id}` | `action` = `DISMISS` / `REMOVE` / `REMOVE_WARN` / `REMOVE_SUSPEND`, `reason` | `200 { report_id, status: "RESOLVED", action, applied, target_type, target_id }` (resolves every open report on that item; audit-logged; owner notified) | 403, 409 `ALREADY_RESOLVED` |
-| `GET /admin/shops` | `status` (default `PENDING`) | `200 { items: [...] }` oldest first | 403 |
+| `GET /admin/shops` | `status` (default `PENDING`) | `200 { items: [...] }` oldest first; `screening_note` says why the AI wants a closer look (or null) | 403 |
 | `PATCH /admin/shops/{shop_id}` | `decision` = `APPROVE` / `REJECT`, `reason` (required for reject) | `200 { id, status, reviewed_by, reject_reason }` | 403, 409 `SHOP_NOT_PENDING` |
 | `GET /admin/users` | `q` (username prefix) | `200 { items: [PublicUser + { role, status, suspend_reason, warnings, created_at, report_counts: { profile, content, open } }] }` | 403 |
 | `PATCH /admin/users/{user_id}/status` | `status` = `SUSPENDED` / `ACTIVE`, `reason` | `200 { id, status, reason }` (suspending logs the user out everywhere) | 403 |

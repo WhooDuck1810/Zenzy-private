@@ -11,34 +11,55 @@ import { NotificationDoc, NotificationType } from './types';
 // BR-01: banned keywords
 // ---------------------------------------------------------------------------
 
+/** A word that sends a post or event to the admin queue instead of refusing it. */
+export interface WatchWord {
+  word: string;
+  reason: 'ILLEGAL' | 'SCAM' | 'SENSITIVE' | 'OTHER';
+}
+
+const norm = (s: string) => s.normalize('NFC').toLowerCase();
+
 @Injectable()
 export class TextModeration {
-  private cache: { at: number; words: string[] } | null = null;
+  private cache: { at: number; words: string[]; watch: WatchWord[] } | null = null;
 
   constructor(
     private readonly db: Db,
     private readonly config: AppConfig,
   ) {}
 
-  private async words(): Promise<string[]> {
+  /** banned_keywords: action BLOCK (or missing) refuses the text, action REVIEW only holds it for an admin. */
+  private async lists(): Promise<{ words: string[]; watch: WatchWord[] }> {
     const now = Date.now();
     if (!this.cache || now - this.cache.at >= this.config.bannedKeywordCacheMs) {
-      const rows = await this.db.bannedKeywords.find().toArray();
-      this.cache = { at: now, words: rows.map((r) => r.keyword.normalize('NFC').toLowerCase()).filter(Boolean) };
+      const rows = (await this.db.bannedKeywords.find().toArray()).filter((r) => norm(r.keyword).trim());
+      this.cache = {
+        at: now,
+        words: rows.filter((r) => r.action !== 'REVIEW').map((r) => norm(r.keyword)),
+        watch: rows.filter((r) => r.action === 'REVIEW').map((r) => ({ word: norm(r.keyword), reason: r.reason ?? 'OTHER' })),
+      };
     }
-    return this.cache.words;
+    return this.cache;
+  }
+
+  private haystack(texts: Array<string | null | undefined>): string {
+    return norm(texts.filter((t): t is string => !!t).join('\n'));
   }
 
   /** Throws 422 BANNED_KEYWORD if any text contains a banned keyword; nothing is saved by the caller. */
   async assertClean(...texts: Array<string | null | undefined>): Promise<void> {
-    const words = await this.words();
+    const { words } = await this.lists();
     if (!words.length) return;
-    const haystack = texts
-      .filter((t): t is string => !!t)
-      .join('\n')
-      .normalize('NFC')
-      .toLowerCase();
+    const haystack = this.haystack(texts);
     if (words.some((w) => haystack.includes(w))) throw Err.bannedKeyword();
+  }
+
+  /** The first watch word found in the texts, or null. */
+  async watchWord(...texts: Array<string | null | undefined>): Promise<WatchWord | null> {
+    const { watch } = await this.lists();
+    if (!watch.length) return null;
+    const haystack = this.haystack(texts);
+    return watch.find((w) => haystack.includes(w.word)) ?? null;
   }
 }
 

@@ -496,6 +496,7 @@ class Post {
     this.likedByMe = false,
     this.savedByMe = false,
     this.isMine = false,
+    this.status = 'ACTIVE',
     required this.createdAt,
   });
   final String id;
@@ -508,7 +509,12 @@ class Post {
   final bool likedByMe;
   final bool savedByMe;
   final bool isMine;
+
+  /// ACTIVE, or HIDDEN while it waits for an admin (only the author ever gets a HIDDEN post).
+  final String status;
   final String createdAt;
+
+  bool get waitingForReview => status == 'HIDDEN';
 
   factory Post.fromJson(Json j) => Post(
         id: str(j['id']),
@@ -521,6 +527,7 @@ class Post {
         likedByMe: boolOf(j['liked_by_me']),
         savedByMe: boolOf(j['saved_by_me']),
         isMine: boolOf(j['is_mine']),
+        status: strOrNull(j['status']) ?? 'ACTIVE',
         createdAt: str(j['created_at']),
       );
 
@@ -535,6 +542,7 @@ class Post {
         likedByMe: likedByMe ?? this.likedByMe,
         savedByMe: savedByMe ?? this.savedByMe,
         isMine: isMine,
+        status: status,
         createdAt: createdAt,
       );
 }

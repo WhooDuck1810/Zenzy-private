@@ -36,6 +36,9 @@ export async function startApp(): Promise<TestContext> {
   // Every request comes from 127.0.0.1: rate limits are raised; the anti-scraping tests lower them again.
   process.env.RATE_LIMIT_SCALE = '1000';
   process.env.GEO_JUMPS_PER_HOUR = '100000';
+  // Spec behaviour (BR-04 post-moderation) by default; test/screening.e2e-spec.ts turns the extra tiers on.
+  process.env.MODERATION_AI = 'off';
+  process.env.MODERATION_HOLD_REPORTED = 'false';
   process.env.DOWNLOAD_USER = 'tester';
   process.env.DOWNLOAD_PASSWORD_HASH_B64 = Buffer.from(bcrypt.hashSync('download-pass', 4)).toString('base64');
   // Local-disk uploads are off unless a test turns them on (it then sets MEDIA_LOCAL_DIR itself).

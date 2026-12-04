@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Zenzy API
-  version: 1.6.0
+  version: 1.7.0
   description: |
     REST API of the Zenzy server (NestJS + MongoDB + Socket.IO). Every client (Android, iOS, web) uses
     these same routes.
@@ -1668,7 +1668,7 @@ components:
     Unauthorized: { description: '`UNAUTHENTICATED`: missing or expired access token (refresh and retry)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     Forbidden: { description: '`FORBIDDEN` (admin role required) or `IP_BLOCKED`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     NotFound: { description: '`NOT_FOUND` (also for hidden items and users who blocked you)', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
-    BannedKeyword: { description: '`BANNED_KEYWORD`: the text contains a word that is not allowed', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+    BannedKeyword: { description: '`BANNED_KEYWORD`: the text contains a word that is not allowed, or `CONTENT_REJECTED` (with `category`): the AI screening found it clearly offensive or harmful. Nothing is saved', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
     TooMany:
       description: '`TOO_MANY_ATTEMPTS`, `RATE_LIMITED`, `BROWSING_PAUSED` or `LOCATION_JUMP`'
       headers:
@@ -1903,6 +1903,10 @@ components:
         liked_by_me: { type: boolean }
         saved_by_me: { type: boolean }
         is_mine: { type: boolean }
+        status:
+          type: string
+          enum: [ACTIVE, HIDDEN]
+          description: HIDDEN only reaches the author, for a post waiting for an admin (held by the AI screening or by reports)
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
     Comment:

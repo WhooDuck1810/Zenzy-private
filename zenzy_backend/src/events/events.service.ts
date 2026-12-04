@@ -4,7 +4,8 @@ import { Err, iso, point, publicUser } from '../common/http';
 import { AccessService } from '../core/access.service';
 import { Db, isDuplicateKey } from '../core/db';
 import { RealtimeGateway } from '../core/realtime.gateway';
-import { NotificationsService, TextModeration } from '../core/support.services';
+import { ContentScreening } from '../core/screening.service';
+import { NotificationsService } from '../core/support.services';
 import { ConversationDoc, EventDoc, EventType, MAX_ACTIVE_EVENTS, ParticipantDoc, ParticipantStatus, UserDoc } from '../core/types';
 
 export interface EventInput {
@@ -49,7 +50,7 @@ export class EventsService {
   constructor(
     private readonly db: Db,
     private readonly access: AccessService,
-    private readonly text: TextModeration,
+    private readonly screening: ContentScreening,
     private readonly realtime: RealtimeGateway,
     private readonly notifications: NotificationsService,
   ) {}
@@ -84,7 +85,8 @@ export class EventsService {
     const starts = input.start_time ?? now;
     if (input.end_time <= starts) throw Err.badRequest('INVALID_INPUT', 'end_time must be later than start_time');
     if (input.end_time <= now) throw Err.badRequest('INVALID_INPUT', 'end_time must be in the future');
-    await this.text.assertClean(input.title, input.description, input.place_name); // BR-01 -> 422, nothing saved
+    // BR-01 / AI -> 422, nothing saved. A held event is saved HIDDEN and waits in the admin queue.
+    const hold = await this.screening.screen(user, input.title, input.description, input.place_name);
 
     const event: EventDoc = {
       _id: new ObjectId(),
@@ -99,7 +101,8 @@ export class EventsService {
       max_participants: input.max_participants,
       approved_count: 0,
       audience: input.audience,
-      status: 'OPEN',
+      status: hold ? 'HIDDEN' : 'OPEN',
+      ...(hold ? { status_before_hidden: 'OPEN' as const } : {}),
       conversation_id: new ObjectId(),
       created_at: now,
       updated_at: now,
@@ -130,6 +133,7 @@ export class EventsService {
       await this.db.events.insertOne(event, { session });
     });
 
+    if (hold) await this.screening.flag('EVENT', event._id, hold);
     this.realtime.joinConversation(user._id, conversation._id);
     await this.broadcast('event:created', event);
     return { ...eventSummary(event), conversation_id: conversation._id.toHexString() };
@@ -147,7 +151,7 @@ export class EventsService {
     if (max !== null && max < event.approved_count) {
       throw Err.conflict('MAX_BELOW_APPROVED', 'max_participants is lower than the number of approved members');
     }
-    await this.text.assertClean(patch.title, patch.description, patch.place_name);
+    const hold = await this.screening.screen(user, patch.title, patch.description, patch.place_name);
 
     const set: Partial<EventDoc> = { starts_at: starts, ends_at: ends, max_participants: max, updated_at: new Date() };
     if (patch.title !== undefined) set.title = patch.title;
@@ -159,6 +163,12 @@ export class EventsService {
       set.loc = point(patch.latitude ?? event.loc.coordinates[1], patch.longitude ?? event.loc.coordinates[0]);
     }
     set.status = max !== null && event.approved_count >= max ? 'FULL' : 'OPEN';
+    // Held edits hide the event until an admin dismisses the system report; the viewers are taken before hiding.
+    const viewersBefore = hold ? await this.access.filterEventViewers(event, await this.realtime.connectedUserIds()) : [];
+    if (hold) {
+      set.status_before_hidden = set.status;
+      set.status = 'HIDDEN';
+    }
 
     const updated = await this.db.events.findOneAndUpdate(
       { _id: event._id, status: { $in: ['OPEN', 'FULL'] } },
@@ -167,6 +177,10 @@ export class EventsService {
     );
     if (!updated) throw Err.conflict('EVENT_NOT_ACTIVE', 'Only an active event can be edited');
     if (patch.title !== undefined) await this.db.conversations.updateOne({ _id: event.conversation_id }, { $set: { name: patch.title } });
+    if (hold) {
+      await this.screening.flag('EVENT', event._id, hold);
+      this.realtime.emitToUsers(viewersBefore, 'event:updated', { id: event._id.toHexString(), status: 'HIDDEN' });
+    }
     await this.broadcast('event:updated', updated);
     return eventSummary(updated);
   }

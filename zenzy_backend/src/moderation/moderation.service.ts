@@ -353,6 +353,7 @@ export class ModerationService {
         status: s.status,
         hidden: s.hidden,
         reject_reason: s.reject_reason,
+        screening_note: s.screening_note ?? null,
         created_at: iso(s.created_at),
       })),
     };

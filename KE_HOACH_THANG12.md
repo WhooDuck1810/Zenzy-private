@@ -136,6 +136,48 @@ RAM, 50-100 ms mỗi bài trên CPU) và chạy bằng `onnxruntime-node` ngay t
 HATE → từ chối, OFFENSIVE hoặc lỗi / quá thời gian → hàng chờ admin. Trước khi dùng phải kiểm tra giấy phép của ViHSD
 và của mô hình, và thử với 50-100 câu tiếng Việt thật (teencode, không dấu).
 
+### Kết quả thử trên máy (2026-12-04, chưa deploy)
+
+Đã làm xong trong backend (`MODERATION_AI`, mặc định `off` = đúng spec), xem `docs/API.md` mục "AI screening".
+
+- **Bản nhẹ**: [dangvansam/vietnamese-toxicity](https://huggingface.co/dangvansam/vietnamese-toxicity) (MIT, ViSoBERT
+  huấn luyện trên ViHSD + ViCTSD, có sẵn ONNX 98 MB, 1 đầu ra "độc hại" 0-1). Chạy trong process API: tải 0,5 giây,
+  RAM thêm khoảng 330 MB, **10-40 ms** mỗi câu. Ngưỡng: ≥ 0,9 từ chối, 0,5-0,9 chờ admin.
+- **Qwen3Guard-Gen-0.6B** Q4_K_M (484 MB, Apache-2.0) trong container llama.cpp giới hạn 1,2 GB RAM và 2 CPU (giả lập
+  phần dành cho AI trên t3.small 2 GB): RAM thực dùng khoảng **520 MB**, **khoảng 1 giây** mỗi câu trên laptop (t3.small
+  sẽ chậm hơn, nhất là khi hết CPU credit).
+
+Bộ 33 câu thử (15 bình thường, 12 chửi bới / kỳ thị / đe doạ, 6 rao bán ma tuý, cá độ, lừa đảo, mại dâm, giấy tờ
+giả, tự tử), đăng thật qua `POST /posts`:
+
+| | Câu bình thường được đăng | Câu chửi bới bị chặn | Câu vi phạm khác bị chặn hoặc giữ |
+|---|---|---|---|
+| Bản nhẹ (`onnx`) | 14/15 (1 câu "mệt vl, dí sml" bị giữ chờ duyệt) | **12/12** | 0/6 |
+| Chỉ Qwen | 14/15 (1 câu không dấu bị giữ) | 9/12 (sót "con đĩ", "gay bệnh hoạn", "óc chó" không dấu) | 4/6 |
+| Cả hai (`both`) | 13/15 (2 câu bị giữ, không câu nào bị từ chối) | **12/12** | **4/6** (sót cá độ và "việc nhẹ lương cao") |
+
+Nhận xét:
+- Bản nhẹ rất tốt với chửi bới, kỳ thị, kể cả teencode và không dấu, nhưng **không hiểu** rao bán hàng cấm, lừa đảo,
+  mại dâm, tự tử (mô hình chỉ học "độc hại"). Câu bình thường bị nhầm chỉ bị giữ chờ duyệt, không bị từ chối.
+- Qwen bổ sung đúng phần đó (ma tuý, mại dâm, giấy tờ giả, tự tử) nhưng cần thêm 2 GB RAM (khoảng 19 USD/tháng) và làm
+  mỗi lần đăng chậm thêm khoảng 1 giây.
+- Cả hai đều sót cá độ và "việc nhẹ lương cao". Rẻ nhất là thêm một **danh sách từ cần duyệt** (khác danh sách từ cấm:
+  không từ chối mà giữ chờ admin) như "cá độ", "nạp tiền", "việc nhẹ lương cao", "đi khách", "bán cỏ".
+
+**Đã thêm danh sách từ cần duyệt** (`banned_keywords` có `action: REVIEW`, danh sách khởi đầu ở
+`zenzy_backend/src/core/watch-words.ts`, 30 từ: cá độ, việc nhẹ lương cao, bán cỏ, đi khách, sim rác, tự tử...).
+Gặp từ này thì bài / sự kiện bị giữ chờ admin, không bị từ chối. Chạy lại 33 câu trên **image Docker mới, giới hạn
+700 MB RAM**: 14/15 câu bình thường được đăng (1 câu bị giữ, 0 câu bị từ chối nhầm), 12/12 câu chửi bới bị chặn,
+**6/6** câu vi phạm khác bị giữ chờ duyệt; RAM container khoảng 340 MB, 30-90 ms mỗi bài.
+
+Đã chuẩn bị deploy:
+- Image API đổi từ `node:24-alpine` sang `node:24-bookworm-slim` (onnxruntime-node cần glibc). Mô hình được tải lúc
+  build, khoá theo revision và kiểm tra SHA-256, nằm trong image ở `/app/models/vn-toxicity` (không đưa vào git).
+  Bỏ bản ONNX cho trình duyệt và binary của hệ điều hành khác: image 761 MB khi giải nén (cũ 345 MB).
+- `deploy/aws/enable-ai.ps1`: ghi `MODERATION_AI=onnx` vào SSM, khởi động lại API, chạy `db-init` để thêm từ cần duyệt
+  vào MongoDB Atlas, in RAM còn trống. Chạy sau `deploy.ps1`. Tắt lại: `-Mode off`.
+- Chưa đo trên t3.micro thật (1 GB RAM + 1 GB swap): API cũ khoảng 150 MB, thêm mô hình khoảng 200-330 MB.
+
 ## 6. Admin: mục duyệt sự kiện
 
 - Trang admin thêm tab **Events** cạnh Shops: danh sách sự kiện `PENDING_REVIEW` (từ mục 5), xem tiêu đề, mô tả, nơi

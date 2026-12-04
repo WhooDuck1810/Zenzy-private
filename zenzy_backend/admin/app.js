@@ -163,6 +163,7 @@
           <div class="target">${esc(s.description) || '<span class="muted">No description</span>'}</div>
           ${s.menu.length ? `<table><tr><th>Menu item</th><th>Price (VND)</th></tr>${s.menu.map((m) => `<tr><td>${esc(m.name)}</td><td>${Number(m.price).toLocaleString()}</td></tr>`).join('')}</table>` : ''}
           ${s.reject_reason ? `<div class="muted">Reject reason: ${esc(s.reject_reason)}</div>` : ''}
+          ${s.screening_note ? `<div class="muted">⚠ ${esc(s.screening_note)}</div>` : ''}
           ${s.status === 'PENDING' ? `<input class="reason" placeholder="Reason (required to reject)" style="width:100%;margin-top:8px"><div class="error" data-err></div>
           <div class="actions"><button class="btn primary" data-d="APPROVE">Approve</button><button class="btn" data-d="REJECT">Reject</button></div>` : ''}
         </div>`);

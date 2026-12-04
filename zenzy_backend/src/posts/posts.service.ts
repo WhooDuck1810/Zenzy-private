@@ -3,7 +3,7 @@ import { Filter, ObjectId } from 'mongodb';
 import { Err, iso, nextTimeCursor, point, publicUser, timeCursorFilter } from '../common/http';
 import { AccessService } from '../core/access.service';
 import { Db, isDuplicateKey } from '../core/db';
-import { TextModeration } from '../core/support.services';
+import { ContentScreening } from '../core/screening.service';
 import { PAGE_SIZE, PostDoc, UserDoc } from '../core/types';
 
 @Injectable()
@@ -11,7 +11,7 @@ export class PostsService {
   constructor(
     private readonly db: Db,
     private readonly access: AccessService,
-    private readonly text: TextModeration,
+    private readonly screening: ContentScreening,
   ) {}
 
   /** Adds author (looked up at read time, never copied) and the caller's like/save state. */
@@ -47,6 +47,8 @@ export class PostsService {
       liked_by_me: liked.has(p._id.toHexString()),
       saved_by_me: saved.has(p._id.toHexString()),
       is_mine: p.author_id.equals(viewer._id),
+      // HIDDEN: waiting for an admin (held by the screening or by reports); only the author ever sees it.
+      status: p.status,
       created_at: iso(p.created_at),
       updated_at: iso(p.updated_at),
     }));
@@ -81,7 +83,7 @@ export class PostsService {
     user: UserDoc,
     input: { text: string; photo_urls: string[]; place_name?: string | null; latitude?: number; longitude?: number },
   ) {
-    await this.text.assertClean(input.text, input.place_name); // BR-01 -> 422, nothing saved
+    const hold = await this.screening.screen(user, input.text, input.place_name); // BR-01 / AI -> 422, nothing saved
     const now = new Date();
     const post: PostDoc = {
       _id: new ObjectId(),
@@ -90,13 +92,15 @@ export class PostsService {
       photos: input.photo_urls,
       place_name: input.place_name ?? null,
       ...(input.latitude !== undefined && input.longitude !== undefined ? { loc: point(input.latitude, input.longitude) } : {}),
-      status: 'ACTIVE', // posts are post-moderated (BR-04)
+      // Posts are post-moderated (BR-04), except those the screening holds for an admin.
+      status: hold ? 'HIDDEN' : 'ACTIVE',
       like_count: 0,
       comment_count: 0,
       created_at: now,
       updated_at: now,
     };
     await this.db.posts.insertOne(post);
+    if (hold) await this.screening.flag('POST', post._id, hold);
     return (await this.present(user, [post]))[0];
   }
 
@@ -123,12 +127,13 @@ export class PostsService {
 
   async update(user: UserDoc, postId: ObjectId, text: string) {
     const post = await this.loadOwn(user, postId);
-    await this.text.assertClean(text);
+    const hold = await this.screening.screen(user, text);
     const updated = await this.db.posts.findOneAndUpdate(
       { _id: post._id },
-      { $set: { text, updated_at: new Date() } },
+      { $set: { text, updated_at: new Date(), ...(hold && post.status === 'ACTIVE' ? { status: 'HIDDEN' as const } : {}) } },
       { returnDocument: 'after' },
     );
+    if (hold) await this.screening.flag('POST', post._id, hold);
     return (await this.present(user, [updated!]))[0];
   }
 
@@ -208,7 +213,7 @@ export class PostsService {
 
   async addComment(user: UserDoc, postId: ObjectId, text: string) {
     const post = await this.loadVisible(user, postId);
-    await this.text.assertClean(text);
+    await this.screening.assertAllowed(text);
     const comment = { _id: new ObjectId(), post_id: post._id, author_id: user._id, text, created_at: new Date() };
     await this.db.postComments.insertOne(comment);
     await this.db.posts.updateOne({ _id: post._id }, { $inc: { comment_count: 1 } });

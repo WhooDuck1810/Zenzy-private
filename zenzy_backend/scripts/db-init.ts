@@ -1,6 +1,7 @@
 /**
  * Creates collections, JSON Schema validators and indexes (spec 4.8: versioned index scripts),
- * then optionally creates the first admin account and the banned-keyword list.
+ * adds the default watch words (src/core/watch-words.ts), then optionally creates the first admin account
+ * and the banned-keyword list.
  *
  *   npm run db:init
  *   ADMIN_USERNAME=admin ADMIN_PASSWORD='...' npm run db:init
@@ -11,6 +12,7 @@
 import * as bcrypt from 'bcryptjs';
 import { MongoClient, ObjectId } from 'mongodb';
 import { ensureSchema, SCHEMA_VERSION } from '../src/core/schema';
+import { DEFAULT_WATCH_WORDS } from '../src/core/watch-words';
 
 async function main(): Promise<void> {
   const uri = process.env.MONGODB_URI;
@@ -29,6 +31,13 @@ async function main(): Promise<void> {
     await db.collection('banned_keywords').updateOne({ keyword }, { $setOnInsert: { keyword } }, { upsert: true });
   }
   if (words.length) console.log(`banned keywords upserted: ${words.length}`);
+
+  // Watch words: hold posts and events for an admin instead of refusing them. Never overwrites an entry
+  // that already exists (an admin may have turned one into a banned word or removed its review).
+  for (const w of DEFAULT_WATCH_WORDS) {
+    await db.collection('banned_keywords').updateOne({ keyword: w.keyword }, { $setOnInsert: { ...w, action: 'REVIEW' } }, { upsert: true });
+  }
+  console.log(`watch words checked: ${DEFAULT_WATCH_WORDS.length}`);
 
   const username = process.env.ADMIN_USERNAME?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
