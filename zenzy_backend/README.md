@@ -8,7 +8,7 @@ Backend API for the Zenzy app, built from `Zenzy_Specification.pdf` (sections 2.
 | Database | **MongoDB** only (Atlas in production): 2dsphere, TTL and unique indexes, JSON Schema validators, multi-document transactions |
 | Real time | **Socket.IO** in the same process |
 | Auth | Username + password (**bcrypt**, separate `credentials` collection) and **Google ID-token** verification; **JWT** access tokens (15 min) + hashed, rotated refresh tokens (30 days) |
-| Media | **S3** signed uploads + CloudFront (spec allows "S3-compatible storage or Cloudinary"; S3 chosen because the target is AWS) |
+| Media | **S3** signed uploads, images read directly from the bucket (spec allows "S3-compatible storage or Cloudinary"; S3 chosen because the target is AWS) |
 | Push | **FCM HTTP v1** (optional) |
 | Validation | zod (spec leaves it open; small and explicit) |
 | Hosting | AWS EC2 + Docker + Caddy, see [docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md) |
@@ -107,7 +107,7 @@ spec's sequence diagrams (4.6) plus the business rules:
 ## Deploy
 
 Step-by-step guide: **[docs/DEPLOY-AWS.md](docs/DEPLOY-AWS.md)** (EC2 t3.micro + Elastic IP + free
-Let's Encrypt HTTPS via Caddy + ECR + SSM Parameter Store + S3/CloudFront + MongoDB Atlas M0;
+Let's Encrypt HTTPS via Caddy + ECR + SSM Parameter Store + S3 + MongoDB Atlas M0;
 ≈ $0/month inside the free tier, ≈ $15/month after). After that, every release is:
 
 ```powershell

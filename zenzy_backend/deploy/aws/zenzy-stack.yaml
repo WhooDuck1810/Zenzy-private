@@ -2,7 +2,7 @@ AWSTemplateFormatVersion: '2010-09-09'
 Description: >
   Zenzy API on one EC2 instance (Docker Compose: API container + Caddy for automatic HTTPS),
   with an Elastic IP, an ECR repository for the image, secrets in SSM Parameter Store, and an
-  optional S3 bucket + CloudFront distribution for uploaded images. MongoDB is MongoDB Atlas
+  optional S3 bucket for uploaded images (read directly from S3). MongoDB is MongoDB Atlas
   (created separately). See server/docs/DEPLOY-AWS.md.
 
 Parameters:
@@ -25,7 +25,7 @@ Parameters:
     Type: String
     Default: 'true'
     AllowedValues: ['true', 'false']
-    Description: Create the S3 bucket and CloudFront distribution for avatars and photos.
+    Description: Create the S3 bucket for avatars and photos.
   CorsOrigins:
     Type: String
     Default: ''
