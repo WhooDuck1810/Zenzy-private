@@ -12,7 +12,7 @@ Android app ──HTTPS / WSS──▶ Elastic IP ─▶ EC2 t3.micro (Docker)
                                             └─ api    : this NestJS server (REST /v1 + Socket.IO)
                                                  │  secrets from SSM Parameter Store
                                                  ├────────▶ MongoDB Atlas M0 (free, Singapore)
-                                                 └────────▶ S3 bucket ─▶ CloudFront (photos)
+                                                 └────────▶ S3 bucket (photos, read directly from S3)
 ```
 
 | Piece | AWS service | Why this one |
@@ -22,7 +22,7 @@ Android app ──HTTPS / WSS──▶ Elastic IP ─▶ EC2 t3.micro (Docker)
 | HTTPS | **Caddy** container on the instance | Gets and renews a free Let's Encrypt certificate automatically (TLS 1.2+, NFR-07). No load balancer needed. |
 | Image registry | **ECR** | Holds the API image; the stack keeps the newest 5 images. |
 | Secrets | **SSM Parameter Store** (SecureString) | Free for standard parameters; the database string and JWT secret never sit in the repo or the app (NFR-15). |
-| Media | **S3 + CloudFront** | Signed uploads straight from the phone; images served through the CDN (spec 4.1). Optional. |
+| Media | **S3** | Signed uploads straight from the phone; the app reads images directly from the bucket's regional URL (only `media/*` is public, keys are random UUIDs) (spec 4.1). No CloudFront: for a prototype in one region a CDN adds setup without a visible gain. Optional. |
 | Database | **MongoDB Atlas M0** (not AWS, but hosted on AWS) | The spec's chosen database (section 4.4). M0 is free and supports the transactions the API uses. |
 | Shell access | **SSM Session Manager** | A browser terminal on the instance; no SSH key or open port 22. |
 
@@ -42,7 +42,7 @@ Prices are for Singapore, checked against my knowledge as of 2026; confirm on th
 | Public IPv4 (Elastic IP, attached) | 750 h/month free | ≈ $3.60/month |
 | ECR (≈ 5 images × 100 MB compressed) | 500 MB free | < $0.10/month |
 | S3 (photos, a few GB) | 5 GB free | ≈ $0.025/GB/month |
-| CloudFront | 1 TB/month free (always) | — |
+| Data transfer out to the Internet | 100 GB/month free (always) | ≈ $0.12/GB above that |
 | SSM Parameter Store (standard) | free | free |
 | MongoDB Atlas M0 | free | free |
 | DNS name from DuckDNS | free | free |
@@ -131,8 +131,8 @@ aws cloudformation deploy `
   --parameter-overrides DomainName=zenzy-api.duckdns.org AcmeEmail=you@example.com
 ```
 
-It takes about 5–8 minutes (the CloudFront distribution is the slow part). Options:
-`EnableMedia=false` skips S3/CloudFront (uploads then return `503 UPLOADS_NOT_CONFIGURED`);
+It takes a few minutes. Options:
+`EnableMedia=false` skips the S3 bucket (uploads then return `503 UPLOADS_NOT_CONFIGURED`);
 `InstanceType=t2.micro` if `t3.micro` is not free-tier eligible in your account.
 
 Then print the outputs:

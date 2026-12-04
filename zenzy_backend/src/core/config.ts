@@ -35,7 +35,7 @@ export class AppConfig {
 
   readonly s3Bucket = process.env.S3_BUCKET ?? '';
   readonly s3Region = process.env.AWS_REGION ?? process.env.S3_REGION ?? 'ap-southeast-1';
-  /** Public base URL that serves uploaded objects (CloudFront domain), without a trailing slash. */
+  /** Public base URL that serves uploaded objects (the S3 bucket's regional URL, or a CDN domain if one is added), without a trailing slash. */
   readonly mediaPublicBaseUrl = (process.env.MEDIA_PUBLIC_BASE_URL ?? '').replace(/\/+$/, '');
 
   /**
