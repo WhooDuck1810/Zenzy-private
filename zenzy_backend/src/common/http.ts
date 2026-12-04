@@ -38,6 +38,8 @@ export const Err = {
   notFound: (message = 'Not found') => new ApiError(404, 'NOT_FOUND', message),
   conflict: (code: string, message: string) => new ApiError(409, code, message),
   bannedKeyword: () => new ApiError(422, 'BANNED_KEYWORD', 'The text contains a word that is not allowed'),
+  contentRejected: (category: string) =>
+    new ApiError(422, 'CONTENT_REJECTED', 'The text looks offensive or harmful and was not posted', { category }),
   tooMany: (message = 'Too many attempts, try again later') => new ApiError(429, 'TOO_MANY_ATTEMPTS', message),
 };
 

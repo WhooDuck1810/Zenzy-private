@@ -7,8 +7,13 @@
 - **PATCH** (`1.5.0` → `1.5.1`): sửa lỗi, chỉnh nhỏ, cập nhật tài liệu hoặc nhật ký.
 
 Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đầu bằng số bản đó. Số bản của app nằm ở
-`zenzy_frontend/pubspec.yaml` (`1.6.0+10600`: số sau dấu `+` là mã bản Android, tính bằng
+`zenzy_frontend/pubspec.yaml` (`1.7.0+10700`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
+
+## 1.7.0 (2026-12-04)
+Lọc nội dung bằng AI (bật bằng `MODERATION_AI=onnx`): mô hình ViSoBERT tiếng Việt chặn câu chửi bới, kỳ thị; nội dung
+đáng ngờ, có từ cần duyệt (cá độ, lừa đảo, ma tuý...) hoặc của người đang bị báo cáo thì bị giữ chờ admin duyệt.
+Image API chuyển sang Debian slim và có sẵn mô hình; script `enable-ai.ps1` để bật trên AWS.
 
 ## 1.6.0 (2026-12-04)
 Thông báo trong app dạng banner gọn, thông báo đẩy trên điện thoại (có xin quyền), kế hoạch tháng 12.

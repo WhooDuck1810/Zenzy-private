@@ -9,12 +9,14 @@ import { ChatService } from './chat/chat.service';
 import { AllExceptionsFilter, AuthGuard, Public } from './common/http';
 import { AbuseService, RateLimitGuard } from './core/abuse.service';
 import { AccessService } from './core/access.service';
+import { ContentClassifier } from './core/classifier';
 import { AppConfig } from './core/config';
 import { Db } from './core/db';
 import { JobsService } from './core/jobs.service';
 import { MailService } from './core/mail.service';
 import { MediaService } from './core/media.service';
 import { RealtimeGateway } from './core/realtime.gateway';
+import { ContentScreening } from './core/screening.service';
 import { IdempotencyService, NotificationsService, PushService, TextModeration } from './core/support.services';
 import { EventsController, MyEventsController } from './events/events.controller';
 import { EventsService } from './events/events.service';
@@ -69,6 +71,8 @@ export class HealthController {
     AbuseService,
     RealtimeGateway,
     TextModeration,
+    ContentClassifier,
+    ContentScreening,
     IdempotencyService,
     PushService,
     NotificationsService,

@@ -52,7 +52,9 @@ class _EventEditorPageState extends State<EventEditorPage> {
 
   Future<void> _submit() async {
     final saved = await vm.submit();
-    if (saved != null) Nav.replace(EventDetailRoute(saved.id));
+    if (saved == null) return;
+    if (saved.status == 'HIDDEN') toast(tr('Saved. An admin will check this event before others can see it.'));
+    Nav.replace(EventDetailRoute(saved.id));
   }
 
   Widget _timeBox(String label, DateTime v, bool bad, ValueChanged<DateTime> set) => Expanded(

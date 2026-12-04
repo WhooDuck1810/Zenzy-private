@@ -128,7 +128,13 @@ export const COLLECTIONS: CollectionDef[] = [
       status: ['OPEN', 'RESOLVED'],
     },
   },
-  { name: 'banned_keywords', indexes: [{ key: { keyword: 1 }, unique: true }], required: ['keyword'] },
+  {
+    // action BLOCK (or missing): refused with 422 (BR-01). REVIEW: posts and events wait for an admin.
+    name: 'banned_keywords',
+    indexes: [{ key: { keyword: 1 }, unique: true }],
+    required: ['keyword'],
+    enums: { action: ['BLOCK', 'REVIEW'], reason: ['ILLEGAL', 'SCAM', 'SENSITIVE', 'OTHER'] },
+  },
   {
     // BR-07 / NFR-16: insert-only. The API exposes no update or delete for this collection.
     name: 'admin_audit_log',

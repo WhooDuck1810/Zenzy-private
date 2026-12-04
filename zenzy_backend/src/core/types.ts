@@ -212,6 +212,8 @@ export interface ShopDoc {
   hidden: boolean;
   reviewed_by: ObjectId | null;
   reject_reason: string | null;
+  /** Why the AI screening thinks an admin should look closely at this shop (shown in the admin shop list). */
+  screening_note?: string | null;
   menu: MenuItem[];
   /** Free-text opening hours, e.g. "07:00 – 22:00" (shown on the shop screen). */
   hours: string;
@@ -282,6 +284,14 @@ export interface NotificationDoc {
 }
 
 export type ReportTargetType = 'POST' | 'EVENT' | 'SHOP' | 'USER';
+
+/** BR-01 banned keyword, or (action REVIEW) a watch word that holds posts and events for an admin. */
+export interface KeywordDoc {
+  _id?: ObjectId;
+  keyword: string;
+  action?: 'BLOCK' | 'REVIEW';
+  reason?: 'ILLEGAL' | 'SCAM' | 'SENSITIVE' | 'OTHER';
+}
 
 export interface ReportDoc {
   _id: ObjectId;

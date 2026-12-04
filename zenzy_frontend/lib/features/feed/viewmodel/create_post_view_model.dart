@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../services/location_service.dart';
+import '../../../data/models.dart';
 import '../data/post_repository.dart';
 
 /// Tạo (≤ 500 ký tự, tối đa 4 ảnh) hoặc sửa bài. Bị từ chối vì từ cấm (BR-01) thì giữ nguyên bản nháp;
@@ -68,6 +69,9 @@ class CreatePostViewModel extends ChangeNotifier {
     _notify();
   }
 
+  /// True khi bài vừa đăng / sửa đang bị giữ lại chờ admin duyệt (bộ lọc AI hoặc đang bị báo cáo).
+  bool waitingForReview = false;
+
   /// Đăng bài mới hoặc lưu bài đang sửa. Trả về true nếu thành công.
   Future<bool> submit() async {
     if (!canSubmit) return false;
@@ -76,14 +80,16 @@ class CreatePostViewModel extends ChangeNotifier {
     uploadError = null;
     _notify();
     try {
+      final Post saved;
       if (editing) {
-        await _repo.edit(editingId!, text.trim());
+        saved = await _repo.edit(editingId!, text.trim());
       } else {
         final at = attachLocation ? _location.center : null;
         final place = placeName.trim();
-        await _repo.create(text.trim(), List.of(_photos), place.isEmpty ? null : place, at?.latitude, at?.longitude, _key);
+        saved = await _repo.create(text.trim(), List.of(_photos), place.isEmpty ? null : place, at?.latitude, at?.longitude, _key);
         _key = _repo.newKey();
       }
+      waitingForReview = saved.waitingForReview;
       return true;
     } catch (e) {
       error = e;

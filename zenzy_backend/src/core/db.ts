@@ -23,6 +23,7 @@ import {
   RateCounterDoc,
   ProfileViewDoc,
   SearchCenterDoc,
+  KeywordDoc,
 } from './types';
 
 /** The only place that holds the MongoDB connection (NFR-15: no client ever connects to the database). */
@@ -51,7 +52,7 @@ export class Db implements OnModuleInit, OnModuleDestroy {
   notifications: Collection<NotificationDoc>;
   deviceTokens: Collection<{ _id?: ObjectId; user_id: ObjectId; token: string; platform: string; updated_at: Date }>;
   reports: Collection<ReportDoc>;
-  bannedKeywords: Collection<{ _id?: ObjectId; keyword: string }>;
+  bannedKeywords: Collection<KeywordDoc>;
   auditLog: Collection<Document>;
   idempotencyKeys: Collection<Document>;
   loginAttempts: Collection<Document>;

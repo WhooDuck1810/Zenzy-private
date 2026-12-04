@@ -96,6 +96,25 @@ export class AppConfig {
   readonly jobsEnabled = (process.env.JOBS_ENABLED ?? 'true') === 'true';
   readonly bannedKeywordCacheMs = Number(process.env.BANNED_KEYWORD_CACHE_MS ?? 30000);
 
+  /**
+   * AI content screening: off, onnx (the small Vietnamese toxicity model in this process), llm (Qwen3Guard
+   * behind a llama.cpp server) or both. Off keeps the spec behaviour: banned keywords only.
+   */
+  readonly moderationAi = (process.env.MODERATION_AI ?? 'off') as 'off' | 'onnx' | 'llm' | 'both';
+  /** Folder holding the ONNX model (onnx/model.onnx) and its tokenizer files. */
+  readonly moderationModelDir = process.env.MODERATION_MODEL_DIR ?? '';
+  /** Base URL of the llama.cpp server running Qwen3Guard-Gen, e.g. http://127.0.0.1:8090. */
+  readonly moderationLlmUrl = process.env.MODERATION_LLM_URL ?? '';
+  /** Toxicity score (0-1) from which text is refused, and from which it waits for an admin. */
+  readonly moderationRejectAt = Number(process.env.MODERATION_REJECT_AT ?? 0.9);
+  readonly moderationReviewAt = Number(process.env.MODERATION_REVIEW_AT ?? 0.5);
+  /** How long to wait for the model before treating it as unavailable. */
+  readonly moderationTimeoutMs = Number(process.env.MODERATION_TIMEOUT_MS ?? 8000);
+  /** Accounts younger than this many days are held for review when the model is unavailable. */
+  readonly moderationNewUserDays = Number(process.env.MODERATION_NEW_USER_DAYS ?? 7);
+  /** Hold new posts and events of users with open reports or content removed by an admin. */
+  readonly moderationHoldReported = (process.env.MODERATION_HOLD_REPORTED ?? 'true') === 'true';
+
   constructor() {
     if (this.jwtSecret.length < 32) {
       if (this.nodeEnv === 'production') {
