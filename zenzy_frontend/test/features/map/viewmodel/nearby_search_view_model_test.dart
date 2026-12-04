@@ -203,6 +203,64 @@ void main() {
       });
     });
 
+    test('a filter with an empty box lists what is nearby; clearing the filters clears the list', () {
+      repo.hits = const [_hit];
+      withVm((async, vm) {
+        vm.toggleEventType('SPORTS');
+        async.elapse(const Duration(milliseconds: 300));
+        expect(repo.calls, ['search::null types=SPORTS']);
+        expect(vm.results, hasLength(1));
+
+        vm.toggleEventType('STUDY');
+        vm.setRadiusKm(3);
+        async.elapse(const Duration(milliseconds: 300));
+        expect(repo.calls.last, 'search::null types=SPORTS,STUDY r=3000');
+
+        repo.calls.clear();
+        vm.clearFilters();
+        async.elapse(const Duration(seconds: 1));
+        expect((vm.results, vm.filtersActive), (null, false));
+        expect(repo.calls, isEmpty);
+      });
+    });
+
+    test('each tab sends only the filters that belong to it', () {
+      withVm(query: 'cafe', (async, vm) {
+        vm.toggleEventType('STUDY');
+        vm.toggleDeals();
+        vm.setRadiusKm(5);
+        async.elapse(const Duration(milliseconds: 300));
+        expect(repo.calls.last, 'search:cafe:null types=STUDY deals r=5000');
+
+        vm.setFilter(SearchFilter.shops);
+        async.elapse(const Duration(milliseconds: 300));
+        expect(repo.calls.last, 'search:cafe:SHOP deals r=5000');
+
+        vm.setFilter(SearchFilter.events);
+        async.elapse(const Duration(milliseconds: 300));
+        expect(repo.calls.last, 'search:cafe:EVENT types=STUDY r=5000');
+
+        vm.setRadiusKm(null);
+        async.elapse(const Duration(milliseconds: 300));
+        expect(repo.calls.last, 'search:cafe:EVENT types=STUDY');
+      });
+    });
+
+    test('noResults with filters only, and results for older filters are dropped', () {
+      withVm((async, vm) {
+        vm.toggleDeals();
+        async.elapse(const Duration(milliseconds: 300));
+        expect(vm.noResults, isTrue);
+
+        repo.hits = const [_hit];
+        final stale = vm.search();
+        vm.toggleDeals(); // the user changed the filter while the request was out
+        async.flushMicrotasks();
+        stale.then((_) {});
+        expect(vm.results, isNull, reason: 'no filters and no text: nothing listed');
+      });
+    });
+
     test('results that arrive after the user typed more are dropped', () {
       repo.hits = const [_hit];
       withVm((async, vm) {

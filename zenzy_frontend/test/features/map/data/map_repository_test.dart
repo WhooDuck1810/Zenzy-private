@@ -52,6 +52,20 @@ void main() {
       expect(api.sent.single.query, {'q': 'cafe', 'latitude': 10.8, 'longitude': 106.7, 'type': 'SHOP'});
       expect((hits.single.type, hits.single.name, hits.single.distanceM), ('SHOP', 'Cafe', 120.0));
     });
+    test('search sends the filters only when they are set', () async {
+      final repo = MapRepository(api);
+      api.response = _page([]);
+      await repo.search('', 10.8, 106.7, eventTypes: {'STUDY', 'SPORTS'}, dealsOnly: true, radius: 3000);
+      expect(api.sent.single.query, {
+        'q': '',
+        'latitude': 10.8,
+        'longitude': 106.7,
+        'type': null,
+        'event_types': 'SPORTS,STUDY',
+        'deals_only': 'true',
+        'radius': 3000,
+      });
+    });
   });
 
   group('LocationRepository', () {

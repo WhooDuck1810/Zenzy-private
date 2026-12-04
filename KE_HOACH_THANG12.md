@@ -9,12 +9,12 @@ Ký hiệu: ✅ đã xong, 🔶 làm một phần, ⬜ chưa làm.
 |---|---|---|
 | 1 | Kiểm tra lại toàn bộ so với spec | ✅ xem mục 1 |
 | 2 | Thông báo: ngoài app là thông báo đẩy (có xin quyền), trong app là banner gọn, nội dung rút gọn | 🔶 xong phần app + server, còn tạo dự án Firebase (mục 2) |
-| 3 | Tạo 5 tài khoản ảo hoạt động và chia sẻ vị trí khắp bản đồ, sau tăng 10/20/50/100 | ⬜ mục 3 |
+| 3 | Tạo 5 tài khoản ảo hoạt động và chia sẻ vị trí khắp bản đồ, sau tăng 10/20/50/100 | ✅ 20 và 50 người (nhật ký đợt 15); 100 chưa thử |
 | 4 | Sở thích người dùng khi tạo tài khoản, dùng để lọc pop-up trên bản đồ | ⬜ mục 4 |
 | 5 | Lọc nội dung bằng AI chạy local (Qwen nhỏ), người bị report thì chờ admin, người mới thì AI đoán | ⬜ mục 5 (có đánh giá khả thi) |
 | 6 | Cửa hàng được duyệt tương tự | ⬜ mục 5 |
 | 7 | Trang admin thêm mục **duyệt sự kiện** (event approval) | ⬜ mục 6 |
-| 8 | Nút 3 gạch ở ô tìm kiếm đổi từ "Quyền riêng tư" sang **Bộ lọc**: loại (cửa hàng, sự kiện, học, thể thao...), bán kính 1-10 km bằng thanh trượt | ⬜ mục 7 |
+| 8 | Nút 3 gạch ở ô tìm kiếm đổi từ "Quyền riêng tư" sang **Bộ lọc**: loại (cửa hàng, sự kiện, học, thể thao...), bán kính 1-10 km bằng thanh trượt | 🟨 màn Tìm kiếm đã có bộ lọc (1.8.0); nút 3 gạch trên bản đồ chưa đổi |
 
 ## 1. Đối chiếu với spec
 

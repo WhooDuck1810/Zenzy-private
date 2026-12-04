@@ -11,7 +11,21 @@ class MapRepository {
   Future<Fetched<Nearby>> nearby(double lat, double lng, {int radius = 5000, String? types}) => _api.getCached(
       'nearby', 'map/nearby', Nearby.fromJson, {'latitude': lat, 'longitude': lng, 'radius': radius, 'types': types});
 
-  /// Tìm cửa hàng và sự kiện (UC-04). [type] là `SHOP`, `EVENT` hoặc null cho cả hai.
-  Future<List<SearchHit>> search(String q, double? lat, double? lng, {String? type}) async =>
-      Paged.fromJson(await _api.get('search', {'q': q, 'latitude': lat, 'longitude': lng, 'type': type}), SearchHit.fromJson).items;
+  /// Tìm cửa hàng và sự kiện (UC-04). [type] là `SHOP`, `EVENT` hoặc null cho cả hai. Bộ lọc: [eventTypes]
+  /// (`SPORTS`, `STUDY`...), [dealsOnly] (cửa hàng đang có flash deal), [radius] (mét). [q] rỗng thì liệt kê mọi thứ
+  /// quanh vị trí theo bộ lọc, gần nhất trước.
+  Future<List<SearchHit>> search(String q, double? lat, double? lng,
+          {String? type, Set<String> eventTypes = const {}, bool dealsOnly = false, int? radius}) async =>
+      Paged.fromJson(
+              await _api.get('search', {
+                'q': q,
+                'latitude': lat,
+                'longitude': lng,
+                'type': type,
+                if (eventTypes.isNotEmpty) 'event_types': (eventTypes.toList()..sort()).join(','),
+                if (dealsOnly) 'deals_only': 'true',
+                'radius': ?radius,
+              }),
+              SearchHit.fromJson)
+          .items;
 }

@@ -7,8 +7,14 @@
 - **PATCH** (`1.5.0` → `1.5.1`): sửa lỗi, chỉnh nhỏ, cập nhật tài liệu hoặc nhật ký.
 
 Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đầu bằng số bản đó. Số bản của app nằm ở
-`zenzy_frontend/pubspec.yaml` (`1.7.0+10700`: số sau dấu `+` là mã bản Android, tính bằng
+`zenzy_frontend/pubspec.yaml` (`1.8.0+10800`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
+
+## 1.8.0 (2026-12-04)
+Bộ lọc ở màn Tìm kiếm: loại sự kiện (thể thao, học tập, sự kiện, khác), cửa hàng đang có ưu đãi, thanh trượt khoảng cách
+1-20 km; có bộ lọc thì không cần gõ chữ. `GET /search` nhận `event_types`, `deals_only`, `radius` và cho bỏ trống `q`.
+Script `live-demo` (giả lập 20-50 người dùng chia sẻ vị trí), `demo-content` (thêm cửa hàng, flash deal 30 ngày, sự kiện)
+và `live-demo-friends.ps1` (kết bạn demo với mọi tài khoản thật, duyệt cửa hàng demo, dọn dẹp).
 
 ## 1.7.0 (2026-12-04)
 Lọc nội dung bằng AI (bật bằng `MODERATION_AI=onnx`): mô hình ViSoBERT tiếng Việt chặn câu chửi bới, kỳ thị; nội dung

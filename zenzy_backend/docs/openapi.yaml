@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Zenzy API
-  version: 1.7.0
+  version: 1.8.0
   description: |
     REST API of the Zenzy server (NestJS + MongoDB + Socket.IO). Every client (Android, iOS, web) uses
     these same routes.
@@ -604,10 +604,17 @@ paths:
   /search:
     get:
       tags: [Map and search]
-      summary: Keyword search over shops and events
+      summary: Search and filter shops and events
+      description: >
+        Keyword search over shop names and addresses and event titles and places. Without `q` it lists everything
+        around `latitude`/`longitude` that matches the filters, nearest first. `event_types` returns events only and
+        `deals_only` returns shops only, unless `type` is given or both are set.
       parameters:
-        - { name: q, in: query, required: true, schema: { type: string, minLength: 1, maxLength: 80 } }
+        - { name: q, in: query, schema: { type: string, maxLength: 80 }, description: Required unless latitude and longitude are given }
         - { name: type, in: query, schema: { type: string, enum: [SHOP, EVENT] } }
+        - { name: event_types, in: query, schema: { type: string, example: 'SPORTS,STUDY' }, description: Comma-separated event types (EVENT, SPORTS, STUDY, OTHER) }
+        - { name: deals_only, in: query, schema: { type: boolean }, description: Only shops with a flash deal running now }
+        - { name: radius, in: query, schema: { type: integer, minimum: 100, maximum: 50000 }, description: Metres from latitude/longitude (needs both) }
         - { name: latitude, in: query, schema: { $ref: '#/components/schemas/Latitude' }, description: With longitude, sorts by distance }
         - { name: longitude, in: query, schema: { $ref: '#/components/schemas/Longitude' } }
         - { $ref: '#/components/parameters/Cursor' }

@@ -148,6 +148,46 @@ describe('Map, location sharing and Ghost Mode', () => {
     expect(s.body.items[0].distance_m).toBeLessThan(1500);
   });
 
+  it('search filters: event types, shops with a deal, distance, and browsing without a keyword', async () => {
+    const at = PLACES.benThanh;
+    const search = (extra: string) => ctx.http().get(`/v1/search?latitude=${at.latitude}&longitude=${at.longitude}${extra}`).set(auth(a));
+    await ctx.http().post('/v1/events').set(auth(c)).send({ title: 'Filter study group', type: 'STUDY', ...PLACES.turtleLake, end_time: inHours(2) }).expect(201);
+    await ctx.http().post('/v1/events').set(auth(c)).send({ title: 'Filter far study', type: 'STUDY', ...PLACES.thuDuc, end_time: inHours(2) }).expect(201);
+    const plain = await ctx.http().post('/v1/shops').set(auth(c)).send({ name: 'Filter Plain Shop', address: '2 Le Loi', ...PLACES.turtleLake }).expect(201);
+    await ctx.db.shops.updateOne({ _id: new ObjectId(plain.body.id) }, { $set: { status: 'APPROVED' } });
+
+    // No keyword: everything near the point, sorted by distance.
+    let r = await search('').expect(200);
+    const names = r.body.items.map((i: any) => i.name ?? i.title);
+    expect(names).toEqual(expect.arrayContaining(['Matcha Corner', 'Filter Plain Shop', 'Near event', 'Filter study group']));
+    const distances = r.body.items.map((i: any) => i.distance_m);
+    expect(distances).toEqual([...distances].sort((x: number, y: number) => x - y));
+
+    // Event types: only those types, and no shops.
+    r = await search('&event_types=study').expect(200);
+    expect(r.body.items.every((i: any) => i.type === 'STUDY')).toBe(true);
+    expect(r.body.items.map((i: any) => i.title)).toEqual(expect.arrayContaining(['Filter study group', 'Filter far study']));
+    r = await search('&event_types=SPORTS,STUDY&q=filter').expect(200);
+    expect(r.body.items.map((i: any) => i.title).sort()).toEqual(['Filter far study', 'Filter study group']);
+
+    // Distance: Thủ Đức is about 10 km from Bến Thành.
+    r = await search('&event_types=STUDY&radius=3000').expect(200);
+    expect(r.body.items.map((i: any) => i.title)).toEqual(['Filter study group']);
+    expect(r.body.items.every((i: any) => i.distance_m <= 3000)).toBe(true);
+
+    // Deals: only the shop with a running flash deal, and no events.
+    r = await search('&deals_only=true').expect(200);
+    expect(r.body.items.map((i: any) => i.name)).toEqual(['Matcha Corner']);
+    // Both kinds of filter: shops with a deal and events of those types.
+    r = await search('&deals_only=true&event_types=STUDY&radius=3000').expect(200);
+    expect(r.body.items.map((i: any) => i.name ?? i.title).sort()).toEqual(['Filter study group', 'Matcha Corner']);
+
+    // A keyword is still needed when there is no location; radius needs a location; unknown types are refused.
+    await ctx.http().get('/v1/search').set(auth(a)).expect(400);
+    await ctx.http().get('/v1/search?q=matcha&radius=1000').set(auth(a)).expect(400);
+    await search('&event_types=PARTY').expect(400);
+  });
+
   it('closes a socket when its access token expires', async () => {
     const jwt = await import('jsonwebtoken');
     const u = await registerUser(ctx);
