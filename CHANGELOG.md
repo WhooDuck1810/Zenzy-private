@@ -7,8 +7,12 @@
 - **PATCH** (`1.5.0` → `1.5.1`): sửa lỗi, chỉnh nhỏ, cập nhật tài liệu hoặc nhật ký.
 
 Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đầu bằng số bản đó. Số bản của app nằm ở
-`zenzy_frontend/pubspec.yaml` (`1.8.0+10800`: số sau dấu `+` là mã bản Android, tính bằng
+`zenzy_frontend/pubspec.yaml` (`1.8.1+10801`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
+
+## 1.8.1 (2026-12-04)
+Ghim cửa hàng, sự kiện nằm đúng trên mặt đất khi nghiêng bản đồ 3D (chiếu phối cảnh như MapLibre). Trang tải ghi bản
+đang tải và mục "Có gì mới"; `deploy-site.ps1` dừng nếu trang chưa có ghi chú cho bản trong pubspec.
 
 ## 1.8.0 (2026-12-04)
 Bộ lọc ở màn Tìm kiếm: loại sự kiện (thể thao, học tập, sự kiện, khác), cửa hàng đang có ưu đãi, thanh trượt khoảng cách
