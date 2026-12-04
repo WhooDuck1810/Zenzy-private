@@ -10,21 +10,8 @@ import '../../../ui/shell.dart';
 import '../../../ui/state.dart';
 import '../../../ui/time.dart';
 import '../viewmodel/notifications_view_model.dart';
-
-(String, Color) _iconOf(AppNotification n) => switch (n.type) {
-      'CHAT_MESSAGE' => ('s12/message_circle', blush),
-      'EVENT_JOIN_REQUEST' || 'EVENT_REQUEST_RESULT' || 'EVENT_UPDATE' => ('s12/calendar', sky),
-      'FRIEND_REQUEST' || 'FRIEND_ACCEPTED' => ('s03/users', mint),
-      'SHOP_REVIEW' => ('s12/ticket', peach),
-      _ => ('s07/shield_check', Z.lavender),
-    };
-
-/// Icon trắng gốc của Figma cần tô màu để thấy được trên nền nhạt.
-Color? _tintOf(AppNotification n) => switch (n.type) {
-      'FRIEND_REQUEST' || 'FRIEND_ACCEPTED' => green,
-      'CHAT_MESSAGE' || 'EVENT_JOIN_REQUEST' || 'EVENT_REQUEST_RESULT' || 'EVENT_UPDATE' || 'SHOP_REVIEW' => null,
-      _ => Z.purple,
-    };
+import 'notification_permission.dart';
+import 'notification_style.dart';
 
 /// Thông báo trong app (UC-22) — Figma 12. Chỉ vẽ giao diện; danh sách và việc đánh dấu đã đọc nằm ở
 /// [NotificationsViewModel].
@@ -38,7 +25,17 @@ class _NotificationsPageState extends State<NotificationsPage> {
   late final vm = NotificationsViewModel(app.notifications, app.realtime.events, onAllRead: app.markNotificationsRead);
 
   @override
+  void initState() {
+    super.initState();
+    app.viewingNotifications = _onTop;
+  }
+
+  /// Danh sách đang hiện trên cùng (không bị màn khác che).
+  bool _onTop() => mounted && (ModalRoute.of(context)?.isCurrent ?? false);
+
+  @override
   void dispose() {
+    if (app.viewingNotifications == _onTop) app.viewingNotifications = () => false;
     vm.dispose();
     super.dispose();
   }
@@ -70,6 +67,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                     child: Refreshable(
                       onRefresh: vm.refresh,
                       child: ListView(padding: EdgeInsets.zero, children: [
+                        const Padding(padding: EdgeInsets.fromLTRB(16, 12, 16, 0), child: NotificationPermissionCard(hideWhenAllowed: true)),
                         if (vm.items.isEmpty)
                           EmptyState("You're all caught up", tr('Join requests, friend requests and moderation results will appear here.'),
                               icon: 's10/bell'),
@@ -80,7 +78,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             pad: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                             onTap: () => _open(n),
                             child: Rw([
-                              Bx(w: 42, h: 42, circle: true, bg: _iconOf(n).$2, align: Alignment.center, child: Svg(_iconOf(n).$1, w: 20, h: 20, tint: _tintOf(n))),
+                              Bx(w: 42, h: 42, circle: true, bg: notificationIcon(n.type).$2, align: Alignment.center, child: Svg(notificationIcon(n.type).$1, w: 20, h: 20, tint: notificationTint(n.type))),
                               Expanded(
                                 child: Col([
                                   T(n.message, 13, Z.navy, w: n.readAt == null ? semiBold : medium, lh: 1.35),

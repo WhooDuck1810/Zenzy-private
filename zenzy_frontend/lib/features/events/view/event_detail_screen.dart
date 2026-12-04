@@ -14,6 +14,7 @@ import '../../../ui/state.dart';
 import '../../../ui/time.dart';
 import '../viewmodel/event_detail_view_model.dart';
 import 'widgets/event_widgets.dart';
+import '../../notifications/view/notification_permission.dart';
 
 /// UC-08 chi tiết sự kiện, kèm UC-09 tham gia, UC-10 huỷ/rời và công cụ của người tổ chức (UC-11).
 /// Chỉ vẽ giao diện; trạng thái và thao tác nằm ở [EventDetailViewModel].
@@ -38,6 +39,8 @@ class _EventDetailPageState extends State<EventDetailPage> {
     final ok = await action();
     if (ok) {
       toast(tr(done));
+      // Spec 3.2: hỏi quyền thông báo sau yêu cầu tham gia đầu tiên (một lần), để biết khi được duyệt.
+      if (action == vm.join) askNotificationPermission();
     } else if (vm.error != null) {
       toast(errorText(vm.error!));
     }

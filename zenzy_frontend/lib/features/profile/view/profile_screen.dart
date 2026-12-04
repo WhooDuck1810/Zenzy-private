@@ -11,6 +11,7 @@ import '../../../ui/shell.dart';
 import '../../../ui/state.dart';
 import '../../report/view/report_sheet.dart';
 import '../viewmodel/profile_view_model.dart';
+import '../../notifications/view/notification_permission.dart';
 
 /// Hồ sơ (UC-02 xem, UC-05 thao tác xã hội) — Figma 13. Hồ sơ của chính mình hay của người khác.
 class ProfilePage extends StatelessWidget {
@@ -201,6 +202,8 @@ class _OtherProfileState extends State<_OtherProfile> {
   Future<void> _run(Future<bool> action, {String? ok}) async {
     if (await action) {
       if (ok != null) toast(tr(ok));
+      // Spec 3.2: hỏi quyền thông báo sau lời mời kết bạn / yêu cầu tham gia đầu tiên (một lần).
+      if (ok == 'Friend request sent') askNotificationPermission();
     } else if (vm.error != null) {
       toast(errorText(vm.error!));
     }

@@ -167,7 +167,13 @@ export class ChatService {
     // Members in a block relation with the sender (group and event chats) never receive the message.
     const blocked = await this.access.blockRelatedIds(user._id);
     const view = messageView(msg);
-    this.realtime.emitToConversation(conv._id, 'chat:message', { conversation_id: conv._id.toHexString(), message: view }, blocked);
+    // sender_name lets an app that is open show a short banner ("Minh: see you at 7") without a lookup.
+    this.realtime.emitToConversation(
+      conv._id,
+      'chat:message',
+      { conversation_id: conv._id.toHexString(), message: view, sender_name: user.display_name },
+      blocked,
+    );
 
     // Recipients that are not connected get a push (UC-06 step 4), unless they muted the chat.
     for (const r of others) {

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Zenzy API
-  version: 1.0.0
+  version: 1.6.0
   description: |
     REST API of the Zenzy server (NestJS + MongoDB + Socket.IO). Every client (Android, iOS, web) uses
     these same routes.
@@ -44,7 +44,7 @@ info:
     | `location:update` | `{ user_id, latitude, longitude, accuracy, updated_at }` |
     | `location:hide` | `{ user_id }` (remove the friend's marker) |
     | `event:created`, `event:updated` | `EventSummary`; after moderation `{ id, status: "HIDDEN" \| "REMOVED" }` |
-    | `chat:message` | `{ conversation_id, message: Message }` |
+    | `chat:message` | `{ conversation_id, message: Message, sender_name }` |
     | `notification:new` | `Notification` |
 
     **Image upload flow**

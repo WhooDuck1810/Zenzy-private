@@ -2,6 +2,38 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-04 (đợt 13): thông báo pop-up trong app, thông báo trên điện thoại, kế hoạch tháng 12
+
+Kế hoạch cho các yêu cầu mới (người dùng ảo, sở thích, lọc AI, duyệt sự kiện, bộ lọc bán kính) và kết quả đối chiếu
+spec: [KE_HOACH_THANG12.md](KE_HOACH_THANG12.md).
+
+### Đã làm
+
+- **Banner gọn trong app**: thông báo mới (socket `notification:new`) và tin nhắn (`chat:message`) trượt xuống ở đầu
+  màn hình: biểu tượng, tiêu đề theo loại hoặc tên người nhắn, một dòng nội dung rút gọn (tối đa 120 ký tự). Bấm để
+  mở đúng màn hình và đánh dấu đã đọc, vuốt lên để ẩn, tự ẩn sau 4 giây, banner mới thay banner cũ.
+- **Thông báo của điện thoại** khi app chạy nền (flutter_local_notifications, kênh Android `zenzy_alerts`); bản web
+  dùng Notification của trình duyệt khi tab bị ẩn.
+- **Xin quyền thông báo** đúng spec 3.2: bảng giải thích rồi hộp thoại Android 13+, hiện một lần sau lời mời kết bạn
+  hoặc yêu cầu tham gia sự kiện đầu tiên. Thẻ "Thông báo trên điện thoại" ở danh sách thông báo (khi chưa bật) và trong
+  Cài đặt thông báo, có nút Bật / Mở cài đặt.
+- **FCM khi app đã tắt hẳn**: code xong (`PushService`, đăng ký `PUT /me/device-tokens`, gỡ khi đăng xuất, mở đúng màn
+  khi bấm). Chỉ bật khi build có `FCM_*` và server có `FCM_SERVICE_ACCOUNT_BASE64`, **chưa có dự án Firebase**.
+- **Server**: `notify()` chỉ gửi FCM khi người dùng không còn socket (như chat đã làm), nên không hiện trùng; tiêu đề
+  FCM theo loại; `chat:message` có thêm `sender_name`. Không hiện: tin của mình, chat đang mở / tắt tiếng, loại đã tắt.
+- Banner nằm trong `NotificationBannerHost` (bọc quanh Navigator ở `MaterialApp.builder`), không chèn vào overlay của
+  Navigator: thử trên web thấy bấm banner để mở màn khác thì banner bị dựng lại và còn hiện thêm 4 giây.
+- Android: `compileSdk` nâng lên 37 (flutter_local_notifications 23 và androidx.core 1.19 yêu cầu), bật desugaring,
+  thêm quyền `POST_NOTIFICATIONS`, icon `ic_stat_zenzy`, kênh mặc định cho FCM. targetSdk / minSdk không đổi.
+- Test: Flutter 338 (thêm 15: `notification_alerts_test.dart`, `notification_banner_test.dart`), backend 75 e2e, lint
+  sạch cả hai bên. Đã thử tay trên bản web với server và MongoDB local (2 tài khoản thử): banner lời mời kết bạn, bấm
+  mở đúng tab Lời mời, banner tin nhắn có tên người gửi và nội dung rút gọn. APK debug build được.
+
+### Chưa làm / cần bạn làm
+
+- Tạo dự án Firebase và lưu khoá (các bước ở mục 2 của `KE_HOACH_THANG12.md`), rồi build APK với `FCM_*`.
+- Chưa thử trên điện thoại thật (Android 13+ hỏi quyền, thông báo nền, bấm thông báo khi app đã tắt).
+
 ## 2026-11-21 (đợt 12): tổng kết ngày, việc đang dở và việc làm tiếp ngày 22/11
 
 ### Hôm nay đã làm (21/11/2026)
@@ -9,7 +41,7 @@ Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên
 - Đối chiếu code với spec và tiêu chí chấm A02 (báo cáo miệng, không sửa code): xem danh sách thiếu và lệch trong mục
   "Việc còn lại" bên dưới.
 - Seed 20 người dùng, 20 shop, 20 sự kiện quanh TP.HCM và đo thời gian phản hồi với 20 người cùng lúc (đợt 11).
-  Seed cả lên production (database `Zenzy` trên Atlas), commit `a57417b` và `ba29487`.
+  Seed cả lên production (database `Zenzy` trên Atlas), bản `v1.5.1` và `v1.5.2`.
 - Đã push nhánh `duc` lên GitHub; GitHub Actions chạy xong, job `server` và `app` đều qua.
 - Kiểm tra bản web thật không đăng nhập (API 401, `/download/` cần mật khẩu, bundle web không chứa khoá hay mật khẩu) và
   kiểm tra rò rỉ giữa hai người dùng trên server local (không lộ email, ngày sinh, vị trí người lạ, API admin chặn 403).
@@ -192,7 +224,7 @@ Bảng dưới là lần chạy cuối của `npm run loadtest -- bench`; đơn 
 - Nguyên nhân: Content-Security-Policy của trang (`deploy/site/Caddyfile`) có `connect-src` thiếu `blob:`. Trình
   duyệt đọc ảnh vừa chọn qua địa chỉ `blob:` rồi mới nén và gửi lên S3, nên bước đọc bị chặn ("Refused to connect
   because it violates the document's Content Security Policy"). CORS của S3 và đường tới S3 đều bình thường.
-- Sửa: thêm `blob:` vào `connect-src`, deploy lại bằng `deploy-site.ps1 -SkipBuild` (commit `9968e31`). Đã kiểm
+- Sửa: thêm `blob:` vào `connect-src`, deploy lại bằng `deploy-site.ps1 -SkipBuild` (bản `v1.4.7`). Đã kiểm
   tra trên production: `fetch` và `XMLHttpRequest` tới địa chỉ `blob:` trả 200.
 
 ### Emulator

@@ -203,6 +203,11 @@ Event chats are created with the event; approved members are added automatically
 
 Push `data` contains `type`, `notification_id` and the payload IDs (`event_id`, `request_id`, `conversation_id`, …) to open the right screen.
 
+Delivery: while the user has a socket connected the app shows the alert itself (a compact banner in the
+foreground, a system notification in the background) and the server sends **no** FCM push; FCM is sent only when no
+socket is connected, so one alert is never shown twice. The push title depends on the type (`Friend request`,
+`Join request`, `New message`, …) and uses the Android channel `zenzy_alerts`.
+
 ## Reports and administration (UC-16 to UC-20)
 
 | Method and path | Body / query | Success | Errors |
@@ -229,7 +234,7 @@ On a new access token, reconnect with it. If the socket drops, keep using REST a
 | `location:update` | `{ user_id, latitude, longitude, accuracy, updated_at }` (only to friends allowed to see it) |
 | `location:hide` | `{ user_id }` (Ghost Mode, sharing ended, unfriended or blocked: remove the marker) |
 | `event:created`, `event:updated` | `EventSummary` (only to users allowed to see it); after moderation `{ id, status: "HIDDEN" \| "REMOVED" }` |
-| `chat:message` | `{ conversation_id, message: { id, conversation_id, sender_id, content, created_at } }` |
+| `chat:message` | `{ conversation_id, message: { id, conversation_id, sender_id, content, created_at }, sender_name }` |
 | `notification:new` | `Notification` |
 
 The client sends nothing over the socket; all writes go through REST.

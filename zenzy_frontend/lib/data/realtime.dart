@@ -30,8 +30,11 @@ class EventChanged extends RtEvent {
 }
 
 class ChatMessage extends RtEvent {
-  const ChatMessage(this.message);
+  const ChatMessage(this.message, {this.senderName});
   final Message message;
+
+  /// Tên hiển thị của người gửi (để hiện banner tin nhắn mà không phải gọi thêm API).
+  final String? senderName;
 }
 
 class NewNotification extends RtEvent {
@@ -95,8 +98,9 @@ class Realtime {
     s.on('event:created', onEvent);
     s.on('event:updated', onEvent);
     s.on('chat:message', (d) {
-      final m = asJson(asJson(d)['message']);
-      if (m.isNotEmpty) _events.add(ChatMessage(Message.fromJson(m)));
+      final o = asJson(d);
+      final m = asJson(o['message']);
+      if (m.isNotEmpty) _events.add(ChatMessage(Message.fromJson(m), senderName: strOrNull(o['sender_name'])));
     });
     s.on('notification:new', (d) => _events.add(NewNotification(AppNotification.fromJson(asJson(d)))));
     _socket = s;

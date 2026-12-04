@@ -15,10 +15,14 @@ plugins {
 
 android {
     namespace = "com.zenzy.zenzy_frontend"
-    compileSdk = flutter.compileSdkVersion
+    // flutter_local_notifications 23 và androidx.core 1.19 cần biên dịch với API 37 (chỉ là SDK để biên dịch;
+    // targetSdk và minSdk giữ nguyên nên hành vi trên máy không đổi).
+    compileSdk = maxOf(flutter.compileSdkVersion, 37)
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
+        // flutter_local_notifications cần desugaring (API java.time trên Android cũ).
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
@@ -65,4 +69,8 @@ kotlin {
 
 flutter {
     source = "../.."
+}
+
+dependencies {
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
 }

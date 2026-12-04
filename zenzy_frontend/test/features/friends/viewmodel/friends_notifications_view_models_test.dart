@@ -77,6 +77,18 @@ class _Users implements UserRepository {
 }
 
 class _Notifications implements NotificationRepository {
+  @override
+  Map<String, bool> knownSettings = const {};
+
+  @override
+  bool enabled(String type) => knownSettings[type] ?? true;
+
+  @override
+  Future<void> registerDevice(String token) async => _rec('registerDevice', token);
+
+  @override
+  Future<void> unregisterDevice(String token) async => _rec('unregisterDevice', token);
+
   NotificationPage page = const NotificationPage([], 0);
   bool offline = false;
   Map<String, bool> settingsData = const {};
