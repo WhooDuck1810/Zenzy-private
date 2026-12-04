@@ -68,11 +68,17 @@ New-Item -ItemType Directory -Force (Join-Path $srv 'download') | Out-Null
 Copy-Item -Recurse $web (Join-Path $srv 'web')
 Copy-Item $apk (Join-Path $srv 'download\zenzy.apk')
 Copy-Item $apk32 (Join-Path $srv 'download\zenzy-armv7.apk')
-$version = ((Get-Content (Join-Path $front 'pubspec.yaml') | Select-String '^version:\s*(\S+)').Matches[0].Groups[1].Value)
+$fullVersion = ((Get-Content (Join-Path $front 'pubspec.yaml') | Select-String '^version:\s*(\S+)').Matches[0].Groups[1].Value)
+$version, $build = $fullVersion -split '\+', 2
+$pageSrc = Get-Content -Raw -Encoding UTF8 (Join-Path $siteSrc 'download\index.html')
+# The "Có gì mới" list on the download page must describe the version being shipped.
+if ($pageSrc -notmatch ('id="v' + [regex]::Escape($version) + '"')) {
+  throw "download/index.html has no notes for $($version): add an <h3 id=`"v$version`"> entry to the Có gì mới list"
+}
 $sizeMb = '{0:N0}' -f ((Get-Item $apk).Length / 1MB)
 $size32 = '{0:N0}' -f ((Get-Item $apk32).Length / 1MB)
-$page = (Get-Content -Raw -Encoding UTF8 (Join-Path $siteSrc 'download\index.html')).
-  Replace('__VERSION__', $version).Replace('__SIZE__', $sizeMb).Replace('__SIZE32__', $size32).Replace('__DATE__', (Get-Date -Format 'dd/MM/yyyy'))
+$page = $pageSrc.
+  Replace('__VERSION__', $version).Replace('__BUILD__', $build).Replace('__SIZE__', $sizeMb).Replace('__SIZE32__', $size32).Replace('__DATE__', (Get-Date -Format 'dd/MM/yyyy'))
 [IO.File]::WriteAllText((Join-Path $srv 'download\index.html'), $page, (New-Object Text.UTF8Encoding $false))
 # Mật khẩu trang tải: băm bcrypt ngay trên máy này (bcryptjs của backend), máy chủ chỉ nhận mã băm.
 if (-not $DownloadPassword) {

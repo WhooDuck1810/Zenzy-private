@@ -27,6 +27,20 @@
     li { margin-bottom:6px; }
     b { color:var(--navy); }
     footer { text-align:center; color:var(--muted); font-size:13px; }
+    .now { display:flex; align-items:center; gap:10px; background:#FFF1F1; border-radius:14px; padding:10px 14px; margin:0 0 14px; }
+    .now b { font-size:20px; color:var(--coral); }
+    .now span { color:var(--muted); font-size:13px; line-height:1.3; }
+    .ver h3 { font-size:15px; margin:14px 0 2px; display:flex; gap:8px; align-items:baseline; }
+    .ver h3:first-child { margin-top:0; }
+    .ver h3 small { color:var(--muted); font-weight:400; font-size:12px; }
+    .ver ul { margin:4px 0 0; padding-left:20px; color:var(--muted); font-size:14px; }
+    .ver li { margin-bottom:4px; }
+    .pill { font-size:11px; font-weight:700; color:#fff; background:var(--coral); border-radius:999px; padding:2px 8px; }
+    details { margin-top:14px; border-top:1px solid var(--line); padding-top:10px; }
+    summary { cursor:pointer; font-weight:600; font-size:14px; color:var(--navy); list-style:none; }
+    summary::-webkit-details-marker { display:none; }
+    summary::after { content:" ▾"; color:var(--muted); }
+    details[open] summary::after { content:" ▴"; }
   </style>
 </head>
 <body>
@@ -37,7 +51,7 @@
 
   <section class="card">
     <h2>Android</h2>
-    <p class="meta">Phiên bản __VERSION__ · __SIZE__ MB · cập nhật __DATE__</p>
+    <div class="now"><b>__VERSION__</b><span>Bản bạn sắp tải · __SIZE__ MB<br>Cập nhật __DATE__ · mã bản __BUILD__</span></div>
     <a class="btn primary" href="/download/zenzy.apk" download>Tải APK</a>
     <p class="alt">Máy cũ (Android 32-bit) không cài được? <a href="/download/zenzy-armv7.apk" download>Tải bản 32-bit (__SIZE32__ MB)</a></p>
     <ol>
@@ -45,6 +59,55 @@
       <li>Mở file vừa tải. Lần đầu, Android hỏi quyền <b>Cài ứng dụng không rõ nguồn gốc</b>: bật cho trình duyệt rồi quay lại.</li>
       <li>Nếu Play Protect hiện <b>"Ứng dụng chưa được xác minh"</b>, chọn <b>Chi tiết → Vẫn cài đặt</b>.</li>
     </ol>
+  </section>
+
+  <!-- Mỗi bản mới: thêm một mục ở đầu danh sách (deploy-site.ps1 dừng lại nếu bản trong pubspec.yaml chưa có ở đây). -->
+  <section class="card ver">
+    <h2>Có gì mới</h2>
+    <p class="meta">Tóm tắt từng phiên bản, mới nhất ở trên.</p>
+    <h3 id="v1.8.1">1.8.1 <span class="pill">Mới nhất</span> <small>04/12/2026</small></h3>
+    <ul>
+      <li>Nghiêng bản đồ 3D (kéo hai ngón xuống): ghim cửa hàng, sự kiện nằm đúng trên mặt đất, không còn lơ lửng.</li>
+      <li>Trang tải này ghi rõ bản đang tải và các thay đổi của từng bản.</li>
+    </ul>
+    <h3 id="v1.8.0">1.8.0 <small>04/12/2026</small></h3>
+    <ul>
+      <li>Bộ lọc ở màn Tìm kiếm: Thể thao, Học tập, Sự kiện, Khác; chỉ quán đang có ưu đãi; thanh trượt khoảng cách 1-20 km.</li>
+      <li>Chọn bộ lọc là thấy ngay những gì quanh bạn, không cần gõ chữ.</li>
+      <li>Nhiều cửa hàng, flash deal và sự kiện mới quanh TP.HCM.</li>
+    </ul>
+    <h3 id="v1.7.0">1.7.0 <small>04/12/2026</small></h3>
+    <ul>
+      <li>Tự động chặn bài viết, sự kiện có lời lẽ xúc phạm; nội dung đáng ngờ được giữ lại chờ quản trị viên duyệt.</li>
+    </ul>
+    <details>
+      <summary>Các phiên bản trước</summary>
+      <h3>1.6.0 <small>04/12/2026</small></h3>
+      <ul>
+        <li>Thông báo trong app dạng banner gọn; thông báo trên điện thoại (app hỏi quyền trước).</li>
+      </ul>
+      <h3>1.5 <small>21/11 - 04/12/2026</small></h3>
+      <ul>
+        <li>Xoá tài khoản hoạt động đúng; báo ngay khi tên người dùng đã có người dùng.</li>
+        <li>Dữ liệu mẫu: 20 người dùng, cửa hàng và sự kiện quanh TP.HCM.</li>
+      </ul>
+      <h3>1.4 <small>15/11/2026</small></h3>
+      <ul>
+        <li>Sắp xếp lại toàn bộ app cho ổn định hơn; sửa lỗi tải ảnh trên bản web.</li>
+      </ul>
+      <h3>1.2 - 1.3 <small>14/11/2026</small></h3>
+      <ul>
+        <li>Đăng nhập an toàn hơn, chống dò dữ liệu người dùng.</li>
+      </ul>
+      <h3>1.1 <small>13/11/2026</small></h3>
+      <ul>
+        <li>Quên mật khẩu, đăng nhập bằng Google, bản web, biểu tượng app mới.</li>
+      </ul>
+      <h3>1.0.0 <small>12/11/2026</small></h3>
+      <ul>
+        <li>Bản đầu tiên: bản đồ bạn bè theo thời gian thực, sự kiện, cửa hàng và flash deal, bảng tin, nhắn tin.</li>
+      </ul>
+    </details>
   </section>
 
   <section class="card">
