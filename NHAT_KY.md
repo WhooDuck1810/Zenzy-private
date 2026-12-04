@@ -2,6 +2,43 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-04 (đợt 15): thử tải 20 và 50 người trên production, thêm dữ liệu demo, bộ lọc tìm kiếm (1.8.0)
+
+### Thử tải bản đồ trực tiếp trên production (t3.micro, 1 GB)
+- `scripts/live-demo.ts` đăng nhập các tài khoản demo, bật chia sẻ vị trí, mở một socket cho mỗi người và cho họ đi lại
+  quanh TP.HCM (đi bộ 1,4 m/s, xe máy 8 m/s), mỗi người gửi vị trí khoảng 8 giây một lần.
+- Để mọi người thấy họ, `deploy/aws/live-demo-friends.ps1` cho mỗi tài khoản demo kết bạn với 14 tài khoản thật (ghi
+  thẳng vào MongoDB qua SSM, đánh dấu `demo_live: true`, không có thông báo). Tài khoản demo 21-50 được tạo bằng cách
+  chép tài khoản `nguyen.minhanh` (cùng mật khẩu), cũng đánh dấu `demo_live`. Chuỗi kết nối database không rời server.
+- Kết quả (đo từ máy ở Việt Nam tới Singapore, nên khoảng 230 ms là thời gian mạng):
+
+| | 20 người, 5 phút | 50 người, 20 phút |
+|---|---|---|
+| PUT /me/location | 659 lần, p50 255 ms, p95 ~400 ms | 7.236 lần, p50 246 ms, p95 452 ms, 0 lỗi |
+| Socket tới bạn bè | p50 ~245 ms | p50 ~250 ms; một socket độc lập đo được độ lệch tối đa 0,7 s |
+| CPU container API | 1-6 % | 3-6 %, đỉnh 17-30 % lúc tạo 40 sự kiện (AI chấm từng bài) |
+| RAM container API | ~320 MB | ~300-320 MB, máy còn trống 210-240 MB, load average ≤ 0,4 |
+
+- Script báo "delivery p95 ~8 s" ở lượt 50 người là lỗi đo của chính tiến trình giả lập (50 socket trong một tiến trình
+  trên máy Windows): socket độc lập không thấy, và sau khi script nối lại socket ở phút 12 thì p95 về ~450 ms.
+- Người dùng mở app thật trong lúc chạy 20 người: bản đồ mượt.
+
+### Dữ liệu demo thêm (production)
+- `scripts/demo-content.ts`: 20 cửa hàng mới (chủ là tài khoản demo 21-40, duyệt bằng `live-demo-friends.ps1
+  -ApproveShops`), flash deal 30 ngày cho cả 40 cửa hàng demo, 40 sự kiện trong 30 ngày tới (12 thể thao, 12 học tập,
+  10 sự kiện, 6 khác; 4 cái đang diễn ra).
+- AI chặn nhầm: cửa hàng "Phá Lấu Cô Thảo" (mô tả "Phá lấu bò nước cốt dừa...") bị từ chối `toxicity`, đã đổi thành
+  "Bánh Canh Cua Cô Thảo"; sự kiện "Workshop Figma cơ bản" bị giữ chờ duyệt. Cần xem lại ngưỡng hoặc thêm danh sách từ an
+  toàn cho tên món ăn.
+- Dọn: `npm run live-demo -- stop` rồi `live-demo-friends.ps1 -Remove` (xoá kết bạn demo, tài khoản 21-50 cùng cửa hàng,
+  deal, sự kiện của họ; 20 tài khoản seed đầu giữ lại).
+
+### Bộ lọc tìm kiếm (1.8.0)
+- `GET /search`: `q` được bỏ trống khi có vị trí, thêm `event_types`, `deals_only`, `radius` (test trong
+  `test/map.e2e-spec.ts`). Màn Tìm kiếm có chip loại sự kiện, chip "Có ưu đãi" và thanh trượt 1-20 km (nấc cuối = mọi
+  khoảng cách). Đã thử trên bản web với dữ liệu seed local.
+- Chưa deploy server 1.8.0 và chưa build lại web/APK.
+
 ## 2026-12-04 (đợt 14): lọc nội dung bằng AI (thử trên máy, chưa deploy)
 
 - Server có thêm `ContentClassifier` (`src/core/classifier.ts`) và `ContentScreening` (`src/core/screening.service.ts`).

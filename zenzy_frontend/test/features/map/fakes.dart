@@ -48,8 +48,14 @@ class FakeMapRepository implements MapRepository {
   }
 
   @override
-  Future<List<SearchHit>> search(String q, double? lat, double? lng, {String? type}) async {
-    calls.add('search:$q:$type');
+  Future<List<SearchHit>> search(String q, double? lat, double? lng,
+      {String? type, Set<String> eventTypes = const {}, bool dealsOnly = false, int? radius}) async {
+    calls.add([
+      'search:$q:$type',
+      if (eventTypes.isNotEmpty) 'types=${(eventTypes.toList()..sort()).join(',')}',
+      if (dealsOnly) 'deals',
+      if (radius != null) 'r=$radius',
+    ].join(' '));
     final e = failWith;
     if (e != null) throw e;
     return hits;

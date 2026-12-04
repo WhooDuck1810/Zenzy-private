@@ -7,7 +7,7 @@ import { AccessService } from '../core/access.service';
 import { Db } from '../core/db';
 import { PAGE_SIZE, UserDoc } from '../core/types';
 import { activeEventFilter, eventSummary, EventsService } from '../events/events.service';
-import { zNearQuery } from '../events/events.controller';
+import { zEventType, zNearQuery } from '../events/events.controller';
 import { shopSummary, ShopsService } from '../shops/shops.service';
 import { LocationService } from './location.service';
 
@@ -79,8 +79,17 @@ export class LocationController {
   async search(@CurrentUser() user: UserDoc, @Query() query: unknown) {
     const dto = parse(
       z.object({
-        q: z.string().trim().min(1).max(80),
+        // Empty q lists everything around latitude/longitude that matches the filters (browse mode).
+        q: z.string().trim().max(80).default(''),
         type: z.enum(['SHOP', 'EVENT']).optional(),
+        // Filters: event types (comma-separated), shops with a running flash deal, distance in metres.
+        event_types: z
+          .string()
+          .transform((v) => v.split(',').map((t) => t.trim().toUpperCase()).filter(Boolean))
+          .pipe(z.array(zEventType).min(1))
+          .optional(),
+        deals_only: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+        radius: z.coerce.number().min(100).max(50000).optional(),
         latitude: zLat.optional(),
         longitude: zLng.optional(),
         cursor: z.string().optional(),
@@ -90,26 +99,53 @@ export class LocationController {
     const offset = decodeCursor<{ o: number }>(dto.cursor)?.o ?? 0;
     if (!Number.isInteger(offset) || offset < 0 || offset > 10000) throw Err.badRequest('INVALID_CURSOR', 'cursor is not valid');
     const near = dto.latitude !== undefined && dto.longitude !== undefined ? ([dto.longitude, dto.latitude] as [number, number]) : null;
+    if (!dto.q && !near) throw Err.badRequest('INVALID_INPUT', 'q is required unless latitude and longitude are given');
+    if (dto.radius !== undefined && !near) throw Err.badRequest('INVALID_INPUT', 'radius needs latitude and longitude');
     const rx = { $regex: escapeRegex(dto.q), $options: 'i' };
+    const text = (fields: string[]) => (dto.q ? [{ $or: fields.map((f) => ({ [f]: rx })) }] : []);
     const take = offset + PAGE_SIZE + 1;
     const now = new Date();
     const geoStage = (match: object) =>
       near
-        ? [{ $geoNear: { near: { type: 'Point', coordinates: near }, distanceField: 'distance_m', spherical: true, query: match } }]
+        ? [
+            {
+              $geoNear: {
+                near: { type: 'Point', coordinates: near },
+                distanceField: 'distance_m',
+                spherical: true,
+                query: match,
+                ...(dto.radius !== undefined ? { maxDistance: dto.radius } : {}),
+              },
+            },
+          ]
         : [{ $match: match }, { $sort: { created_at: -1 } }];
 
     const results: Array<{ type: 'SHOP' | 'EVENT'; distance_m: number | null; item: unknown }> = [];
-    if (dto.type !== 'EVENT') {
+    // A shop-only filter (deals) hides events and an event-type filter hides shops, unless `type` says otherwise
+    // or both kinds of filter are set.
+    const wantShops = dto.type ? dto.type === 'SHOP' : !dto.event_types || !!dto.deals_only;
+    const wantEvents = dto.type ? dto.type === 'EVENT' : !dto.deals_only || !!dto.event_types;
+    if (wantShops) {
       const blocked = await this.access.blockRelatedIds(user._id);
-      const match = { status: 'APPROVED', hidden: false, owner_id: { $nin: blocked }, $or: [{ name: rx }, { address: rx }] };
+      const withDeal = dto.deals_only
+        ? { _id: { $in: await this.db.deals.distinct('shop_id', { status: 'ACTIVE', starts_at: { $lte: now }, ends_at: { $gt: now } }) } }
+        : {};
+      const match = { $and: [{ status: 'APPROVED', hidden: false, owner_id: { $nin: blocked }, ...withDeal }, ...text(['name', 'address'])] };
       const shops = await this.db.shops.aggregate<any>([...geoStage(match), { $limit: take }]).toArray();
       const deals = await this.shops.activeDeals(shops.map((s) => s._id));
       for (const s of shops) {
         results.push({ type: 'SHOP', distance_m: s.distance_m ?? null, item: shopSummary(s, deals.get(s._id.toHexString()) ?? null) });
       }
     }
-    if (dto.type !== 'SHOP') {
-      const match = { $and: [activeEventFilter(now), await this.access.visibleEventFilter(user._id), { $or: [{ title: rx }, { place_name: rx }] }] };
+    if (wantEvents) {
+      const match = {
+        $and: [
+          activeEventFilter(now),
+          await this.access.visibleEventFilter(user._id),
+          ...(dto.event_types ? [{ type: { $in: dto.event_types } }] : []),
+          ...text(['title', 'place_name']),
+        ],
+      };
       const events = await this.db.events.aggregate<any>([...geoStage(match), { $limit: take }]).toArray();
       for (const e of events) results.push({ type: 'EVENT', distance_m: e.distance_m ?? null, item: eventSummary(e, now) });
     }

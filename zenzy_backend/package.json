@@ -1,6 +1,6 @@
 {
   "name": "zenzy-server",
-  "version": "1.7.0",
+  "version": "1.8.0",
   "private": true,
   "description": "Zenzy backend API (NestJS + MongoDB + Socket.IO)",
   "license": "UNLICENSED",
@@ -18,6 +18,8 @@
     "docs": "node -r ts-node/register scripts/docs-server.ts",
     "docs:postman": "node -r ts-node/register scripts/postman.ts",
     "loadtest": "node --env-file-if-exists=.env -r ts-node/register scripts/loadtest.ts",
+    "live-demo": "node -r ts-node/register scripts/live-demo.ts",
+    "demo-content": "node -r ts-node/register scripts/demo-content.ts",
     "seed:demo": "node --env-file-if-exists=.env -r ts-node/register scripts/seed-demo.ts"
   },
   "dependencies": {

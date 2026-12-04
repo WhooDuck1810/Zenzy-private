@@ -6,7 +6,7 @@ import { IdempotencyService } from '../core/support.services';
 import { UserDoc } from '../core/types';
 import { EventsService } from './events.service';
 
-const zEventType = z.enum(['EVENT', 'SPORTS', 'STUDY', 'OTHER']);
+export const zEventType = z.enum(['EVENT', 'SPORTS', 'STUDY', 'OTHER']);
 
 const eventFields = {
   title: z.string().trim().min(3).max(80), // US-11: 3 to 80 characters

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart' show Material, MaterialType, Slider, SliderTheme, SliderThemeData;
 import 'package:flutter/widgets.dart';
 
 import '../../../data/session.dart';
@@ -10,6 +11,7 @@ import '../viewmodel/search_view_model.dart';
 import 'map_helpers.dart';
 
 /// Tìm kiếm (UC-04). Chỉ vẽ giao diện; ô tìm, bộ lọc và kết quả nằm ở [SearchViewModel].
+/// Dưới các tab là bộ lọc: loại sự kiện, cửa hàng có ưu đãi và thanh trượt khoảng cách.
 class SearchPage extends StatefulWidget {
   const SearchPage({super.key, this.query = ''});
   final String query;
@@ -45,6 +47,7 @@ class _SearchPageState extends State<SearchPage> {
               child: Segmented(
                   [tr('All'), tr('Shops'), tr('Events'), tr('People')], vm.filter.index, (i) => vm.setFilter(SearchFilter.values[i])),
             ),
+            if (vm.showsDistance) _Filters(vm),
             Expanded(
               child: ImePadding(
                 child: ListView(padding: const EdgeInsets.symmetric(horizontal: 16), children: [
@@ -96,11 +99,103 @@ class _SearchPageState extends State<SearchPage> {
                     ),
                     gap(8),
                   ],
-                  if (vm.noResults) EmptyState('No results', tr('Try another name or place.'), icon: 's03/search'),
+                  if (vm.noResults)
+                    EmptyState('No results',
+                        tr(vm.filtersActive ? 'Try fewer filters or a longer distance.' : 'Try another name or place.'),
+                        icon: 's03/search'),
                 ]),
               ),
             ),
           ], fill: true, max: true),
+        ),
+      );
+}
+
+/// Bộ lọc của màn Tìm kiếm: chip loại sự kiện và "Có ưu đãi", rồi thanh trượt khoảng cách.
+class _Filters extends StatelessWidget {
+  const _Filters(this.vm);
+  final SearchViewModel vm;
+
+  static const _typeLabels = {'SPORTS': 'Sports', 'STUDY': 'Study', 'EVENT': 'Event', 'OTHER': 'Other'};
+
+  @override
+  Widget build(BuildContext context) {
+    // Nấc cuối của thanh trượt là "mọi khoảng cách".
+    const any = SearchViewModel.maxRadiusKm + 1;
+    final km = vm.radiusKm;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+      child: Col([
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Rw([
+            if (vm.showsEventTypes)
+              for (final t in searchEventTypes) _FilterChip(_typeLabels[t]!, vm.eventTypes.contains(t), () => vm.toggleEventType(t)),
+            if (vm.showsDeals) _FilterChip('With a deal', vm.dealsOnly, vm.toggleDeals, icon: 'shop/store'),
+          ], gap: 8),
+        ),
+        Rw([
+          const T('Distance', 13, Z.navy, w: semiBold),
+          Expanded(child: T(km == null ? tr('Any distance') : '≤ $km km', 13, Z.secondary)),
+          if (vm.filtersActive)
+            Bx(
+              minH: 36,
+              pad: const EdgeInsets.symmetric(horizontal: 8),
+              align: Alignment.center,
+              onTap: vm.clearFilters,
+              child: const T('Clear filters', 12, Z.coral, w: semiBold),
+            ),
+        ], gap: 8, fill: true),
+        Semantics(
+          label: tr('Distance'),
+          value: km == null ? tr('Any distance') : '$km km',
+          child: Material(
+            type: MaterialType.transparency,
+            child: SliderTheme(
+              data: const SliderThemeData(
+                activeTrackColor: Z.coral,
+                inactiveTrackColor: Z.line,
+                thumbColor: Z.coral,
+                overlayColor: Color(0x22FF5C5C),
+                trackHeight: 4,
+              ),
+              child: Slider(
+                min: 1,
+                max: any.toDouble(),
+                divisions: any - 1,
+                value: (km ?? any).toDouble(),
+                onChanged: (v) => vm.setRadiusKm(v.round() >= any ? null : v.round()),
+              ),
+            ),
+          ),
+        ),
+      ], gap: 4),
+    );
+  }
+}
+
+class _FilterChip extends StatelessWidget {
+  const _FilterChip(this.label, this.selected, this.onTap, {this.icon});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final String? icon;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        child: Bx(
+          minH: 36,
+          circle: true,
+          bg: selected ? Z.coral : Z.white,
+          border: selected ? null : Z.border,
+          pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          onTap: onTap,
+          child: Rw([
+            if (icon != null) Svg(icon!, w: 14, h: 14, tint: selected ? Z.white : Z.navy),
+            T(label, 12, selected ? Z.white : Z.navy, w: semiBold),
+          ], gap: 6),
         ),
       );
 }
