@@ -6,14 +6,24 @@ import 'package:maplibre_gl/maplibre_gl.dart';
 import '../core/config/env.dart';
 import '../data/session.dart';
 import 'design/design.dart';
+import 'map_cluster.dart';
 
 /// Một widget có giữa cạnh đáy đặt đúng vào [at] trên bản đồ.
 class GeoPin {
-  const GeoPin(this.key, this.at, this.child);
+  const GeoPin(this.key, this.at, this.child, {this.color, this.clusters = true});
   final String key;
   final LatLon at;
   final Widget child;
+
+  /// Màu của loại ghim (bạn bè, sự kiện, cửa hàng), để vòng tròn của nhóm cho biết trong đó có gì.
+  final Color? color;
+
+  /// false: ghim luôn đứng riêng, không bị gom vào nhóm (ví dụ ghim đang được chọn).
+  final bool clusters;
 }
+
+/// Vẽ một nhóm ghim gần nhau; [zoomIn] phóng bản đồ tới nhóm để tách nó ra.
+typedef GeoClusterBuilder = Widget Function(List<GeoPin> members, VoidCallback zoomIn);
 
 /// Điều khiển camera của [GeoMap] từ bên ngoài (kết quả tìm kiếm, "vị trí của tôi").
 class MapCamera extends ChangeNotifier {
@@ -30,14 +40,7 @@ class MapCamera extends ChangeNotifier {
   }
 }
 
-/// Web Mercator: toạ độ → pixel thế giới (ô 512px như MapLibre) ở mức [zoom].
-Offset _project(double lat, double lng, double zoom) {
-  final world = 512 * math.pow(2, zoom).toDouble();
-  final x = (lng + 180) / 360 * world;
-  final s = math.sin(lat * math.pi / 180).clamp(-0.9999, 0.9999);
-  final y = (0.5 - math.log((1 + s) / (1 - s)) / (4 * math.pi)) * world;
-  return Offset(x, y);
-}
+const _project = projectWorld;
 
 /// Trường nhìn dọc của camera MapLibre (như Mapbox GL: 36,87°).
 const _fovY = 0.6435011087932844;
@@ -62,6 +65,8 @@ Offset? projectOnTiltedMap(Offset offset, {required double height, double pitchD
 
 /// Bản đồ MapLibre kéo/zoom được (tile OpenFreeMap, không cần API key), có các [pins] widget gắn theo
 /// toạ độ. [onIdle] được gọi với tâm bản đồ mỗi khi camera dừng, để màn hình tải lại những gì xung quanh.
+/// Có [clusterBuilder] thì các ghim cách nhau dưới [clusterRadius] (px thiết kế) được gom thành một nhóm; bấm vào
+/// nhóm thì phóng tới đó (xem [clusterPoints], [zoomToFit]).
 class GeoMap extends StatefulWidget {
   const GeoMap({
     super.key,
@@ -72,6 +77,8 @@ class GeoMap extends StatefulWidget {
     this.attributionBottom = 96,
     this.zoom = 15,
     this.onIdle,
+    this.clusterBuilder,
+    this.clusterRadius = 52,
   });
   final List<GeoPin> pins;
   final LatLon start;
@@ -82,6 +89,8 @@ class GeoMap extends StatefulWidget {
   final double attributionBottom;
   final double zoom;
   final ValueChanged<LatLon>? onIdle;
+  final GeoClusterBuilder? clusterBuilder;
+  final double clusterRadius;
 
   @override
   State<GeoMap> createState() => _GeoMapState();
@@ -92,6 +101,34 @@ class _GeoMapState extends State<GeoMap> {
   late final _camera = ValueNotifier<CameraPosition>(_start);
   MapLibreMapController? _controller;
   bool _ready = false;
+
+  // Kết quả gom nhóm gần nhất: chỉ tính lại khi danh sách ghim hoặc nấc zoom đổi, không phải mỗi khung hình khi kéo.
+  List<GeoPin>? _clusteredPins;
+  double? _clusteredZoom, _clusteredRadius;
+  List<Cluster<GeoPin>> _clusters = const [];
+
+  List<Cluster<GeoPin>> _clustersAt(double zoom, double radius) {
+    if (widget.clusterBuilder == null) return [for (final p in widget.pins) Cluster([p], p.at)];
+    // Nấc 0,25 zoom: nhóm tách/gộp theo từng bước khi chụm ngón tay, không nhấp nháy liên tục.
+    final z = (zoom * 4).floorToDouble() / 4;
+    if (!identical(_clusteredPins, widget.pins) || _clusteredZoom != z || _clusteredRadius != radius) {
+      _clusteredPins = widget.pins;
+      _clusteredZoom = z;
+      _clusteredRadius = radius;
+      _clusters = clusterPoints<GeoPin>(widget.pins, (p) => p.at, zoom: z, radius: radius, keepApart: (p) => !p.clusters);
+    }
+    return _clusters;
+  }
+
+  /// Bấm vào một nhóm: phóng tới đủ gần để các ghim của nó tách ra.
+  void _zoomTo(Cluster<GeoPin> c, Size viewport) {
+    final ctl = _controller;
+    final cam = ctl?.cameraPosition;
+    if (ctl == null || cam == null) return;
+    // Chừa lề cho ô tìm kiếm phía trên và thẻ phía dưới.
+    final z = zoomToFit([for (final p in c.members) p.at], width: viewport.width * 0.7, height: viewport.height * 0.5, current: cam.zoom);
+    ctl.animateCamera(CameraUpdate.newLatLngZoom(LatLng(c.at.latitude, c.at.longitude), z), duration: const Duration(milliseconds: 500));
+  }
 
   @override
   void initState() {
@@ -168,18 +205,23 @@ class _GeoMapState extends State<GeoMap> {
               // Ghim là widget Flutter vẽ đè lên bản đồ: khi bản đồ nghiêng (kéo hai ngón xuống) phải chiếu theo phối
               // cảnh như MapLibre, nếu không ghim sẽ lơ lửng phía trên vị trí thật.
               final height = box.maxHeight * scale;
+              final viewport = Size(box.maxWidth * scale, height);
               return Stack(clipBehavior: Clip.none, children: [
-                for (final pin in widget.pins)
-                  if (projectOnTiltedMap(_project(pin.at.latitude, pin.at.longitude, camera.zoom) - origin,
+                for (final c in _clustersAt(camera.zoom, widget.clusterRadius * scale))
+                  if (projectOnTiltedMap(_project(c.at.latitude, c.at.longitude, camera.zoom) + c.shift - origin,
                           height: height, pitchDeg: camera.tilt, bearingDeg: camera.bearing)
                       case final o?)
                     () {
                       final p = center + o / scale;
+                      final pin = c.members.first;
                       return Positioned(
-                        key: ValueKey(pin.key),
+                        key: ValueKey(c.single ? pin.key : 'cluster:${pin.key}'),
                         left: p.dx,
                         top: p.dy,
-                        child: FractionalTranslation(translation: const Offset(-0.5, -1), child: pin.child),
+                        child: FractionalTranslation(
+                          translation: const Offset(-0.5, -1),
+                          child: c.single ? pin.child : widget.clusterBuilder!(c.members, () => _zoomTo(c, viewport)),
+                        ),
                       );
                     }(),
               ]);

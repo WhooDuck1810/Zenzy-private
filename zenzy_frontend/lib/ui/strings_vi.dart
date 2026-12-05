@@ -652,6 +652,8 @@ const viStrings = <String, String>{
   'stars': 'sao',
   'Could not save. Check your connection and try again.': 'Không lưu được. Kiểm tra kết nối rồi thử lại.',
   'Map filters': 'Bộ lọc bản đồ',
+  'items here': 'mục ở đây',
+  'Tap to zoom in': 'Chạm để phóng to',
   'Reset': 'Đặt lại',
   'Nobody sees your location': 'Không ai thấy vị trí của bạn',
   'Hide your location from everyone': 'Ẩn vị trí của bạn với mọi người',

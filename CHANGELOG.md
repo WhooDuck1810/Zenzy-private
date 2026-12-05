@@ -7,8 +7,14 @@
 - **PATCH** (`1.5.0` → `1.5.1`): sửa lỗi, chỉnh nhỏ, cập nhật tài liệu hoặc nhật ký.
 
 Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đầu bằng số bản đó. Số bản của app nằm ở
-`zenzy_frontend/pubspec.yaml` (`1.8.1+10801`: số sau dấu `+` là mã bản Android, tính bằng
+`zenzy_frontend/pubspec.yaml` (`1.10.0+11000`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
+
+## 1.10.0 (2026-12-05)
+**Gom nhóm ghim trên bản đồ**: cửa hàng và sự kiện nằm sát nhau trên màn hình (dưới 52 px) được gom thành một vòng tròn
+có số, viền theo loại nhiều nhất và chấm màu khi có cả hai loại. Chạm vào vòng thì bản đồ phóng tới vừa đủ để tách nhóm.
+Từ mức zoom 17 không gom nữa; các ghim trùng một chỗ (cùng toà nhà) được xếp quanh một vòng tròn nhỏ để không che nhau.
+Bạn bè, sự kiện đang diễn ra và ghim đang chọn luôn hiện riêng. Chỉ thay đổi app, server giữ 1.9.0.
 
 ## 1.9.0 (2026-12-05)
 **Đánh giá cửa hàng**: 1–5 sao kèm nhận xét, mỗi người một đánh giá cho mỗi quán (sửa, xoá được). Trang cửa hàng có
