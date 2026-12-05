@@ -12,6 +12,14 @@
 
     powershell -ExecutionPolicy Bypass -File zenzy_backend\deploy\aws\deploy-site.ps1
     powershell -ExecutionPolicy Bypass -File zenzy_backend\deploy\aws\deploy-site.ps1 -SkipBuild   # dùng bản build có sẵn
+    powershell -ExecutionPolicy Bypass -File zenzy_backend\deploy\aws\deploy-site.ps1 -BuildOnly   # chỉ build, không đưa lên
+
+  Mỗi lần build, APK được giữ lại ở releases\apk\zenzy-<bản>-arm64.apk và -armv7.apk (thư mục bị .gitignore,
+  không lên GitHub), để cài lại hay gửi bản cũ khi cần.
+
+  Thông báo đẩy khi app đã tắt (FCM): đặt google-services.json của dự án Firebase vào
+  zenzy_frontend\android\app\google-services.json (không commit). Có file đó thì APK được build kèm FCM_PROJECT_ID,
+  FCM_APP_ID, FCM_API_KEY, FCM_SENDER_ID lấy từ file; không có thì app vẫn chạy, chỉ không nhận đẩy khi đã tắt.
 #>
 param(
   [string]$Region = 'ap-southeast-1',
@@ -21,12 +29,43 @@ param(
   # hoặc nhập khi chạy. Chỉ mã băm bcrypt được gửi lên máy chủ.
   [string]$DownloadUser = 'huuduc',
   [string]$DownloadPassword = $env:ZENZY_DOWNLOAD_PASSWORD,
-  [switch]$SkipBuild
+  [switch]$SkipBuild,
+  [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..\..')
 $front = Join-Path $repo 'zenzy_frontend'
 $siteSrc = Join-Path $PSScriptRoot '..\site'
+$apkDir = Join-Path $front 'build\app\outputs\flutter-apk'
+$archive = Join-Path $repo 'releases\apk'
+
+# Cấu hình FCM cho app, lấy từ google-services.json (Firebase console → Project settings → app Android).
+function Get-FcmDefines {
+  $file = Join-Path $front 'android\app\google-services.json'
+  if (-not (Test-Path $file)) {
+    Write-Host '    (no android\app\google-services.json: APK without FCM push)'
+    return @()
+  }
+  $g = Get-Content -Raw $file | ConvertFrom-Json
+  $client = $g.client | Where-Object { $_.client_info.android_client_info.package_name -eq 'com.zenzy.zenzy_frontend' } | Select-Object -First 1
+  if (-not $client) { throw 'google-services.json has no Android app with package com.zenzy.zenzy_frontend' }
+  Write-Host "    FCM on (Firebase project $($g.project_info.project_id))"
+  return @(
+    "--dart-define=FCM_PROJECT_ID=$($g.project_info.project_id)",
+    "--dart-define=FCM_SENDER_ID=$($g.project_info.project_number)",
+    "--dart-define=FCM_APP_ID=$($client.client_info.mobilesdk_app_id)",
+    "--dart-define=FCM_API_KEY=$($client.api_key[0].current_key)"
+  )
+}
+
+# Giữ APK của bản này trong releases\apk (không commit) để còn bản cũ khi cần.
+function Save-Apks {
+  $v = ((Get-Content (Join-Path $front 'pubspec.yaml') | Select-String '^version:\s*(\S+)').Matches[0].Groups[1].Value) -replace '\+.*$', ''
+  New-Item -ItemType Directory -Force $archive | Out-Null
+  Copy-Item (Join-Path $apkDir 'app-arm64-v8a-release.apk') (Join-Path $archive "zenzy-$v-arm64.apk") -Force
+  Copy-Item (Join-Path $apkDir 'app-armeabi-v7a-release.apk') (Join-Path $archive "zenzy-$v-armv7.apk") -Force
+  Write-Host "    kept releases\apk\zenzy-$v-arm64.apk and zenzy-$v-armv7.apk"
+}
 
 function Get-Output([string]$key) {
   $v = aws cloudformation describe-stacks --region $Region --stack-name $StackName `
@@ -34,8 +73,10 @@ function Get-Output([string]$key) {
   if ($LASTEXITCODE -ne 0 -or -not $v -or $v -eq 'None') { throw "Stack output $key not found" }
   return $v.Trim()
 }
-$instance = Get-Output 'InstanceId'
-$bucket = Get-Output 'MediaBucketName'
+if (-not $BuildOnly) {
+  $instance = Get-Output 'InstanceId'
+  $bucket = Get-Output 'MediaBucketName'
+}
 $apiBase = (Get-Output 'ApiBaseUrl').TrimEnd('/')
 $siteUrl = $apiBase -replace '/v1$', ''
 
@@ -47,15 +88,20 @@ if (-not $SkipBuild) {
     flutter build web --release "--dart-define=GOOGLE_WEB_CLIENT_ID=$GoogleWebClientId"
     if ($LASTEXITCODE -ne 0) { throw 'flutter build web failed' }
     Write-Host '==> flutter build apk'
+    $fcm = Get-FcmDefines
     # Một APK cho mỗi kiến trúc: bản arm64 (gần như mọi điện thoại hiện nay) nhẹ hơn bản gộp ~2,5 lần.
     flutter build apk --release --split-per-abi --target-platform android-arm,android-arm64 `
-      "--dart-define=API_BASE_URL=$apiBase" "--dart-define=GOOGLE_WEB_CLIENT_ID=$GoogleWebClientId"
+      "--dart-define=API_BASE_URL=$apiBase" "--dart-define=GOOGLE_WEB_CLIENT_ID=$GoogleWebClientId" @fcm
     if ($LASTEXITCODE -ne 0) { throw 'flutter build apk failed' }
   } finally { Pop-Location }
+  Save-Apks
+}
+if ($BuildOnly) {
+  Write-Host 'Built. To put it online: deploy-site.ps1 -SkipBuild'
+  return
 }
 
 $web = Join-Path $front 'build\web'
-$apkDir = Join-Path $front 'build\app\outputs\flutter-apk'
 $apk = Join-Path $apkDir 'app-arm64-v8a-release.apk'
 $apk32 = Join-Path $apkDir 'app-armeabi-v7a-release.apk'
 if (-not (Test-Path (Join-Path $web 'index.html'))) { throw "Missing $web" }

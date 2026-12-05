@@ -228,11 +228,17 @@ See [the API reference](API.md) for the endpoints.
   client ID* of type **Web application** (the Android app requests the ID token for this client) and
   one of type **Android** (package `com.example.zenzy` + your SHA-1). Put both client IDs in
   `/zenzy/prod/GOOGLE_CLIENT_IDS` (comma-separated) and deploy. Until then `POST /auth/google` returns 401.
-- **Push notifications (FCM).** Firebase console → your project → Project settings → Service accounts →
-  *Generate new private key*. Convert the JSON to base64 in PowerShell:
-  `[Convert]::ToBase64String([IO.File]::ReadAllBytes("C:\path\service-account.json"))`
-  and store it in `/zenzy/prod/FCM_SERVICE_ACCOUNT_BASE64`. Delete the JSON file afterwards. Without
-  it, notifications still appear in the in-app list and arrive over the socket.
+- **Push notifications (FCM)**, so alerts arrive while the app is closed. Free (Firebase Spark plan).
+  1. console.firebase.google.com → *Create a project* (Google Analytics not needed).
+  2. *Add app* → Android, package **`com.zenzy.zenzy_frontend`** (no SHA-1 needed for push). Download
+     `google-services.json` into `zenzy_frontend/android/app/` (git-ignored). `deploy-site.ps1` reads the
+     four app values from it when it builds the APK.
+  3. Project settings → Service accounts → *Generate new private key*, then
+     `deploy\aws\set-fcm-key.ps1 -Path <that file>`: it stores the key as `/zenzy/prod/FCM_SERVICE_ACCOUNT_BASE64`
+     and deletes the file. Run `deploy.ps1` so the API loads it.
+  4. `deploy-site.ps1` to build and publish an APK with push. Phones need that new APK.
+
+  Without it, notifications still appear in the in-app list and arrive over the socket while the app runs.
 
 ## Step 11. Operating it
 

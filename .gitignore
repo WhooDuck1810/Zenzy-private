@@ -76,3 +76,10 @@ key.properties
 
 # Local tool settings
 .claude/
+
+# APK của từng bản, giữ trên máy (deploy-site.ps1), không commit
+/releases/
+# Cấu hình Firebase của app (deploy-site.ps1 đọc khi build APK)
+google-services.json
+# Khoá service account Firebase: chỉ nằm trong SSM
+*firebase-adminsdk*.json
