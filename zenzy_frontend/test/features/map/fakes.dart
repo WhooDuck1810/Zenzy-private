@@ -40,8 +40,8 @@ class FakeMapRepository implements MapRepository {
   final calls = <String>[];
 
   @override
-  Future<Fetched<Nearby>> nearby(double lat, double lng, {int radius = 5000, String? types}) async {
-    calls.add('nearby:$lat,$lng:$types');
+  Future<Fetched<Nearby>> nearby(double lat, double lng, {int radius = 5000, String? types, bool personalized = false}) async {
+    calls.add(['nearby:$lat,$lng:$types', if (radius != 5000) 'r=$radius', if (personalized) 'personalized'].join(' '));
     final e = failWith;
     if (e != null) throw e;
     return Fetched(nearbyData, offline: nearbyOffline);

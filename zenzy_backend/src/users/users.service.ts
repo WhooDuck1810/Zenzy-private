@@ -9,6 +9,7 @@ import { MediaService } from '../core/media.service';
 import { RealtimeGateway } from '../core/realtime.gateway';
 import { NotificationsService } from '../core/support.services';
 import { UserDoc } from '../core/types';
+import { refreshShopRating } from '../shops/shops.service';
 
 @Injectable()
 export class UsersService {
@@ -46,7 +47,7 @@ export class UsersService {
    */
   async updateProfile(
     user: UserDoc,
-    patch: { display_name?: string; avatar_url?: string | null; bio?: string; email?: string | null },
+    patch: { display_name?: string; avatar_url?: string | null; bio?: string; email?: string | null; interests?: string[] },
   ) {
     if (patch.avatar_url) this.media.assertOwnMediaUrls([patch.avatar_url]);
     // The e-mail receives password-reset codes, so it is locked once the account exists.
@@ -155,6 +156,10 @@ export class UsersService {
 
       await this.db.deals.deleteMany({ shop_id: { $in: shopIds } }, o);
       await this.db.shops.deleteMany({ owner_id: id }, o);
+      // reviews of the user's shops, and the user's reviews of other shops (their ratings are recounted)
+      const reviewed = await this.db.shopReviews.distinct('shop_id', { author_id: id, shop_id: { $nin: shopIds } }, o);
+      await this.db.shopReviews.deleteMany({ $or: [{ author_id: id }, { shop_id: { $in: shopIds } }] }, o);
+      for (const shopId of reviewed) await refreshShopRating(this.db, shopId, session);
 
       // chat: direct and event chats of the user disappear; the user leaves group chats
       const gone = await this.db.conversations

@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Zenzy API
-  version: 1.8.2
+  version: 1.9.0
   description: |
     REST API of the Zenzy server (NestJS + MongoDB + Socket.IO). Every client (Android, iOS, web) uses
     these same routes.
@@ -327,6 +327,11 @@ paths:
                 avatar_url: { type: string, format: uri, nullable: true, description: A `public_url` from `/uploads/sign` }
                 bio: { type: string, maxLength: 200 }
                 email: { type: string, format: email, nullable: true, description: Read-only; must equal the current e-mail if sent }
+                interests:
+                  type: array
+                  maxItems: 28
+                  items: { $ref: '#/components/schemas/Interest' }
+                  description: Replaces the list; used by `/map/nearby?personalized=true`
       responses:
         '200': { description: Updated profile, content: { application/json: { schema: { $ref: '#/components/schemas/Me' } } } }
         '400': { description: '`INVALID_INPUT` or `INVALID_MEDIA_URL`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
@@ -578,6 +583,7 @@ paths:
         - { $ref: '#/components/parameters/LongitudeQ' }
         - { $ref: '#/components/parameters/RadiusQ' }
         - { name: types, in: query, schema: { type: string, example: 'friends,events,shops' }, description: Comma-separated; default all }
+        - { name: personalized, in: query, schema: { type: string, enum: ['true', 'false'] }, description: 'Keep only events and shops that match the caller''s interests (events of friends and own events always stay). Ignored when the caller has no interests' }
       responses:
         '200':
           description: OK
@@ -599,6 +605,8 @@ paths:
                   events: { type: array, items: { $ref: '#/components/schemas/EventSummary' } }
                   shops: { type: array, items: { $ref: '#/components/schemas/ShopSummary' } }
                   server_time: { type: string, format: date-time }
+                  personalized: { type: boolean, description: True when the interest filter was applied }
+                  hidden_count: { type: integer, description: Events and shops left out by the interest filter }
         '400': { $ref: '#/components/responses/BadRequest' }
         '429': { $ref: '#/components/responses/TooMany' }
   /search:
@@ -1017,6 +1025,64 @@ paths:
         '200': { description: Updated, content: { application/json: { schema: { $ref: '#/components/schemas/ShopDetail' } } } }
         '403': { description: '`NOT_OWNER`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
         '422': { $ref: '#/components/responses/BannedKeyword' }
+  /shops/{shop_id}/reviews:
+    parameters: [{ $ref: '#/components/parameters/ShopId' }]
+    get:
+      tags: [Shops and deals]
+      summary: Star summary, own review and visible reviews of a shop (newest first)
+      parameters:
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  summary:
+                    type: object
+                    properties:
+                      average: { type: number, nullable: true, description: 1 decimal; null without reviews }
+                      count: { type: integer }
+                      by_star: { type: object, additionalProperties: { type: integer }, example: { '1': 0, '2': 0, '3': 1, '4': 2, '5': 5 } }
+                  can_review: { type: boolean, description: False for the owner and after a moderator removed your review }
+                  mine: { nullable: true, allOf: [{ $ref: '#/components/schemas/Review' }] }
+                  items: { type: array, items: { $ref: '#/components/schemas/Review' } }
+                  next_cursor: { type: string, nullable: true }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /shops/{shop_id}/reviews/me:
+    parameters: [{ $ref: '#/components/parameters/ShopId' }]
+    put:
+      tags: [Shops and deals]
+      summary: Write or change your review (one per user and shop)
+      description: >
+        The text is screened like a post. Clearly offensive text is refused (422); text the screening is unsure
+        about is saved as PENDING and only you see it until an admin approves it. The owner is notified of a new
+        visible review (SHOP_REVIEW). Rate limit 30 per hour.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rating]
+              properties:
+                rating: { type: integer, minimum: 1, maximum: 5 }
+                text: { type: string, maxLength: 500, default: '' }
+      responses:
+        '200': { description: Saved, content: { application/json: { schema: { $ref: '#/components/schemas/Review' } } } }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '403': { description: '`OWN_SHOP` or `REVIEW_REMOVED`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/BannedKeyword' }
+        '429': { $ref: '#/components/responses/TooMany' }
+    delete:
+      tags: [Shops and deals]
+      summary: Delete your review
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
   /shops/{shop_id}/deals:
     parameters: [{ $ref: '#/components/parameters/ShopId' }]
     get:
@@ -1554,6 +1620,139 @@ paths:
                   reject_reason: { type: string, nullable: true }
         '403': { $ref: '#/components/responses/Forbidden' }
         '409': { description: '`SHOP_NOT_PENDING`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /admin/content/shops:
+    get:
+      tags: [Admin]
+      summary: Manage tab - all shops with owner, rating, review counts and open reports (newest first)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [ALL, APPROVED, PENDING, REJECTED, HIDDEN], default: ALL } }
+        - { name: q, in: query, schema: { type: string, maxLength: 80 }, description: Name or address; accents ignored }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: 'OK: { items, next_cursor }', content: { application/json: { schema: { $ref: '#/components/schemas/AdminPage' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/content/shops/{shop_id}:
+    patch:
+      tags: [Admin]
+      summary: Hide, restore or remove a shop (the owner is told why; an open report is resolved with it)
+      parameters: [{ $ref: '#/components/parameters/ShopId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, reason]
+              properties:
+                action: { type: string, enum: [HIDE, RESTORE, REMOVE] }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200': { description: Done, content: { application/json: { schema: { $ref: '#/components/schemas/AdminAction' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: '`ALREADY_HIDDEN`, `NOT_HIDDEN` or `SHOP_REJECTED`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /admin/content/events:
+    get:
+      tags: [Admin]
+      summary: Manage tab - events with host, pending join requests and open reports (newest first)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [ALL, ACTIVE, ENDED, CANCELLED, HIDDEN, REMOVED], default: ACTIVE } }
+        - { name: type, in: query, schema: { $ref: '#/components/schemas/EventType' } }
+        - { name: q, in: query, schema: { type: string, maxLength: 80 }, description: Title or place; accents ignored }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: 'OK: { items, next_cursor }', content: { application/json: { schema: { $ref: '#/components/schemas/AdminPage' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/content/events/{event_id}:
+    patch:
+      tags: [Admin]
+      summary: Hide, restore or remove an event (the host is told why)
+      parameters: [{ $ref: '#/components/parameters/EventId' }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, reason]
+              properties:
+                action: { type: string, enum: [HIDE, RESTORE, REMOVE] }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200': { description: Done, content: { application/json: { schema: { $ref: '#/components/schemas/AdminAction' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: '`NOT_ACTIVE`, `NOT_HIDDEN` or `ALREADY_REMOVED`', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
+  /admin/content/events/{event_id}/participants:
+    get:
+      tags: [Admin]
+      summary: Everyone who asked to join an event, with the state of each request
+      parameters: [{ $ref: '#/components/parameters/EventId' }]
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  event:
+                    type: object
+                    properties:
+                      id: { $ref: '#/components/schemas/Id' }
+                      title: { type: string }
+                      host_id: { $ref: '#/components/schemas/Id' }
+                      max_participants: { type: integer, nullable: true }
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        user: { $ref: '#/components/schemas/PublicUser' }
+                        status: { type: string, enum: [PENDING, APPROVED, REJECTED, CANCELLED, LEFT, KICKED] }
+                        requested_at: { type: string, format: date-time }
+                        updated_at: { type: string, format: date-time }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /admin/content/reviews:
+    get:
+      tags: [Admin]
+      summary: Shop reviews (PENDING oldest first, the others newest first)
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [ALL, VISIBLE, PENDING, REMOVED], default: ALL } }
+        - { name: shop_id, in: query, schema: { $ref: '#/components/schemas/Id' } }
+        - { $ref: '#/components/parameters/Cursor' }
+      responses:
+        '200': { description: 'OK: { items, next_cursor }', content: { application/json: { schema: { $ref: '#/components/schemas/AdminPage' } } } }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /admin/content/reviews/{review_id}:
+    patch:
+      tags: [Admin]
+      summary: Approve a held review, remove one (the author is told why) or restore a removed one
+      parameters: [{ name: review_id, in: path, required: true, schema: { $ref: '#/components/schemas/Id' } }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action, reason]
+              properties:
+                action: { type: string, enum: [APPROVE, REMOVE, RESTORE] }
+                reason: { type: string, minLength: 1, maxLength: 500 }
+      responses:
+        '200':
+          description: Done
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { $ref: '#/components/schemas/Id' }
+                  status: { type: string, enum: [VISIBLE, PENDING, REMOVED] }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { description: '`REVIEW_STATUS`: the action does not apply to the review''s status', content: { application/json: { schema: { $ref: '#/components/schemas/Error' } } } }
   /admin/users:
     get:
       tags: [Admin]
@@ -1763,6 +1962,7 @@ components:
             has_password: { type: boolean, description: false for Google-only accounts }
             email: { type: string, format: email, nullable: true }
             created_at: { type: string, format: date-time }
+            interests: { type: array, items: { $ref: '#/components/schemas/Interest' } }
     UserProfile:
       allOf:
         - $ref: '#/components/schemas/PublicUser'
@@ -1850,6 +2050,35 @@ components:
         end_time: { type: string, format: date-time }
         status: { type: string, enum: [ACTIVE, ENDED, CANCELLED] }
         remaining_seconds: { type: integer }
+        tags: { type: array, items: { $ref: '#/components/schemas/Interest' }, description: Interests the title and description match }
+    Interest:
+      type: string
+      enum: [football, badminton, basketball, running, gym, swimming, volleyball, tennis, table_tennis, programming, english, languages, exam_prep, design, business, coffee, milk_tea, street_food, restaurant, bakery, music, games, photography, movies, reading, shopping, volunteering, travel]
+    Review:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        shop_id: { $ref: '#/components/schemas/Id' }
+        user: { $ref: '#/components/schemas/PublicUser' }
+        rating: { type: integer, minimum: 1, maximum: 5 }
+        text: { type: string }
+        is_mine: { type: boolean }
+        status: { type: string, enum: [VISIBLE, PENDING, REMOVED], description: Author only }
+        removed_reason: { type: string, nullable: true, description: Author only }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AdminPage:
+      type: object
+      properties:
+        items: { type: array, items: { type: object } }
+        next_cursor: { type: string, nullable: true }
+    AdminAction:
+      type: object
+      properties:
+        id: { $ref: '#/components/schemas/Id' }
+        type: { type: string, enum: [EVENT, SHOP] }
+        action: { type: string }
+        applied: { type: string }
     MenuItem:
       type: object
       required: [name, price]
@@ -1882,6 +2111,12 @@ components:
         active_deal:
           nullable: true
           allOf: [{ $ref: '#/components/schemas/Deal' }]
+        rating:
+          type: object
+          properties:
+            average: { type: number, nullable: true }
+            count: { type: integer }
+        tags: { type: array, items: { $ref: '#/components/schemas/Interest' }, description: Interests the name, description and menu match }
     ShopDetail:
       allOf:
         - $ref: '#/components/schemas/ShopSummary'

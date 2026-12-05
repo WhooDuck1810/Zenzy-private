@@ -121,6 +121,10 @@ describe('Postman collection', () => {
       'POST /conversations': 'NOT_FRIENDS',
       'POST /uploads/local': 'INVALID_INPUT',
       'PATCH /notifications/{id}': 'NOT_FOUND', // a new account has no notification yet
+      'PUT /shops/{shop_id}/reviews/me': 'OWN_SHOP', // the only account owns the shop
+      'DELETE /shops/{shop_id}/reviews/me': 'NOT_FOUND', // so it has no review to delete
+      'PATCH /admin/content/reviews/{review_id}': 'NOT_FOUND',
+      'PATCH /admin/content/events/{event_id}': 'NOT_ACTIVE', // the event was cancelled earlier in the run
     };
     const failed = outcomes.filter((o) => !o.passed).map((o) => [o.operation, o.code]);
     expect(failed.sort()).toEqual(Object.entries(expectedFailures).sort());

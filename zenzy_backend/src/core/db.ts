@@ -14,6 +14,7 @@ import {
   PostDoc,
   ReportDoc,
   ShopDoc,
+  ShopReviewDoc,
   UserDoc,
   PasswordResetDoc,
   PendingSignupDoc,
@@ -43,6 +44,7 @@ export class Db implements OnModuleInit, OnModuleDestroy {
   participants: Collection<ParticipantDoc>;
   shops: Collection<ShopDoc>;
   deals: Collection<DealDoc>;
+  shopReviews: Collection<ShopReviewDoc>;
   posts: Collection<PostDoc>;
   postLikes: Collection<{ _id?: ObjectId; post_id: ObjectId; user_id: ObjectId; created_at: Date }>;
   postComments: Collection<{ _id: ObjectId; post_id: ObjectId; author_id: ObjectId; text: string; created_at: Date }>;
@@ -81,6 +83,7 @@ export class Db implements OnModuleInit, OnModuleDestroy {
     this.participants = c('event_participants');
     this.shops = c('shops');
     this.deals = c('flash_deals');
+    this.shopReviews = c('shop_reviews');
     this.posts = c('posts');
     this.postLikes = c('post_likes');
     this.postComments = c('post_comments');

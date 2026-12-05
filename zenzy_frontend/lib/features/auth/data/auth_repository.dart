@@ -64,8 +64,9 @@ class AuthRepository {
   Future<Fetched<MeResponse>> me() => _api.getCached('me', 'me', MeResponse.fromJson);
 
   /// Email không có ở đây: nó bị khoá sau khi đăng ký (nhận mã quên mật khẩu), server từ chối đổi.
-  Future<Me> updateProfile({String? displayName, String? bio, String? avatarUrl, bool clearAvatar = false}) async {
+  Future<Me> updateProfile({String? displayName, String? bio, String? avatarUrl, bool clearAvatar = false, List<String>? interests}) async {
     final body = <String, dynamic>{
+      'interests': ?interests,
       if (displayName != null) 'display_name': displayName,
       if (bio != null) 'bio': bio,
       if (clearAvatar) 'avatar_url': null else if (avatarUrl != null) 'avatar_url': avatarUrl,

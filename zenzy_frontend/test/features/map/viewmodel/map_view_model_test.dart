@@ -7,6 +7,7 @@ import 'package:zenzy_frontend/core/state/load_state.dart';
 import 'package:zenzy_frontend/data/api.dart';
 import 'package:zenzy_frontend/data/models.dart';
 import 'package:zenzy_frontend/data/realtime.dart';
+import 'package:zenzy_frontend/features/map/data/map_filters.dart';
 import 'package:zenzy_frontend/features/map/viewmodel/map_view_model.dart';
 import 'package:zenzy_frontend/models/lat_lon.dart';
 
@@ -209,6 +210,100 @@ void main() {
     });
   });
 
+  group('filters', () {
+    Event typed(String id, String type) =>
+        Event(id: id, hostId: 'h', title: id, type: type, latitude: 10.8, longitude: 106.7, startTime: 'a', endTime: 'b');
+    Shop withDeal(String id) => Shop.fromJson({'id': id, 'name': id, 'latitude': 10.8, 'longitude': 106.7, 'has_active_deal': true});
+
+    test('event types and "with a deal" filter the markers on the device, without a new request', () {
+      repo.nearbyData = Nearby(events: [typed('s', 'SPORTS'), typed('t', 'STUDY'), typed('o', 'OTHER')], shops: [aShop('plain'), withDeal('deal')]);
+      withVm((async, vm) {
+        vm.toggleEventType('SPORTS');
+        vm.toggleEventType('STUDY');
+        expect(vm.visibleEvents.map((e) => e.id), ['s', 't']);
+        vm.toggleDealsOnly();
+        expect(vm.visibleShops.map((s) => s.id), ['deal']);
+        expect(vm.filters.activeCount, 2);
+        async.elapse(const Duration(seconds: 1));
+        expect(repo.calls, hasLength(1));
+        // Picking every type is the same as no type filter.
+        vm
+          ..toggleEventType('EVENT')
+          ..toggleEventType('OTHER');
+        expect(vm.filters.eventTypes, isEmpty);
+      });
+    });
+
+    test('distance and "match my interests" load again from the server', () {
+      withVm((async, vm) {
+        vm.setRadiusKm(2);
+        async.elapse(const Duration(milliseconds: 10));
+        vm.togglePersonalized();
+        async.elapse(const Duration(milliseconds: 10));
+        expect(repo.calls.skip(1), ['nearby:10.8,106.7:null r=2000', 'nearby:10.8,106.7:null r=2000 personalized']);
+        vm.setRadiusKm(50);
+        expect(vm.filters.radiusKm, MapFilters.maxRadiusKm);
+      });
+    });
+
+    test('reports how many places the interest filter left out', () {
+      repo.nearbyData = const Nearby(personalized: true, hiddenCount: 4);
+      withVm((async, vm) => expect(vm.hiddenByInterests, 4));
+    });
+
+    test('hiding a kind of marker closes its open card', () {
+      repo.nearbyData = Nearby(shops: [aShop('s')]);
+      withVm((async, vm) {
+        vm.select(ShopSelection(aShop('s')));
+        vm.toggleShops();
+        expect(vm.selected, isNull);
+      });
+    });
+
+    test('are saved and restored on the next start; reset goes back to the defaults', () {
+      final storage = _MemoryFilters(const MapFilters(radiusKm: 3, dealsOnly: true));
+      FakeAsync().run((async) {
+        final vm = MapViewModel(repo, location, privacy, realtime: realtime.stream, socketConnected: connected, filterStorage: storage);
+        async.elapse(const Duration(milliseconds: 250));
+        expect((vm.filters.radiusKm, vm.filters.dealsOnly), (3, true));
+        expect(repo.calls.last, 'nearby:10.8,106.7:null r=3000');
+        vm.toggleFriends();
+        expect(storage.saved!.friends, isFalse);
+        vm.resetFilters();
+        expect(storage.saved!.isDefault, isTrue);
+        vm.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('Ghost Mode can be switched from the filter sheet', () {
+      final privacyRepo = FakePrivacyRepository()..afterUpdate = const Privacy(ghostMode: true);
+      FakeAsync().run((async) {
+        final vm = MapViewModel(repo, location, privacy, realtime: realtime.stream, socketConnected: connected, privacyRepo: privacyRepo);
+        bool? ok;
+        vm.setGhostMode(true).then((v) => ok = v);
+        async.flushMicrotasks();
+        expect(ok, isTrue);
+        expect(privacyRepo.updates, [
+          {'ghost_mode': true}
+        ]);
+        expect(vm.privacy.ghostMode, isTrue);
+        vm.dispose();
+        async.flushMicrotasks();
+      });
+    });
+
+    test('MapFilters survive a JSON round trip and ignore unknown values', () {
+      const f = MapFilters(friends: false, eventTypes: {'STUDY'}, radiusKm: 7, personalized: true);
+      final back = MapFilters.fromJson(f.toJson());
+      expect((back.friends, back.radiusKm, back.personalized), (false, 7, true));
+      expect(back.eventTypes, {'STUDY'});
+      final odd = MapFilters.fromJson({'event_types': ['PARTY', 'SPORTS'], 'radius_km': 99, 'friends': 'yes'});
+      expect((odd.radiusKm, odd.friends), (10, true));
+      expect(odd.eventTypes, {'SPORTS'});
+    });
+  });
+
   group('hint card', () {
     MapHint hintWith({Nearby data = const Nearby(), void Function(MapViewModel vm)? prepare}) {
       repo.nearbyData = data;
@@ -308,4 +403,13 @@ void main() {
       expect(realtime.hasListener, isFalse);
     });
   });
+}
+
+class _MemoryFilters implements MapFilterStorage {
+  _MemoryFilters([this.saved]);
+  MapFilters? saved;
+  @override
+  Future<MapFilters?> load() async => saved;
+  @override
+  Future<void> save(MapFilters f) async => saved = f;
 }

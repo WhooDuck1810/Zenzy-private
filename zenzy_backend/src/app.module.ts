@@ -31,6 +31,7 @@ import { PostsController } from './posts/posts.controller';
 import { PostsService } from './posts/posts.service';
 import { ShopsController } from './shops/shops.controller';
 import { ShopsService } from './shops/shops.service';
+import { AdminContentService } from './moderation/admin-content.service';
 import { UsersController } from './users/users.controller';
 import { UsersService } from './users/users.service';
 
@@ -86,6 +87,7 @@ export class HealthController {
     FriendsService,
     EventsService,
     ShopsService,
+    AdminContentService,
     PostsService,
     ChatService,
     ModerationService,

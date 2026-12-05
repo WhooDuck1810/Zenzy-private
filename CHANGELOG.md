@@ -10,6 +10,18 @@ Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đ
 `zenzy_frontend/pubspec.yaml` (`1.8.1+10801`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
 
+## 1.9.0 (2026-12-05)
+**Đánh giá cửa hàng**: 1–5 sao kèm nhận xét, mỗi người một đánh giá cho mỗi quán (sửa, xoá được). Trang cửa hàng có
+điểm trung bình, biểu đồ theo số sao và danh sách đánh giá; thẻ cửa hàng trên bản đồ ghi số sao. Nhận xét được lọc như
+bài đăng (từ cấm, AI): câu chửi bị từ chối, câu đáng ngờ chờ admin duyệt. Chủ quán được báo khi có đánh giá mới.
+**Sở thích**: chọn sau khi đăng ký (bỏ qua được), sửa ở Hồ sơ hoặc Cài đặt; 28 sở thích trong 4 nhóm. **Bộ lọc bản đồ**
+thay nút 3 gạch (trước là Quyền riêng tư): Ghost Mode ở trên cùng (vẫn 2 chạm), bạn bè / sự kiện / cửa hàng, loại sự
+kiện, chỉ quán có ưu đãi, "Theo sở thích của tôi", khoảng cách 1–10 km; bộ lọc được nhớ giữa các lần mở app.
+**Trang admin** có tab "Manage content": mọi cửa hàng (điểm, số đánh giá, báo cáo), mọi sự kiện kèm danh sách người
+tham gia, và hàng chờ duyệt đánh giá; ẩn, hiện lại, gỡ kèm lý do gửi chủ nội dung. AI bớt chặn nhầm tên món như
+"phá lấu", "lòng heo", "dồi trường". API mới: `GET/PUT/DELETE /shops/{id}/reviews…`, `/admin/content/…`,
+`interests` ở `PATCH /me`, `personalized` ở `GET /map/nearby`.
+
 ## 1.8.2 (2026-12-05)
 Tìm kiếm không cần gõ dấu: "ca phe", "cafe" hay "cà phê" đều ra "Cà Phê..." (cả tên, địa chỉ cửa hàng, tên sự kiện
 và ô lọc danh sách bạn bè). Chạm kết quả tìm kiếm hoặc "Xem trên bản đồ" ở chi tiết cửa hàng/sự kiện thì bản đồ bay

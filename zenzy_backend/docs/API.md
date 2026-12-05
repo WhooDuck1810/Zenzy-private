@@ -85,7 +85,7 @@ from the Android emulator).
 | `POST /auth/refresh` | `refresh_token` | `200 Tokens`. Each refresh token works once. A token used again more than 10 s later means it was copied: every token of that sign-in is revoked | 401 `INVALID_REFRESH_TOKEN` / `REFRESH_TOKEN_REUSED` (send the user to login) |
 | `POST /auth/logout` | `refresh_token` | `204`; ends that sign-in (all of its tokens) | |
 | `GET /me` | | `200 { profile: Me + { friends_count, events_joined, posts_count }, privacy: Privacy, notification_settings: {TYPE: bool} }` | |
-| `PATCH /me` | any of `display_name` (1–50), `avatar_url` (from `/uploads/sign`) or `null`, `bio` (≤200); `email` is locked (only the current value is accepted) | `200 Me` | 400 (`INVALID_MEDIA_URL` for an image that is not an upload), 403 `EMAIL_LOCKED` |
+| `PATCH /me` | any of `display_name` (1–50), `avatar_url` (from `/uploads/sign`) or `null`, `bio` (≤200), `interests` (array of ids from the fixed list: `football`, `badminton`, `basketball`, `running`, `gym`, `swimming`, `volleyball`, `tennis`, `table_tennis`, `programming`, `english`, `languages`, `exam_prep`, `design`, `business`, `coffee`, `milk_tea`, `street_food`, `restaurant`, `bakery`, `music`, `games`, `photography`, `movies`, `reading`, `shopping`, `volunteering`, `travel`; replaces the list); `email` is locked (only the current value is accepted) | `200 Me` (with `interests`) | 400 (`INVALID_MEDIA_URL` for an image that is not an upload), 403 `EMAIL_LOCKED` |
 | `PUT /me/password` | `current_password`, `new_password`, `refresh_token` (optional: this session, which is kept) | `204`; every other session is signed out | 400 `WRONG_PASSWORD`, 409 `NO_PASSWORD` (Google-only: hide the option when `has_password` is false) |
 | `DELETE /me` | `password`, or `id_token` for Google accounts | `202 { status: "DELETION_ACCEPTED" }` (data and media deleted immediately) | 403 `REAUTH_FAILED` |
 | `PUT /me/guardian-consent` | `confirmed` (bool) | `200 { guardian_consent }` | |
@@ -100,7 +100,7 @@ from the Android emulator).
 | `GET /me/privacy` | | `200 Privacy` | |
 | `PUT /me/privacy` | any of `ghost_mode`, `sharing_enabled`, `audience`, `share_until` (future time or `null` = until turned off; presets 1 h/8 h/24 h are computed by the app), `precise`, `hidden_from` (user IDs), `discoverable` (false = only an exact username finds you in search) | `200 Privacy`. Ghost Mode on / sharing off deletes the stored location and emits `location:hide` to friends | 403 `GUARDIAN_CONSENT_REQUIRED` (under 16), 400 |
 | `PUT /me/location` | `latitude`, `longitude`, `accuracy` (m, optional) | `204` (overwrites the single stored position; expires after 15 min) | 409 `SHARING_OFF` (stop sending) |
-| `GET /map/nearby` | `latitude`, `longitude`, `radius` (default 5000, max 50000), `types=friends,events,shops` (default all) | `200 { friends: [{ user: PublicUser, latitude, longitude, accuracy, updated_at }], events: [EventSummary], shops: [ShopSummary], server_time }` | |
+| `GET /map/nearby` | `latitude`, `longitude`, `radius` (default 5000, max 50000), `types=friends,events,shops` (default all), `personalized=true` (keep only events and shops that match the caller's interests; friends, friends' and own events and own shops always stay; ignored without interests) | `200 { friends: [{ user: PublicUser, latitude, longitude, accuracy, updated_at }], events: [EventSummary], shops: [ShopSummary], personalized, hidden_count, server_time }`. `EventSummary` and `ShopSummary` carry `tags` (interest ids their text matches); `ShopSummary` also `rating: { average, count }` | |
 | `GET /search` | `q` (optional when `latitude`/`longitude` are given: then it lists everything nearby), `type` (`SHOP`/`EVENT`), filters `event_types` (comma list of `EVENT`, `SPORTS`, `STUDY`, `OTHER`; events only), `deals_only=true` (shops with a running flash deal; shops only), `radius` (100-50000 m, needs a location), `latitude`, `longitude` (sort by distance), `cursor` | `200 { items: [{ type, distance_m, …ShopSummary or EventSummary }], next_cursor }`. `type` is `SHOP` for a shop; for an event it is the event's own type (`EVENT`, `SPORTS`, `STUDY`, `OTHER`) | 400 (no `q` and no location, `radius` without a location, unknown event type) |
 
 Send the location every 15 s while moving and every 2 min when still, only while `sharing_enabled` is true
@@ -144,6 +144,9 @@ A user may send a new request after cancelling or leaving, but not after being r
 | `POST /shops` | `name` (2–80), `address`, `latitude`, `longitude`, `description`, `menu`, `hours` (text ≤ 60, e.g. "07:00 – 22:00"), `cover_url` | `201` same shape, `status: "PENDING"` | 400, 422 |
 | `PATCH /shops/{id}` | any create field (owner); a REJECTED shop goes back to PENDING | `200` | 403 `NOT_OWNER`, 422 |
 | `GET /me/shops` | | `200 { items: [...] }` with status and reject reason | |
+| `GET /shops/{id}/reviews` | `cursor` | `200 { summary: { average, count, by_star: { "1".."5" } }, can_review, mine: Review \| null, items: [Review], next_cursor }`; `Review` = `{ id, shop_id, user: PublicUser, rating, text, is_mine, created_at, updated_at }` (+ `status`, `removed_reason` for the author). Newest first, blocked users left out | 404 |
+| `PUT /shops/{id}/reviews/me` | `rating` (1–5), `text` (≤500, optional) | `200 Review`: one review per user and shop, sending again changes it. Text is screened like a post: refused (422) or saved as `PENDING` (only the author sees it until an admin approves). The owner gets a `SHOP_REVIEW` notification for a new visible review. 30 per hour | 403 `OWN_SHOP` / `REVIEW_REMOVED`, 404, 422, 429 |
+| `DELETE /shops/{id}/reviews/me` | | `204` (the average is recounted) | 404 |
 | `GET /shops/{id}/deals` | `status` (default `ACTIVE`) | `200 { items: [Deal] }` | 404 |
 | `POST /shops/{id}/deals` | `title`, `discount` (text such as `-20%` or `Buy 1 get 1`), `end_time`, optional `start_time` | `201 Deal` | 400 end not after start, 403 `SHOP_NOT_APPROVED` / `NOT_OWNER` |
 | `PATCH /shops/{id}/deals/{deal_id}` | fields, or `status: "CANCELLED"` to end early | `200 Deal` | 403, 409 `DEAL_NOT_ACTIVE` |
@@ -244,6 +247,13 @@ build). On AWS, `deploy/aws/enable-ai.ps1` turns it on (SSM parameters + reload 
 | `PATCH /admin/reports/{report_id}` | `action` = `DISMISS` / `REMOVE` / `REMOVE_WARN` / `REMOVE_SUSPEND`, `reason` | `200 { report_id, status: "RESOLVED", action, applied, target_type, target_id }` (resolves every open report on that item; audit-logged; owner notified) | 403, 409 `ALREADY_RESOLVED` |
 | `GET /admin/shops` | `status` (default `PENDING`) | `200 { items: [...] }` oldest first; `screening_note` says why the AI wants a closer look (or null) | 403 |
 | `PATCH /admin/shops/{shop_id}` | `decision` = `APPROVE` / `REJECT`, `reason` (required for reject) | `200 { id, status, reviewed_by, reject_reason }` | 403, 409 `SHOP_NOT_PENDING` |
+| `GET /admin/content/shops` | `status` = `ALL` (default) / `APPROVED` / `PENDING` / `REJECTED` / `HIDDEN`, `q` (name or address, accents ignored), `cursor` | `200 { items: [{ id, name, address, latitude, longitude, status, hidden, owner, rating, reviews: { visible, pending, removed }, active_deal, open_reports, hold_note, tags, created_at }], next_cursor }` newest first, 50 a page | 403 |
+| `PATCH /admin/content/shops/{shop_id}` | `action` = `HIDE` / `RESTORE` / `REMOVE`, `reason` | `200 { id, type, action, applied }` (audit-logged, owner notified; an open report on the shop is resolved with it) | 403, 404, 409 `ALREADY_HIDDEN` / `NOT_HIDDEN` / `SHOP_REJECTED` |
+| `GET /admin/content/events` | `status` = `ACTIVE` (default) / `ALL` / `ENDED` / `CANCELLED` / `HIDDEN` / `REMOVED`, `type`, `q`, `cursor` | `200 { items: [EventSummary + { host, pending_requests, open_reports, hold_note, created_at }], next_cursor }` | 403 |
+| `GET /admin/content/events/{event_id}/participants` | | `200 { event: { id, title, host_id, max_participants }, items: [{ user, status, requested_at, updated_at }] }` everyone who asked to join | 403, 404 |
+| `PATCH /admin/content/events/{event_id}` | `action` = `HIDE` / `RESTORE` / `REMOVE`, `reason` | `200 { id, type, action, applied }` (host notified, `event:updated` sent) | 403, 404, 409 `NOT_ACTIVE` / `NOT_HIDDEN` / `ALREADY_REMOVED` |
+| `GET /admin/content/reviews` | `status` = `ALL` (default) / `PENDING` / `VISIBLE` / `REMOVED`, `shop_id`, `cursor` | `200 { items: [Review + { status, screening_note, removed_reason, shop: { id, name } }], next_cursor }`: waiting reviews oldest first, others newest first | 403 |
+| `PATCH /admin/content/reviews/{review_id}` | `action` = `APPROVE` / `REMOVE` / `RESTORE`, `reason` | `200 { id, status }` (rating recounted, audit-logged; the author is told why a review was removed; approving notifies the owner) | 403, 404, 409 `REVIEW_STATUS` |
 | `GET /admin/users` | `q` (username prefix) | `200 { items: [PublicUser + { role, status, suspend_reason, warnings, created_at, report_counts: { profile, content, open } }] }` | 403 |
 | `PATCH /admin/users/{user_id}/status` | `status` = `SUSPENDED` / `ACTIVE`, `reason` | `200 { id, status, reason }` (suspending logs the user out everywhere) | 403 |
 
@@ -267,7 +277,8 @@ The client sends nothing over the socket; all writes go through REST.
 
 ## Admin dashboard
 
-`GET /admin/` (no `/v1`) serves the web dashboard for UC-17 to UC-20. It signs in through `POST /v1/admin/login`
+`GET /admin/` (no `/v1`) serves the web dashboard for UC-17 to UC-20: report queue, shop approval, accounts, and
+**Manage content** (every shop, every event with its participants, and shop reviews, with hide / restore / remove). It signs in through `POST /v1/admin/login`
 (admin accounts only; see the table above for the IP block). Create the admin account with
 `deploy/aws/setup-admin.ps1` (production) or `ADMIN_USERNAME=… ADMIN_PASSWORD=… npm run db:init` (local).
 

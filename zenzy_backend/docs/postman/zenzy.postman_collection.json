@@ -1,6 +1,6 @@
 {
   "info": {
-    "name": "Zenzy API (1.8.2)",
+    "name": "Zenzy API (1.9.0)",
     "description": "Every operation of the Zenzy server, generated from docs/openapi.yaml.\n\n**Start here**\n1. Open the collection > Variables and set `username` (a free name) and `email` (an inbox you can read).\n2. Send Auth > \"Sign-up step 1\", copy the 6-digit code from the e-mail into the variable `code`, send \"Sign-up step 2\".\n   The tokens are stored automatically and every other request uses them. Later, \"Sign in\" does the same.\n3. Requests that create something (event, shop, post, chat) store its id for the requests after them.\n\nAccess tokens live 15 minutes: send Auth > \"Exchange a refresh token\" (or \"Sign in\") when requests start answering 401.\nThe Admin folder needs an ADMIN account in `admin_username` / `admin_password`.\nThe server limits how often some routes may be called (429 with `retry_after`), so do not run the collection in a loop.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
@@ -1109,6 +1109,12 @@
                   "value": "friends,events,shops",
                   "description": "Comma-separated; default all",
                   "disabled": true
+                },
+                {
+                  "key": "personalized",
+                  "value": "true",
+                  "description": "Keep only events and shops that match the caller's interests (events of friends and own events always stay). Ignored when the caller has no interests",
+                  "disabled": true
                 }
               ]
             },
@@ -2161,6 +2167,95 @@
           }
         },
         {
+          "name": "Star summary, own review and visible reviews of a shop (newest first)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /shops/{shop_id}/reviews answers 200\", function () {",
+                  "  if ([200].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/shops/{{shop_id}}/reviews",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "shops",
+                "{{shop_id}}",
+                "reviews"
+              ],
+              "query": [
+                {
+                  "key": "cursor",
+                  "value": "text",
+                  "description": "`next_cursor` of the previous page",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Errors:\n- 404: `NOT_FOUND` (also for hidden items and users who blocked you)"
+          }
+        },
+        {
+          "name": "Write or change your review (one per user and shop)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PUT /shops/{shop_id}/reviews/me answers 200\", function () {",
+                  "  if ([200].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"rating\": 1\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v1/shops/{{shop_id}}/reviews/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "shops",
+                "{{shop_id}}",
+                "reviews",
+                "me"
+              ]
+            },
+            "description": "The text is screened like a post. Clearly offensive text is refused (422); text the screening is unsure about is saved as PENDING and only you see it until an admin approves it. The owner is notified of a new visible review (SHOP_REVIEW). Rate limit 30 per hour.\n\nErrors:\n- 400: `INVALID_INPUT` (the message lists the fields)\n- 403: `OWN_SHOP` or `REVIEW_REMOVED`\n- 404: `NOT_FOUND` (also for hidden items and users who blocked you)\n- 422: `BANNED_KEYWORD`: the text contains a word that is not allowed, or `CONTENT_REJECTED` (with `category`): the AI screening found it clearly offensive or harmful. Nothing is saved\n- 429: `TOO_MANY_ATTEMPTS`, `RATE_LIMITED`, `BROWSING_PAUSED` or `LOCATION_JUMP`"
+          }
+        },
+        {
           "name": "Flash deals of a shop",
           "event": [
             {
@@ -2296,6 +2391,40 @@
               ]
             },
             "description": "Errors:\n- 403: `NOT_OWNER`\n- 409: `DEAL_NOT_ACTIVE`"
+          }
+        },
+        {
+          "name": "Delete your review",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"DELETE /shops/{shop_id}/reviews/me answers 204\", function () {",
+                  "  if ([204].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/shops/{{shop_id}}/reviews/me",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "shops",
+                "{{shop_id}}",
+                "reviews",
+                "me"
+              ]
+            },
+            "description": "Errors:\n- 404: `NOT_FOUND` (also for hidden items and users who blocked you)"
           }
         }
       ]
@@ -3802,6 +3931,415 @@
               ]
             },
             "description": "Errors:\n- 403: `FORBIDDEN` (admin role required) or `IP_BLOCKED`\n- 409: `SHOP_NOT_PENDING`",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manage tab - all shops with owner, rating, review counts and open reports (newest first)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /admin/content/shops answers 200\", function () {",
+                  "  if ([200].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/admin/content/shops",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "content",
+                "shops"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ALL",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "text",
+                  "description": "Name or address; accents ignored",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "text",
+                  "description": "`next_cursor` of the previous page",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Errors:\n- 403: `FORBIDDEN` (admin role required) or `IP_BLOCKED`",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Hide, restore or remove a shop (the owner is told why; an open report is resolved with it)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PATCH /admin/content/shops/{shop_id} answers 200\", function () {",
+                  "  if ([200].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"HIDE\",\n  \"reason\": \"text\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v1/admin/content/shops/{{shop_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "content",
+                "shops",
+                "{{shop_id}}"
+              ]
+            },
+            "description": "Errors:\n- 403: `FORBIDDEN` (admin role required) or `IP_BLOCKED`\n- 404: `NOT_FOUND` (also for hidden items and users who blocked you)\n- 409: `ALREADY_HIDDEN`, `NOT_HIDDEN` or `SHOP_REJECTED`",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Manage tab - events with host, pending join requests and open reports (newest first)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /admin/content/events answers 200\", function () {",
+                  "  if ([200].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/admin/content/events",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "content",
+                "events"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ALL",
+                  "disabled": true
+                },
+                {
+                  "key": "type",
+                  "value": "EVENT",
+                  "disabled": true
+                },
+                {
+                  "key": "q",
+                  "value": "text",
+                  "description": "Title or place; accents ignored",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "text",
+                  "description": "`next_cursor` of the previous page",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Errors:\n- 403: `FORBIDDEN` (admin role required) or `IP_BLOCKED`",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Hide, restore or remove an event (the host is told why)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PATCH /admin/content/events/{event_id} answers 200\", function () {",
+                  "  if ([200].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"HIDE\",\n  \"reason\": \"text\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v1/admin/content/events/{{event_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "content",
+                "events",
+                "{{event_id}}"
+              ]
+            },
+            "description": "Errors:\n- 403: `FORBIDDEN` (admin role required) or `IP_BLOCKED`\n- 404: `NOT_FOUND` (also for hidden items and users who blocked you)\n- 409: `NOT_ACTIVE`, `NOT_HIDDEN` or `ALREADY_REMOVED`",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Everyone who asked to join an event, with the state of each request",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /admin/content/events/{event_id}/participants answers 200\", function () {",
+                  "  if ([200].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/admin/content/events/{{event_id}}/participants",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "content",
+                "events",
+                "{{event_id}}",
+                "participants"
+              ]
+            },
+            "description": "Errors:\n- 403: `FORBIDDEN` (admin role required) or `IP_BLOCKED`\n- 404: `NOT_FOUND` (also for hidden items and users who blocked you)",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Shop reviews (PENDING oldest first, the others newest first)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"GET /admin/content/reviews answers 200\", function () {",
+                  "  if ([200].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/v1/admin/content/reviews",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "content",
+                "reviews"
+              ],
+              "query": [
+                {
+                  "key": "status",
+                  "value": "ALL",
+                  "disabled": true
+                },
+                {
+                  "key": "shop_id",
+                  "value": "665f1c2ab7e4a1d2c3f4a5b6",
+                  "disabled": true
+                },
+                {
+                  "key": "cursor",
+                  "value": "text",
+                  "description": "`next_cursor` of the previous page",
+                  "disabled": true
+                }
+              ]
+            },
+            "description": "Errors:\n- 403: `FORBIDDEN` (admin role required) or `IP_BLOCKED`",
+            "auth": {
+              "type": "bearer",
+              "bearer": [
+                {
+                  "key": "token",
+                  "value": "{{admin_access_token}}",
+                  "type": "string"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Approve a held review, remove one (the author is told why) or restore a removed one",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test(\"PATCH /admin/content/reviews/{review_id} answers 200\", function () {",
+                  "  if ([200].indexOf(pm.response.code) < 0) throw new Error(\"status \" + pm.response.code + \": \" + pm.response.text());",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PATCH",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"action\": \"APPROVE\",\n  \"reason\": \"text\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{base_url}}/v1/admin/content/reviews/{{review_id}}",
+              "host": [
+                "{{base_url}}"
+              ],
+              "path": [
+                "v1",
+                "admin",
+                "content",
+                "reviews",
+                "{{review_id}}"
+              ]
+            },
+            "description": "Errors:\n- 403: `FORBIDDEN` (admin role required) or `IP_BLOCKED`\n- 404: `NOT_FOUND` (also for hidden items and users who blocked you)\n- 409: `REVIEW_STATUS`: the action does not apply to the review's status",
             "auth": {
               "type": "bearer",
               "bearer": [

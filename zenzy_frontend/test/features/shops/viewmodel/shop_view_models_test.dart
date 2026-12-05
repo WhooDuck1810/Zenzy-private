@@ -9,6 +9,7 @@ import 'package:zenzy_frontend/features/shops/viewmodel/create_shop_view_model.d
 import 'package:zenzy_frontend/features/shops/viewmodel/flash_deal_view_model.dart';
 import 'package:zenzy_frontend/features/shops/viewmodel/my_shop_view_model.dart';
 import 'package:zenzy_frontend/features/shops/viewmodel/shop_detail_view_model.dart';
+import 'package:zenzy_frontend/features/shops/viewmodel/shop_reviews_view_model.dart';
 
 import '../../map/fakes.dart' show FakeLocationService;
 
@@ -92,6 +93,32 @@ class FakeShopRepository implements ShopRepository {
         if (d.id != dealId) d,
     ];
     return aDeal(dealId, id);
+  }
+
+  ReviewPage reviewPage = const ReviewPage(canReview: true);
+  final reviewPagesByCursor = <String, ReviewPage>{};
+
+  /// Trạng thái server gán cho đánh giá vừa lưu (PENDING khi bị giữ lại chờ admin).
+  String savedStatus = 'VISIBLE';
+
+  @override
+  Future<ReviewPage> reviews(String id, {String? cursor}) async {
+    _record('reviews', '$id|${cursor ?? ''}');
+    return cursor == null ? reviewPage : reviewPagesByCursor[cursor]!;
+  }
+
+  @override
+  Future<Review> saveReview(String id, int rating, String text) async {
+    _record('saveReview', '$id|$rating|$text');
+    final r = Review(id: 'r1', shopId: id, rating: rating, text: text, isMine: true, status: savedStatus);
+    reviewPage = ReviewPage(average: rating.toDouble(), count: savedStatus == 'VISIBLE' ? 1 : 0, canReview: true, mine: r);
+    return r;
+  }
+
+  @override
+  Future<void> deleteReview(String id) async {
+    _record('deleteReview', id);
+    reviewPage = const ReviewPage(canReview: true);
   }
 }
 
@@ -379,6 +406,97 @@ void main() {
       repo.failWith = ApiException(409, 'DEAL_ACTIVE', 'Already running');
       expect(await vm.submit(), isFalse);
       expect((vm.error as ApiException).code, 'DEAL_ACTIVE');
+    });
+  });
+
+  group('ShopReviewsViewModel', () {
+    late FakeShopRepository repo;
+    late ShopReviewsViewModel vm;
+    setUp(() {
+      repo = FakeShopRepository();
+    });
+    tearDown(() => vm.dispose());
+
+    Future<void> open() async {
+      vm = ShopReviewsViewModel(repo, 's1');
+      await Future<void>.delayed(Duration.zero);
+    }
+
+    test('loads the summary and the reviews of the shop', () async {
+      repo.reviewPage = const ReviewPage(average: 4.5, count: 2, canReview: true, items: [
+        Review(id: 'a', shopId: 's1', rating: 5),
+        Review(id: 'b', shopId: 's1', rating: 4),
+      ]);
+      await open();
+      expect(repo.calls, ['reviews:s1|']);
+      expect(vm.page!.average, 4.5);
+      expect(vm.page!.items.map((r) => r.id), ['a', 'b']);
+      expect(vm.mine, isNull);
+    });
+
+    test('needs 1 to 5 stars before saving; the comment is optional and trimmed', () async {
+      await open();
+      vm.startDraft();
+      expect(vm.canSave, isFalse);
+      expect(await vm.save(), ReviewSaveOutcome.failed);
+      vm
+        ..setDraftRating(4)
+        ..setDraftText('  Good coffee ');
+      expect(vm.canSave, isTrue);
+      expect(await vm.save(), ReviewSaveOutcome.visible);
+      expect(repo.calls, contains('saveReview:s1|4|Good coffee'));
+      // The page is loaded again, so the average and "your review" are fresh.
+      expect(repo.calls.last, 'reviews:s1|');
+      expect(vm.mine!.rating, 4);
+    });
+
+    test('tapping a star starts the draft with that rating; editing starts from the old review', () async {
+      await open();
+      vm.startDraft(3);
+      expect(vm.draftRating, 3);
+      vm.setDraftText('ok');
+      await vm.save();
+      vm.startDraft();
+      expect((vm.draftRating, vm.draftText), (3, 'ok'));
+    });
+
+    test('a held review is reported as waiting for a moderator', () async {
+      repo.savedStatus = 'PENDING';
+      await open();
+      vm
+        ..startDraft(2)
+        ..setDraftText('hmm');
+      expect(await vm.save(), ReviewSaveOutcome.waitingForReview);
+      expect(vm.mine!.status, 'PENDING');
+    });
+
+    test('keeps the server error, e.g. CONTENT_REJECTED', () async {
+      await open();
+      repo.failOn['saveReview'] = ApiException(422, 'CONTENT_REJECTED', 'no');
+      vm.startDraft(1);
+      expect(await vm.save(), ReviewSaveOutcome.failed);
+      expect((vm.error as ApiException).code, 'CONTENT_REJECTED');
+      expect(vm.busy, isFalse);
+    });
+
+    test('deletes the own review', () async {
+      await open();
+      vm.startDraft(5);
+      await vm.save();
+      expect(await vm.delete(), isTrue);
+      expect(vm.mine, isNull);
+      expect(repo.calls, contains('deleteReview:s1'));
+    });
+
+    test('loads the next page and appends it', () async {
+      repo.reviewPage = const ReviewPage(count: 2, items: [Review(id: 'a', shopId: 's1', rating: 5)], nextCursor: 'c2');
+      repo.reviewPagesByCursor['c2'] = const ReviewPage(items: [Review(id: 'b', shopId: 's1', rating: 3)]);
+      await open();
+      await vm.loadMore();
+      expect(vm.page!.items.map((r) => r.id), ['a', 'b']);
+      expect(vm.page!.nextCursor, isNull);
+      await vm.loadMore(); // nothing more to load
+      expect(repo.calls.where((c) => c.startsWith('reviews')), hasLength(2));
     });
   });
 

@@ -49,6 +49,8 @@ export interface UserDoc {
   browse_locked_until?: Date | null;
   /** Bumped inside the create-event transaction so concurrent creates conflict (BR-02). */
   event_writes: number;
+  /** Picked from INTEREST_IDS (src/core/interests.ts); used to thin out the map ("personalized"). */
+  interests?: string[];
   created_at: Date;
   updated_at: Date;
 }
@@ -218,6 +220,25 @@ export interface ShopDoc {
   /** Free-text opening hours, e.g. "07:00 – 22:00" (shown on the shop screen). */
   hours: string;
   cover_url: string | null;
+  /** Average stars and number of the VISIBLE reviews (kept up to date by ShopsService.refreshRating). */
+  rating_avg?: number | null;
+  rating_count?: number;
+  created_at: Date;
+  updated_at: Date;
+}
+
+/** One user's review of a shop: 1-5 stars and optional text. One per user and shop; the author can change it. */
+export interface ShopReviewDoc {
+  _id: ObjectId;
+  shop_id: ObjectId;
+  author_id: ObjectId;
+  rating: number;
+  text: string;
+  /** PENDING: held by the content screening until an admin approves it; REMOVED: taken down by an admin. */
+  status: 'VISIBLE' | 'PENDING' | 'REMOVED';
+  screening_note: string | null;
+  /** Why an admin removed it (shown to the author). */
+  removed_reason?: string | null;
   created_at: Date;
   updated_at: Date;
 }
