@@ -3,6 +3,7 @@ import { Filter, ObjectId } from 'mongodb';
 import { Err, iso, point, publicUser } from '../common/http';
 import { AccessService } from '../core/access.service';
 import { Db, isDuplicateKey } from '../core/db';
+import { interestTagsOf } from '../core/interests';
 import { RealtimeGateway } from '../core/realtime.gateway';
 import { ContentScreening } from '../core/screening.service';
 import { NotificationsService } from '../core/support.services';
@@ -39,6 +40,8 @@ export function eventSummary(e: EventDoc, now = new Date()) {
     spots_left: e.max_participants === null ? null : Math.max(0, e.max_participants - e.approved_count),
     audience: e.audience,
     status: e.status,
+    // Interests the event is about, read from its title and description (see src/core/interests.ts).
+    tags: interestTagsOf(e.title, e.description),
   };
 }
 

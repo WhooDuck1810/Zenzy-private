@@ -333,6 +333,62 @@ export class ModerationService {
   }
 
   // ---------------------------------------------------------------------------
+  // Admin "Manage" tab: act on an event or a shop directly, without a report
+  // ---------------------------------------------------------------------------
+
+  /**
+   * HIDE takes an event or shop off the map until RESTORE; REMOVE takes it down for good. When people or the
+   * screening have open reports on it, RESTORE and REMOVE resolve them (DISMISS / REMOVE) so nothing stays queued.
+   */
+  async act(admin: UserDoc, type: 'EVENT' | 'SHOP', id: ObjectId, action: 'HIDE' | 'RESTORE' | 'REMOVE', reason: string) {
+    const open = await this.db.reports.findOne({ target_type: type, target_id: id, status: 'OPEN' }, { sort: { created_at: 1 } });
+    if (open && action !== 'HIDE') {
+      const r = await this.resolve(admin, open._id, action === 'RESTORE' ? 'DISMISS' : 'REMOVE', reason);
+      return { id: id.toHexString(), type, action, applied: r.applied };
+    }
+    const target = await this.loadTarget(type, id);
+    if (!target || (target.type !== 'EVENT' && target.type !== 'SHOP')) throw Err.notFound(`${type === 'EVENT' ? 'Event' : 'Shop'} not found`);
+    const now = new Date();
+    if (target.type === 'EVENT') {
+      const s = target.doc.status;
+      if (action === 'HIDE' && s !== 'OPEN' && s !== 'FULL') throw Err.conflict('NOT_ACTIVE', 'Only an open or full event can be hidden');
+      if (action === 'RESTORE' && s !== 'HIDDEN') throw Err.conflict('NOT_HIDDEN', 'This event is not hidden');
+      if (action === 'REMOVE' && s === 'REMOVED') throw Err.conflict('ALREADY_REMOVED', 'This event was already removed');
+    } else {
+      if (action === 'HIDE' && target.doc.hidden) throw Err.conflict('ALREADY_HIDDEN', 'This shop is already hidden');
+      if (action === 'RESTORE' && !target.doc.hidden) throw Err.conflict('NOT_HIDDEN', 'This shop is not hidden');
+      if (action === 'RESTORE' && target.doc.status === 'REJECTED') {
+        throw Err.conflict('SHOP_REJECTED', 'A rejected or removed shop comes back only when its owner edits it and an admin approves it');
+      }
+    }
+    if (action === 'HIDE') await this.hide(target);
+    await this.db.tx(async (session) => {
+      if (action === 'RESTORE') await this.restore(target, session, now);
+      if (action === 'REMOVE') await this.remove(target, reason, session, now);
+      await this.db.auditLog.insertOne(
+        { admin_id: admin._id, action: `ADMIN_${type}_${action}`, target_type: type, target_id: id, reason, created_at: now },
+        { session },
+      );
+    });
+    if (action === 'REMOVE') {
+      await this.afterResolve(target, 'REMOVE', reason);
+    } else {
+      const name = target.type === 'EVENT' ? `Your event "${target.doc.title}"` : `Your shop "${target.doc.name}"`;
+      if (target.type === 'EVENT') {
+        const status = action === 'HIDE' ? 'HIDDEN' : (await this.db.events.findOne({ _id: id }))?.status;
+        this.realtime.emitToUsers(await this.realtime.connectedUserIds(), 'event:updated', { id: id.toHexString(), status });
+      }
+      await this.notifications.notify(
+        target.ownerId,
+        'MODERATION',
+        action === 'HIDE' ? `${name} was hidden by a moderator: ${reason}` : `${name} is visible again: ${reason}`,
+        { target_type: type, target_id: id.toHexString(), action, reason },
+      );
+    }
+    return { id: id.toHexString(), type, action, applied: action };
+  }
+
+  // ---------------------------------------------------------------------------
   // Shops (UC-18)
   // ---------------------------------------------------------------------------
 

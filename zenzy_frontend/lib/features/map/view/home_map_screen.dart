@@ -11,8 +11,11 @@ import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../../ui/shell.dart';
 import '../../../ui/time.dart';
+import '../data/map_filters.dart';
 import '../viewmodel/map_view_model.dart';
 import 'map_helpers.dart';
+import '../../shops/view/widgets/shop_reviews.dart' show ratingLabel;
+import 'widgets/map_filter_sheet.dart';
 import 'widgets/map_widgets.dart';
 
 /// UC-03: bản đồ thời gian thực của bạn bè, sự kiện và cửa hàng trong 5 km.
@@ -24,7 +27,11 @@ class HomeMapPage extends StatefulWidget {
 }
 
 class _HomeMapPageState extends State<HomeMapPage> {
-  late final vm = MapViewModel(app.map, app, app, realtime: app.realtime.events, socketConnected: app.realtime.connected);
+  late final vm = MapViewModel(app.map, app, app,
+      realtime: app.realtime.events,
+      socketConnected: app.realtime.connected,
+      filterStorage: const PrefsMapFilterStorage(),
+      privacyRepo: app.privacyRepo);
   final camera = MapCamera();
   bool centeredOnMe = false;
   late final AppLifecycleListener _life;
@@ -135,7 +142,7 @@ class _HomeMapPageState extends State<HomeMapPage> {
                         ),
                       ),
                       IconBtn('s03/users', 'Nearby friends', () => Nav.go(const NearbyRoute()), tint: Z.purple),
-                      IconBtn('s03/sliders_horizontal', 'Location privacy', () => Nav.go(const PrivacyRoute()), badge: vm.privacy.ghostMode),
+                      IconBtn('s03/sliders_horizontal', 'Map filters', () => showMapFilters(vm), badge: vm.privacy.ghostMode || !vm.filters.isDefault),
                     ], gap: 8, fill: true),
                   ),
                   Padding(
@@ -148,7 +155,20 @@ class _HomeMapPageState extends State<HomeMapPage> {
                   ),
                   Padding(
                     padding: const EdgeInsets.only(left: 16, top: 10),
-                    child: Rw([const GhostIndicator(), if (vm.loading) Tag(tr('Loading nearby…'), bg: Z.white, fg: Z.secondary)], gap: 8),
+                    child: Wrap(spacing: 8, runSpacing: 6, children: [
+                      const GhostIndicator(),
+                      if (vm.filters.personalized)
+                        Bx(
+                          onTap: () => showMapFilters(vm),
+                          child: Tag(
+                              vm.hiddenByInterests > 0 ? '${tr('Matching my interests')} · ${vm.hiddenByInterests} ${tr('hidden')}' : tr('Matching my interests'),
+                              bg: Z.white,
+                              fg: Z.purple),
+                        ),
+                      if (vm.filters.activeCount > (vm.filters.personalized ? 1 : 0))
+                        Bx(onTap: () => showMapFilters(vm), child: Tag('${tr('Filters')} · ${vm.filters.activeCount}', bg: Z.white, fg: Z.coral)),
+                      if (vm.loading) Tag(tr('Loading nearby…'), bg: Z.white, fg: Z.secondary),
+                    ]),
                   ),
                 ], fill: true),
               ),
@@ -272,7 +292,8 @@ class _SelectionCard extends StatelessWidget {
           Expanded(
             child: Col([
               T(s.name, 14, Z.navy, w: bold, maxLines: 1),
-              T(deal != null ? '⚡ ${deal.title} · ${deal.discount}' : s.address, 11, deal != null ? Z.coral : Z.secondary, maxLines: 1),
+              T(deal != null ? '⚡ ${deal.title} · ${deal.discount}' : [?ratingLabel(s), s.address].join(' · '), 11, deal != null ? Z.coral : Z.secondary,
+                  maxLines: 1),
             ], gap: 2),
           ),
           Pill(tr('View'), () => Nav.go(ShopDetailRoute(s.id))),

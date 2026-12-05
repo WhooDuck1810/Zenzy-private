@@ -4,6 +4,7 @@ import { zEmail, zPassword } from '../auth/auth.controller';
 import { AuthService } from '../auth/auth.service';
 import { CurrentUser, oid, parse, zUrl } from '../common/http';
 import { RateLimit } from '../core/abuse.service';
+import { INTEREST_IDS } from '../core/interests';
 import { UserDoc } from '../core/types';
 import { UsersService } from './users.service';
 
@@ -30,6 +31,11 @@ export class UsersController {
           // Locked: the e-mail is the password-reset address and cannot be changed. Still accepted when it
           // equals the current value, so clients that send the whole form keep working.
           email: zEmail.nullable(),
+          // The sign-up step "What are you into?" and the profile; thins out the map (GET /map/nearby?personalized=true).
+          interests: z
+            .array(z.enum(INTEREST_IDS))
+            .max(INTEREST_IDS.length)
+            .transform((a) => [...new Set(a)]),
         })
         .partial(),
       body,

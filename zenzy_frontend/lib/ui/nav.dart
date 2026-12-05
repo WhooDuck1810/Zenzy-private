@@ -17,6 +17,7 @@ import '../features/events/view/manage_requests_screen.dart';
 import '../features/feed/view/create_post_screen.dart';
 import '../features/feed/view/feed_screen.dart';
 import '../features/feed/view/post_detail_screen.dart';
+import '../features/interests/view/interests_screen.dart';
 import '../features/map/view/home_map_screen.dart';
 import '../features/map/view/nearby_screen.dart';
 import '../features/map/view/search_screen.dart';
@@ -106,6 +107,7 @@ class EditProfileRoute extends AppRoute { const EditProfileRoute(); @override Wi
 class FriendsRoute extends AppRoute { const FriendsRoute([this.tab = 0]); final int tab; @override Widget build() => FriendsPage(initialTab: tab); }
 class BlocksRoute extends AppRoute { const BlocksRoute(); @override Widget build() => const BlocksPage(); }
 class SettingsRoute extends AppRoute { const SettingsRoute(); @override Widget build() => const SettingsPage(); }
+class InterestsRoute extends AppRoute { const InterestsRoute({this.onboarding = false}); final bool onboarding; @override Widget build() => InterestsPage(onboarding: onboarding); }
 class ChangePasswordRoute extends AppRoute { const ChangePasswordRoute(); @override Widget build() => const ChangePasswordPage(); }
 
 /// Ngăn xếp màn hình. Dùng [Navigator] của Flutter nên nút back hệ thống quay lại màn trước.

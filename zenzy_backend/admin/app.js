@@ -215,6 +215,184 @@
     input.setSelectionRange(input.value.length, input.value.length);
   }
 
+  // ---- Manage content: every shop, event (with its participants) and shop review --------------------
+
+  const manage = { view: 'shops', shops: 'ALL', events: 'ACTIVE', eventType: '', reviews: 'PENDING', q: '' };
+  const stars = (n) => `<span class="stars">${'★'.repeat(Math.round(n))}${'☆'.repeat(5 - Math.round(n))}</span>`;
+  const statusPill = (s) => `<span class="pill ${['APPROVED', 'OPEN', 'FULL', 'VISIBLE', 'ACTIVE'].includes(s) ? 'green' : ['REJECTED', 'REMOVED', 'HIDDEN', 'CANCELLED'].includes(s) ? 'red' : ''}">${esc(s)}</span>`;
+
+  /** Reason input + buttons; `run(action, reason)` does the call. Errors show under the buttons. */
+  function actionBox(card, actions, run) {
+    if (!actions.length) return;
+    const box = h(`<div><input class="reason" placeholder="Reason (required, sent to the owner)" style="width:100%;margin-top:8px">
+      <div class="error" data-err></div>
+      <div class="actions">${actions.map(([a, label, primary]) => `<button class="btn ${primary ? 'primary' : ''}" data-act="${a}">${label}</button>`).join('')}</div></div>`);
+    const reasonInput = box.querySelector('.reason');
+    const err = box.querySelector('[data-err]');
+    box.querySelectorAll('button[data-act]').forEach((b) => b.addEventListener('click', async () => {
+      // Approving needs no explanation; everything else is sent to the owner, so a reason is required.
+      const reason = reasonInput.value.trim() || (b.dataset.act === 'APPROVE' ? 'Approved' : '');
+      if (!reason) { err.textContent = 'Enter a reason first.'; reasonInput.focus(); return; }
+      b.disabled = true;
+      try { await run(b.dataset.act, reason); render(); } catch (e) { err.textContent = e.message; b.disabled = false; }
+    }));
+    card.append(box);
+  }
+
+  function manageHeader(title, filters) {
+    const frag = h(`
+      <div class="sub">
+        <button data-v="shops">Shops</button><button data-v="events">Events &amp; participants</button><button data-v="reviews">Shop reviews</button>
+      </div>
+      <div class="row" style="margin-bottom:16px"><h2 class="grow" style="margin:0">${title}</h2>${filters}<button class="btn ghost" id="reload">Refresh</button></div>`);
+    frag.querySelectorAll('.sub button').forEach((b) => {
+      b.classList.toggle('active', b.dataset.v === manage.view);
+      b.addEventListener('click', () => { manage.view = b.dataset.v; manage.q = ''; manage.shopId = null; render(); });
+    });
+    frag.getElementById('reload').addEventListener('click', render);
+    return frag;
+  }
+
+  function searchBox(frag) {
+    const input = frag.querySelector('#mq');
+    if (!input) return;
+    let timer;
+    input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(() => { manage.q = input.value.trim(); render(); }, 350); });
+    if (manage.q) {
+      input.focus();
+      input.setSelectionRange(input.value.length, input.value.length);
+    }
+  }
+
+  async function renderManage(cursor) {
+    if (manage.view === 'shops') return manageShops(cursor);
+    if (manage.view === 'events') return manageEvents(cursor);
+    return manageReviews(cursor);
+  }
+
+  function moreButton(list, next, load) {
+    if (!next) return;
+    const b = h('<button class="btn ghost" style="width:100%">Load more</button>').firstChild;
+    b.addEventListener('click', async () => { b.disabled = true; b.remove(); await load(next, list); });
+    list.append(b);
+  }
+
+  async function manageShops() {
+    const opts = ['ALL', 'APPROVED', 'PENDING', 'REJECTED', 'HIDDEN'];
+    const frag = manageHeader('All shops', `<input id="mq" placeholder="Name or address" value="${esc(manage.q)}">
+      <select id="mf">${opts.map((o) => `<option ${o === manage.shops ? 'selected' : ''}>${o}</option>`).join('')}</select>`);
+    const list = document.createElement('div');
+    const load = async (cursor, into) => {
+      const data = await api('GET', `/admin/content/shops?status=${manage.shops}&q=${encodeURIComponent(manage.q)}${cursor ? `&cursor=${cursor}` : ''}`);
+      if (!data.items.length && !cursor) into.append(h('<div class="card empty">No shops here.</div>'));
+      for (const s of data.items) {
+        const card = h(`<div class="card">
+          <div class="row"><b class="grow">${esc(s.name)}</b>${s.hidden ? statusPill('HIDDEN') : ''}${statusPill(s.status)}
+            ${s.open_reports ? `<span class="pill red">${s.open_reports} open report(s)</span>` : ''}</div>
+          <div class="muted">${esc(s.address)} · owner ${esc(s.owner?.display_name)} (@${esc(s.owner?.username)}) · ${when(s.created_at)}</div>
+          <div class="muted">${s.rating.count ? `${stars(s.rating.average)} ${s.rating.average} (${s.rating.count})` : 'No ratings yet'} ·
+            reviews: ${s.reviews.visible} visible, ${s.reviews.pending} waiting, ${s.reviews.removed} removed
+            ${s.active_deal ? ` · ⚡ ${esc(s.active_deal)}` : ''}${s.tags?.length ? ` · ${s.tags.map(esc).join(', ')}` : ''}</div>
+          ${s.hold_note ? `<div class="muted">⚠ ${esc(s.hold_note)}</div>` : ''}
+          ${s.reviews.visible + s.reviews.pending + s.reviews.removed ? `<button class="btn ghost" data-rev style="margin-top:8px">See reviews</button>` : ''}
+        </div>`).firstElementChild;
+        card.querySelector('[data-rev]')?.addEventListener('click', () => { manage.view = 'reviews'; manage.reviews = 'ALL'; manage.shopId = s.id; manage.shopName = s.name; render(); });
+        const actions = [];
+        if (s.status === 'APPROVED' && !s.hidden) actions.push(['HIDE', 'Hide']);
+        if (s.hidden) actions.push(['RESTORE', 'Restore', true]);
+        if (s.status !== 'REJECTED') actions.push(['REMOVE', 'Remove']);
+        actionBox(card, actions, (action, reason) => api('PATCH', `/admin/content/shops/${s.id}`, { action, reason }));
+        into.append(card);
+      }
+      moreButton(into, data.next_cursor, load);
+    };
+    await load(undefined, list);
+    frag.append(list);
+    app.replaceChildren(frag);
+    document.getElementById('mf').addEventListener('change', (e) => { manage.shops = e.target.value; render(); });
+    searchBox(app);
+  }
+
+  async function manageEvents() {
+    const opts = ['ACTIVE', 'ALL', 'ENDED', 'CANCELLED', 'HIDDEN', 'REMOVED'];
+    const types = ['', 'EVENT', 'SPORTS', 'STUDY', 'OTHER'];
+    const frag = manageHeader('Events', `<input id="mq" placeholder="Title or place" value="${esc(manage.q)}">
+      <select id="mt">${types.map((t) => `<option value="${t}" ${t === manage.eventType ? 'selected' : ''}>${t || 'All types'}</option>`).join('')}</select>
+      <select id="mf">${opts.map((o) => `<option ${o === manage.events ? 'selected' : ''}>${o}</option>`).join('')}</select>`);
+    const list = document.createElement('div');
+    const load = async (cursor, into) => {
+      const data = await api('GET', `/admin/content/events?status=${manage.events}${manage.eventType ? `&type=${manage.eventType}` : ''}&q=${encodeURIComponent(manage.q)}${cursor ? `&cursor=${cursor}` : ''}`);
+      if (!data.items.length && !cursor) into.append(h('<div class="card empty">No events here.</div>'));
+      for (const e of data.items) {
+        const card = h(`<div class="card">
+          <div class="row"><b class="grow">${esc(e.title)}</b><span class="pill">${esc(e.type)}</span>${statusPill(e.status)}${e.is_live ? '<span class="pill red">LIVE</span>' : ''}
+            ${e.open_reports ? `<span class="pill red">${e.open_reports} open report(s)</span>` : ''}</div>
+          <div class="muted">${esc(e.place_name)} · ${when(e.start_time)} → ${when(e.end_time)} · host ${esc(e.host?.display_name)} (@${esc(e.host?.username)})</div>
+          <div class="muted">${e.participants_count}${e.max_participants ? `/${e.max_participants}` : ''} joined · ${e.pending_requests} waiting · ${esc(e.audience)}${e.tags?.length ? ` · ${e.tags.map(esc).join(', ')}` : ''}</div>
+          ${e.description ? `<div class="target">${esc(e.description)}</div>` : ''}
+          ${e.hold_note ? `<div class="muted">⚠ ${esc(e.hold_note)}</div>` : ''}
+          <details><summary>Participants</summary><div data-people class="muted">Loading…</div></details>
+        </div>`).firstElementChild;
+        card.querySelector('details').addEventListener('toggle', async (ev) => {
+          if (!ev.target.open) return;
+          const box = card.querySelector('[data-people]');
+          try {
+            const p = await api('GET', `/admin/content/events/${e.id}/participants`);
+            box.replaceChildren(h(p.items.length
+              ? `<table><tr><th>User</th><th>Status</th><th>Asked</th></tr>${p.items.map((x) => `<tr><td>${esc(x.user?.display_name)} <span class="muted">@${esc(x.user?.username)}</span></td><td>${statusPill(x.status)}</td><td>${when(x.requested_at)}</td></tr>`).join('')}</table>`
+              : '<div>Nobody asked to join yet.</div>'));
+          } catch (err) { box.textContent = err.message; }
+        }, { once: false });
+        const actions = [];
+        if (e.status === 'OPEN' || e.status === 'FULL') actions.push(['HIDE', 'Hide']);
+        if (e.status === 'HIDDEN') actions.push(['RESTORE', 'Restore', true]);
+        if (e.status !== 'REMOVED') actions.push(['REMOVE', 'Remove']);
+        actionBox(card, actions, (action, reason) => api('PATCH', `/admin/content/events/${e.id}`, { action, reason }));
+        into.append(card);
+      }
+      moreButton(into, data.next_cursor, load);
+    };
+    await load(undefined, list);
+    frag.append(list);
+    app.replaceChildren(frag);
+    document.getElementById('mf').addEventListener('change', (ev) => { manage.events = ev.target.value; render(); });
+    document.getElementById('mt').addEventListener('change', (ev) => { manage.eventType = ev.target.value; render(); });
+    searchBox(app);
+  }
+
+  async function manageReviews() {
+    const opts = ['PENDING', 'VISIBLE', 'REMOVED', 'ALL'];
+    const frag = manageHeader(manage.shopId ? `Reviews of ${esc(manage.shopName)}` : 'Shop reviews',
+      `${manage.shopId ? '<button class="btn ghost" id="allshops">All shops</button>' : ''}
+      <select id="mf">${opts.map((o) => `<option ${o === manage.reviews ? 'selected' : ''}>${o}</option>`).join('')}</select>`);
+    const list = document.createElement('div');
+    const load = async (cursor, into) => {
+      const data = await api('GET', `/admin/content/reviews?status=${manage.reviews}${manage.shopId ? `&shop_id=${manage.shopId}` : ''}${cursor ? `&cursor=${cursor}` : ''}`);
+      if (!data.items.length && !cursor) into.append(h(`<div class="card empty">${manage.reviews === 'PENDING' ? 'No reviews waiting. 🎉' : 'No reviews here.'}</div>`));
+      for (const r of data.items) {
+        const card = h(`<div class="card">
+          <div class="row"><b class="grow">${esc(r.shop?.name)}</b>${stars(r.rating)}${statusPill(r.status)}</div>
+          <div class="muted">by ${esc(r.user?.display_name)} (@${esc(r.user?.username)}) · ${when(r.updated_at)}</div>
+          <div class="target">${esc(r.text) || '<span class="muted">(stars only)</span>'}</div>
+          ${r.screening_note ? `<div class="muted">⚠ ${esc(r.screening_note)}</div>` : ''}
+          ${r.removed_reason ? `<div class="muted">Removed: ${esc(r.removed_reason)}</div>` : ''}
+        </div>`).firstElementChild;
+        const actions = [];
+        if (r.status === 'PENDING') actions.push(['APPROVE', 'Approve', true]);
+        if (r.status !== 'REMOVED') actions.push(['REMOVE', 'Remove']);
+        if (r.status === 'REMOVED') actions.push(['RESTORE', 'Restore', true]);
+        actionBox(card, actions, (action, reason) => api('PATCH', `/admin/content/reviews/${r.id}`, { action, reason }));
+        into.append(card);
+      }
+      moreButton(into, data.next_cursor, load);
+    };
+    await load(undefined, list);
+    frag.append(list);
+    app.replaceChildren(frag);
+    document.getElementById('mf').addEventListener('change', (ev) => { manage.reviews = ev.target.value; render(); });
+    document.getElementById('allshops')?.addEventListener('click', () => { manage.shopId = null; render(); });
+  }
+
   async function render() {
     if (!store.get('access')) return renderLogin();
     tabs.hidden = false;
@@ -225,6 +403,7 @@
       if (tab === 'reports') await renderReports();
       if (tab === 'shops') await renderShops();
       if (tab === 'users') await renderUsers();
+      if (tab === 'manage') await renderManage();
     } catch (e) {
       if (store.get('access')) app.replaceChildren(h(`<div class="card error">${esc(e.message)}</div>`));
     }

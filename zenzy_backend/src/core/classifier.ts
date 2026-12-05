@@ -1,6 +1,7 @@
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 import path from 'node:path';
 import { AppConfig } from './config';
+import { maskFoodTerms } from './food-terms';
 
 /**
  * What the AI thinks of a piece of user text.
@@ -137,7 +138,8 @@ export class ContentClassifier implements OnModuleInit {
     try {
       let verdict = OK;
       for (const text of items) {
-        if (this.onnx) verdict = worse(verdict, this.fromScore(await withTimeout(this.onnx.score(text), this.config.moderationTimeoutMs)));
+        // Dish names such as "lòng heo" read as rude to the toxicity model: score the text without them.
+        if (this.onnx) verdict = worse(verdict, this.fromScore(await withTimeout(this.onnx.score(maskFoodTerms(text)), this.config.moderationTimeoutMs)));
         if (verdict.level === 'reject') return verdict;
         if (this.llm) verdict = worse(verdict, this.fromGuard(await this.llm.judge(text, this.config.moderationTimeoutMs)));
         if (verdict.level === 'reject') return verdict;

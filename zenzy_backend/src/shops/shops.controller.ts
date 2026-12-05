@@ -1,6 +1,7 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { CurrentUser, oid, parse, zDate, zLat, zLng, zUrl } from '../common/http';
+import { RateLimit } from '../core/abuse.service';
 import { MediaService } from '../core/media.service';
 import { UserDoc } from '../core/types';
 import { ShopsService } from './shops.service';
@@ -74,6 +75,27 @@ export class ShopsController {
     const dto = parse(zUpdateShop, body);
     this.checkPhotos(dto);
     return this.shops.update(user, oid(shopId), dto);
+  }
+
+  /** Stars summary, the caller's own review and the visible reviews (UC: review a shop). */
+  @Get('shops/:shop_id/reviews')
+  reviews(@CurrentUser() user: UserDoc, @Param('shop_id') shopId: string, @Query() query: unknown) {
+    const dto = parse(z.object({ cursor: z.string().optional() }), query);
+    return this.shops.reviews(user, oid(shopId), dto.cursor);
+  }
+
+  /** Writes or changes the caller's review (one per user and shop). */
+  @Put('shops/:shop_id/reviews/me')
+  @RateLimit({ bucket: 'review', windowSec: 3600, perUser: 30, perIp: 100 })
+  saveReview(@CurrentUser() user: UserDoc, @Param('shop_id') shopId: string, @Body() body: unknown) {
+    const dto = parse(z.object({ rating: z.number().int().min(1).max(5), text: z.string().trim().max(500).default('') }), body);
+    return this.shops.saveReview(user, oid(shopId), dto);
+  }
+
+  @Delete('shops/:shop_id/reviews/me')
+  @HttpCode(204)
+  async deleteReview(@CurrentUser() user: UserDoc, @Param('shop_id') shopId: string): Promise<void> {
+    await this.shops.deleteReview(user, oid(shopId));
   }
 
   @Get('shops/:shop_id/deals')

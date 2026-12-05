@@ -10,7 +10,9 @@ import '../../../ui/time.dart';
 import '../../map/view/map_helpers.dart' show showOnMap;
 import '../../report/view/report_sheet.dart';
 import '../viewmodel/shop_detail_view_model.dart';
+import '../viewmodel/shop_reviews_view_model.dart';
 import 'widgets/deal_banner.dart';
+import 'widgets/shop_reviews.dart';
 
 /// UC-12 hồ sơ và menu cửa hàng, UC-13 flash deal. Chỉ vẽ giao diện; trạng thái nằm ở
 /// [ShopDetailViewModel].
@@ -24,10 +26,12 @@ class ShopDetailPage extends StatefulWidget {
 class _ShopDetailPageState extends State<ShopDetailPage> {
   String get id => widget.id;
   late final vm = ShopDetailViewModel(app.shops, app, widget.id);
+  late final reviews = ShopReviewsViewModel(app.shops, widget.id);
 
   @override
   void dispose() {
     vm.dispose();
+    reviews.dispose();
     super.dispose();
   }
 
@@ -74,6 +78,12 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                     child: Col([
                       Col([
                         T(shop.name, 24, Z.navy, w: bold, ls: -0.6),
+                        if (shop.ratingAverage != null && shop.ratingCount > 0)
+                          Rw([
+                            Stars(shop.ratingAverage!, size: 14),
+                            T('${shop.ratingAverage!.toStringAsFixed(1)} · ${shop.ratingCount} ${tr(shop.ratingCount == 1 ? 'review' : 'reviews')}', 12, Z.secondary,
+                                w: semiBold),
+                          ], gap: 6),
                         Rw([
                           const Svg('s08/map_pin'),
                           Flexible(child: T(shop.address, 12, Z.secondary, maxLines: 2)),
@@ -115,6 +125,7 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                             ),
                           ],
                         ], pad: 12),
+                      if (shop.status == 'APPROVED') ShopReviewsSection(reviews),
                       const NavBarSpace(),
                     ], gap: 14, fill: true),
                   ),

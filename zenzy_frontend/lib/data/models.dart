@@ -12,6 +12,7 @@ int? intOrNull(dynamic v) => v is num ? v.toInt() : null;
 double dbl(dynamic v, [double d = 0]) => v is num ? v.toDouble() : double.tryParse(str(v)) ?? d;
 double? dblOrNull(dynamic v) => v is num ? v.toDouble() : null;
 bool boolOf(dynamic v, [bool d = false]) => v is bool ? v : d;
+List<String> strList(dynamic v) => v is List ? [for (final e in v) e.toString()] : const <String>[];
 
 class PublicUser {
   const PublicUser({required this.id, required this.username, required this.displayName, this.avatarUrl});
@@ -59,6 +60,7 @@ class Me {
     this.friendsCount = 0,
     this.eventsJoined = 0,
     this.postsCount = 0,
+    this.interests = const [],
   });
   final String id;
   final String username;
@@ -74,6 +76,9 @@ class Me {
   final int friendsCount;
   final int eventsJoined;
   final int postsCount;
+
+  /// Mã sở thích (`football`, `coffee`...), xem `lib/features/interests/interests.dart`.
+  final List<String> interests;
 
   PublicUser asPublic() => PublicUser(id: id, username: username, displayName: displayName, avatarUrl: avatarUrl);
 
@@ -91,6 +96,7 @@ class Me {
         friendsCount: intOf(j['friends_count']),
         eventsJoined: intOf(j['events_joined']),
         postsCount: intOf(j['posts_count']),
+        interests: strList(j['interests']),
       );
 }
 
@@ -266,6 +272,7 @@ class Event {
     this.conversationId,
     this.cancelReason,
     this.pendingRequests = 0,
+    this.tags = const [],
   });
   final String id;
   final String hostId;
@@ -295,6 +302,9 @@ class Event {
   final String? cancelReason;
   final int pendingRequests;
 
+  /// Sở thích mà tiêu đề và mô tả khớp (server tính).
+  final List<String> tags;
+
   factory Event.fromJson(Json j) => Event(
         id: str(j['id']),
         hostId: str(j['host_id']),
@@ -317,6 +327,7 @@ class Event {
         conversationId: strOrNull(j['conversation_id']),
         cancelReason: strOrNull(j['cancel_reason']),
         pendingRequests: intOf(j['pending_requests']),
+        tags: strList(j['tags']),
       );
 }
 
@@ -399,6 +410,9 @@ class Shop {
     this.status = 'APPROVED',
     this.isOwner = false,
     this.rejectReason,
+    this.ratingAverage,
+    this.ratingCount = 0,
+    this.tags = const [],
   });
   final String id;
   final String name;
@@ -417,6 +431,11 @@ class Shop {
   final bool isOwner;
   final String? rejectReason;
 
+  /// Số sao trung bình (1 chữ số thập phân) của các đánh giá đang hiện; null khi chưa có đánh giá.
+  final double? ratingAverage;
+  final int ratingCount;
+  final List<String> tags;
+
   factory Shop.fromJson(Json j) => Shop(
         id: str(j['id']),
         name: str(j['name']),
@@ -432,20 +451,109 @@ class Shop {
         status: str(j['status'], 'APPROVED'),
         isOwner: boolOf(j['is_owner']),
         rejectReason: strOrNull(j['reject_reason']),
+        ratingAverage: dblOrNull(asJson(j['rating'])['average']),
+        ratingCount: intOf(asJson(j['rating'])['count']),
+        tags: strList(j['tags']),
+      );
+}
+
+/// Một đánh giá cửa hàng (1–5 sao và lời nhận xét, mỗi người một đánh giá cho mỗi cửa hàng).
+class Review {
+  const Review({
+    required this.id,
+    required this.shopId,
+    this.user,
+    required this.rating,
+    this.text = '',
+    this.isMine = false,
+    this.status = 'VISIBLE',
+    this.removedReason,
+    this.createdAt = '',
+    this.updatedAt = '',
+  });
+  final String id;
+  final String shopId;
+  final PublicUser? user;
+  final int rating;
+  final String text;
+  final bool isMine;
+
+  /// VISIBLE | PENDING (chờ admin duyệt, chỉ tác giả thấy) | REMOVED (admin đã gỡ)
+  final String status;
+  final String? removedReason;
+  final String createdAt;
+  final String updatedAt;
+
+  factory Review.fromJson(Json j) => Review(
+        id: str(j['id']),
+        shopId: str(j['shop_id']),
+        user: userOrNull(j['user']),
+        rating: intOf(j['rating'], 5),
+        text: str(j['text']),
+        isMine: boolOf(j['is_mine']),
+        status: str(j['status'], 'VISIBLE'),
+        removedReason: strOrNull(j['removed_reason']),
+        createdAt: str(j['created_at']),
+        updatedAt: str(j['updated_at']),
+      );
+}
+
+/// `GET /shops/{id}/reviews`: tóm tắt số sao, đánh giá của chính mình và một trang đánh giá của người khác.
+class ReviewPage {
+  const ReviewPage({this.average, this.count = 0, this.byStar = const {}, this.canReview = false, this.mine, this.items = const [], this.nextCursor});
+  final double? average;
+  final int count;
+
+  /// Số đánh giá theo số sao, khoá 1..5.
+  final Map<int, int> byStar;
+  final bool canReview;
+  final Review? mine;
+  final List<Review> items;
+  final String? nextCursor;
+
+  factory ReviewPage.fromJson(Json j) {
+    final summary = asJson(j['summary']);
+    final stars = asJson(summary['by_star']);
+    return ReviewPage(
+      average: dblOrNull(summary['average']),
+      count: intOf(summary['count']),
+      byStar: {for (var k = 1; k <= 5; k++) k: intOf(stars['$k'])},
+      canReview: boolOf(j['can_review']),
+      mine: j['mine'] is Map ? Review.fromJson(asJson(j['mine'])) : null,
+      items: [for (final r in asJsonList(j['items'])) Review.fromJson(r)],
+      nextCursor: strOrNull(j['next_cursor']),
+    );
+  }
+
+  ReviewPage copyWith({List<Review>? items, String? nextCursor, Review? mine, bool clearMine = false}) => ReviewPage(
+        average: average,
+        count: count,
+        byStar: byStar,
+        canReview: canReview,
+        mine: clearMine ? null : (mine ?? this.mine),
+        items: items ?? this.items,
+        nextCursor: nextCursor,
       );
 }
 
 class Nearby {
-  const Nearby({this.friends = const [], this.events = const [], this.shops = const []});
+  const Nearby({this.friends = const [], this.events = const [], this.shops = const [], this.personalized = false, this.hiddenCount = 0});
   final List<FriendLocation> friends;
   final List<Event> events;
   final List<Shop> shops;
+
+  /// Server đã lọc sự kiện và cửa hàng theo sở thích; [hiddenCount] là số mục bị bỏ ra.
+  final bool personalized;
+  final int hiddenCount;
   factory Nearby.fromJson(Json j) => Nearby(
         friends: [for (final f in asJsonList(j['friends'])) FriendLocation.fromJson(f)],
         events: [for (final e in asJsonList(j['events'])) Event.fromJson(e)],
         shops: [for (final s in asJsonList(j['shops'])) Shop.fromJson(s)],
+        personalized: boolOf(j['personalized']),
+        hiddenCount: intOf(j['hidden_count']),
       );
-  Nearby copyWith({List<FriendLocation>? friends}) => Nearby(friends: friends ?? this.friends, events: events, shops: shops);
+  Nearby copyWith({List<FriendLocation>? friends}) =>
+      Nearby(friends: friends ?? this.friends, events: events, shops: shops, personalized: personalized, hiddenCount: hiddenCount);
 }
 
 class SearchHit {

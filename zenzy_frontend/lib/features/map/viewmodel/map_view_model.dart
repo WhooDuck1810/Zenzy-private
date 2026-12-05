@@ -8,7 +8,9 @@ import '../../../data/models.dart';
 import '../../../data/realtime.dart';
 import '../../../models/lat_lon.dart';
 import '../../../services/location_service.dart';
+import '../../privacy/data/privacy_repository.dart';
 import '../../privacy/data/privacy_store.dart';
+import '../data/map_filters.dart';
 import '../data/map_repository.dart';
 
 /// Marker đang được chọn trên bản đồ (UC-03 bước 5).
@@ -60,9 +62,14 @@ class MapViewModel extends ChangeNotifier {
     required ValueListenable<bool> socketConnected,
     this.loadDelay = const Duration(milliseconds: 250),
     this.fallbackEvery = const Duration(seconds: 30),
-  }) : _socketConnected = socketConnected {
+    MapFilterStorage? filterStorage,
+    PrivacyRepository? privacyRepo,
+  })  : _socketConnected = socketConnected,
+        _filterStorage = filterStorage,
+        _privacyRepo = privacyRepo {
     center = _location.center;
     load(center);
+    _restoreFilters();
     _sub = realtime.listen(_onRealtime);
     // REST dự phòng khi socket mất (spec 4.2), cùng nhịp với cập nhật vị trí.
     _fallback = Timer.periodic(fallbackEvery, (_) {
@@ -76,6 +83,8 @@ class MapViewModel extends ChangeNotifier {
   final LocationService _location;
   final PrivacyStore _privacy;
   final ValueListenable<bool> _socketConnected;
+  final MapFilterStorage? _filterStorage;
+  final PrivacyRepository? _privacyRepo;
 
   /// Chờ bản đồ đứng yên chừng này rồi mới tải, để không gọi API liên tục khi đang kéo.
   final Duration loadDelay;
@@ -86,10 +95,12 @@ class MapViewModel extends ChangeNotifier {
   /// Tâm của lần tải gần nhất.
   late LatLon center;
 
-  bool showFriends = true;
-  bool showEvents = true;
-  bool showShops = true;
+  /// Bộ lọc đang dùng; lưu lại giữa các lần mở app.
+  MapFilters filters = const MapFilters();
   MapSelection? selected;
+
+  /// Đang lưu Ghost Mode từ sheet bộ lọc.
+  bool savingGhost = false;
 
   bool hasPermission = false;
 
@@ -113,13 +124,80 @@ class MapViewModel extends ChangeNotifier {
 
   // ---- marker ---------------------------------------------------------------------------------
 
-  List<FriendLocation> get visibleFriends => showFriends ? (data?.friends ?? const []) : const [];
-  List<Event> get visibleEvents => showEvents ? (data?.events ?? const []) : const [];
-  List<Shop> get visibleShops => showShops ? (data?.shops ?? const []) : const [];
+  bool get showFriends => filters.friends;
+  bool get showEvents => filters.events;
+  bool get showShops => filters.shops;
 
-  void toggleFriends() => _change(() => showFriends = !showFriends);
-  void toggleEvents() => _change(() => showEvents = !showEvents);
-  void toggleShops() => _change(() => showShops = !showShops);
+  List<FriendLocation> get visibleFriends => showFriends ? (data?.friends ?? const []) : const [];
+  List<Event> get visibleEvents => !showEvents
+      ? const []
+      : [
+          for (final e in data?.events ?? const <Event>[])
+            if (filters.eventTypes.isEmpty || filters.eventTypes.contains(e.type)) e,
+        ];
+  List<Shop> get visibleShops => !showShops
+      ? const []
+      : [
+          for (final s in data?.shops ?? const <Shop>[])
+            if (!filters.dealsOnly || s.hasActiveDeal) s,
+        ];
+
+  /// Số sự kiện và cửa hàng server bỏ ra vì không hợp sở thích (chỉ khi lọc theo sở thích).
+  int get hiddenByInterests => (data?.personalized ?? false) ? data!.hiddenCount : 0;
+
+  void toggleFriends() => setFilters(filters.copyWith(friends: !filters.friends));
+  void toggleEvents() => setFilters(filters.copyWith(events: !filters.events));
+  void toggleShops() => setFilters(filters.copyWith(shops: !filters.shops));
+
+  void toggleEventType(String type) {
+    final next = {...filters.eventTypes};
+    if (!next.remove(type)) next.add(type);
+    // Chọn đủ mọi loại cũng là "mọi loại".
+    setFilters(filters.copyWith(eventTypes: next.length == mapEventTypes.length ? const {} : next));
+  }
+
+  void toggleDealsOnly() => setFilters(filters.copyWith(dealsOnly: !filters.dealsOnly));
+  void setRadiusKm(int km) => setFilters(filters.copyWith(radiusKm: km));
+  void togglePersonalized() => setFilters(filters.copyWith(personalized: !filters.personalized));
+  void resetFilters() => setFilters(const MapFilters());
+
+  /// Đổi bộ lọc: lọc lại ngay trên máy; bán kính hoặc sở thích đổi thì tải lại từ server.
+  void setFilters(MapFilters next) {
+    final reload = !next.sameQuery(filters);
+    filters = next;
+    final sel = selected;
+    if ((sel is ShopSelection && !visibleShops.any((s) => s.id == sel.shop.id)) ||
+        (sel is EventSelection && !visibleEvents.any((e) => e.id == sel.event.id)) ||
+        (sel is FriendSelection && !showFriends)) {
+      selected = null;
+    }
+    _notify();
+    unawaited(_filterStorage?.save(next));
+    if (reload) load(center, silent: true);
+  }
+
+  Future<void> _restoreFilters() async {
+    final saved = await _filterStorage?.load();
+    if (saved == null || _disposed || !filters.isDefault) return;
+    setFilters(saved);
+  }
+
+  /// Bật/tắt Ghost Mode ngay từ sheet bộ lọc (2 chạm từ bản đồ). True nếu đã lưu.
+  Future<bool> setGhostMode(bool on) async {
+    final repo = _privacyRepo;
+    if (repo == null || savingGhost) return false;
+    savingGhost = true;
+    _notify();
+    try {
+      _privacy.setPrivacy(await repo.update({'ghost_mode': on}));
+      return true;
+    } catch (_) {
+      return false;
+    } finally {
+      savingGhost = false;
+      _notify();
+    }
+  }
 
   void select(MapSelection s) => _change(() => selected = s);
   void clearSelection() => _change(() => selected = null);
@@ -169,7 +247,7 @@ class MapViewModel extends ChangeNotifier {
     _debounce = Timer(silent ? Duration.zero : loadDelay, () async {
       final gen = ++_generation;
       try {
-        final f = await _repo.nearby(at.latitude, at.longitude);
+        final f = await _repo.nearby(at.latitude, at.longitude, radius: filters.radiusKm * 1000, personalized: filters.personalized);
         if (_disposed || gen != _generation) return;
         offlineStatus.value = f.offline;
         _setState(Ready(f.value, offline: f.offline));

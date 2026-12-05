@@ -130,8 +130,8 @@ class _Filters extends StatelessWidget {
           scrollDirection: Axis.horizontal,
           child: Rw([
             if (vm.showsEventTypes)
-              for (final t in searchEventTypes) _FilterChip(_typeLabels[t]!, vm.eventTypes.contains(t), () => vm.toggleEventType(t)),
-            if (vm.showsDeals) _FilterChip('With a deal', vm.dealsOnly, vm.toggleDeals, icon: 'shop/store'),
+              for (final t in searchEventTypes) SelectChip(_typeLabels[t]!, vm.eventTypes.contains(t), () => vm.toggleEventType(t)),
+            if (vm.showsDeals) SelectChip('With a deal', vm.dealsOnly, vm.toggleDeals, icon: 'shop/store'),
           ], gap: 8),
         ),
         Rw([
@@ -172,30 +172,4 @@ class _Filters extends StatelessWidget {
       ], gap: 4),
     );
   }
-}
-
-class _FilterChip extends StatelessWidget {
-  const _FilterChip(this.label, this.selected, this.onTap, {this.icon});
-  final String label;
-  final bool selected;
-  final VoidCallback onTap;
-  final String? icon;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-        button: true,
-        selected: selected,
-        child: Bx(
-          minH: 36,
-          circle: true,
-          bg: selected ? Z.coral : Z.white,
-          border: selected ? null : Z.border,
-          pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-          onTap: onTap,
-          child: Rw([
-            if (icon != null) Svg(icon!, w: 14, h: 14, tint: selected ? Z.white : Z.navy),
-            T(label, 12, selected ? Z.white : Z.navy, w: semiBold),
-          ], gap: 6),
-        ),
-      );
 }

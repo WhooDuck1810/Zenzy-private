@@ -2,6 +2,26 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-05 (đợt 17): đánh giá cửa hàng, sở thích, bộ lọc bản đồ, tab quản lý của admin (1.9.0)
+
+- **Đánh giá cửa hàng** (yêu cầu mới, không có trong spec): bảng `shop_reviews` (một đánh giá cho mỗi người và mỗi quán,
+  khoá duy nhất), điểm trung bình lưu sẵn trên cửa hàng (`rating_avg`, `rating_count`) và tính lại sau mỗi thay đổi.
+  Nhận xét đi qua cùng bộ lọc với bài đăng: bị chặn thì 422, đáng ngờ thì `PENDING` chờ admin, chỉ tác giả thấy. Chủ quán
+  không tự đánh giá được; đánh giá bị admin gỡ thì không viết lại được. Xoá tài khoản xoá luôn đánh giá và tính lại điểm.
+- **Sở thích**: danh sách cố định 28 mục (4 nhóm) ở `src/core/interests.ts`, mỗi mục có từ khoá không dấu; server gắn
+  `tags` cho sự kiện, cửa hàng theo chữ của chúng. Bỏ các từ ngắn dễ nhầm khi bỏ dấu ("pho" là "phố", "lau" là "lầu"...).
+  `GET /map/nearby?personalized=true` chỉ giữ thứ hợp sở thích; bạn bè, sự kiện của bạn bè, của mình và quán của mình luôn
+  còn, và trả `hidden_count` để app ghi "đã ẩn N".
+- **Bộ lọc bản đồ**: nút 3 gạch mở sheet bộ lọc thay cho màn Quyền riêng tư; công tắc Ghost Mode nằm đầu sheet để vẫn
+  là 2 chạm (G-03), có lối sang màn Quyền riêng tư đầy đủ. Bán kính và sở thích tải lại từ server; loại sự kiện và quán
+  có ưu đãi lọc ngay trên máy. Bộ lọc lưu trong SharedPreferences.
+- **Admin "Manage content"**: `/admin/content/shops|events|reviews` và trang web cùng tên. Ẩn / hiện lại / gỡ dùng lại
+  luồng xử lý báo cáo khi có báo cáo đang mở, ghi audit log và báo cho chủ nội dung.
+- **AI chặn nhầm tên món**: trước khi đưa cho ViSoBERT, các tên món như "phá lấu", "lòng heo", "dồi trường" được thay bằng
+  "món ăn" (`src/core/food-terms.ts`); "Lòng heo, dồi trường" từ 0,63 xuống 0,02, còn "Đồ ngu, lòng heo" vẫn 0,99.
+- Đã kiểm tra: server 111 test, app 367 test, `flutter analyze` sạch; thử trên máy: viết đánh giá, sheet bộ lọc,
+  Ghost Mode, "theo sở thích" (ẩn 4/22), trang admin (tìm không dấu, duyệt đánh giá, xem người tham gia).
+
 ## 2026-12-05 (đợt 16): CI xanh lại, đánh giá giao diện, sửa hai lỗi tìm kiếm (1.8.2)
 
 - **CI đỏ từ 1.7.0** mà không ai thấy: `npm ci` trên GitHub Actions (Linux x64) tự tải bản CUDA của `onnxruntime-node`

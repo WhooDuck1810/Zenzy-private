@@ -9,6 +9,7 @@ import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../../ui/shell.dart';
 import '../../../ui/state.dart';
+import '../../interests/interests.dart';
 import '../../report/view/report_sheet.dart';
 import '../viewmodel/profile_view_model.dart';
 import '../../notifications/view/notification_permission.dart';
@@ -162,6 +163,7 @@ class _SelfProfileState extends State<_SelfProfile> {
                                 _Stat(m.postsCount, tr('Posts')),
                               ], fill: true),
                             ),
+                            _Interests(m.interests),
                             PrimaryButton(tr('Edit Profile'), () => Nav.go(const EditProfileRoute())),
                             Rw([
                               Expanded(child: SecondaryButton(tr('Friends'), () => Nav.go(const FriendsRoute(0)), icon: 's03/users')),
@@ -302,4 +304,22 @@ class _OtherProfileState extends State<_OtherProfile> {
         'BLOCKED' => [SecondaryButton(tr('Unblock'), () => _run(vm.unblock()), color: Z.coral)],
         _ => [PrimaryButton(tr('Add friend'), () => _run(vm.addFriend(), ok: 'Friend request sent'), icon: 's03/users')],
       };
+}
+
+/// Sở thích của chính mình: chạm để sửa. Chưa có thì mời chọn (bản đồ dùng chúng để lọc).
+class _Interests extends StatelessWidget {
+  const _Interests(this.ids);
+  final List<String> ids;
+  @override
+  Widget build(BuildContext context) => Bx(
+        w: double.infinity,
+        onTap: () => Nav.go(const InterestsRoute()),
+        child: ids.isEmpty
+            ? const Rw([
+                Svg('s08/star', w: 16, h: 16),
+                Expanded(child: T('Add your interests to see matching events and shops first', 12, Z.purple, w: semiBold)),
+                T('Add', 12, Z.coral, w: bold),
+              ], gap: 8, fill: true)
+            : Wrap(spacing: 6, runSpacing: 6, children: [for (final id in ids) Tag(tr(interestLabel(id)))]),
+      );
 }

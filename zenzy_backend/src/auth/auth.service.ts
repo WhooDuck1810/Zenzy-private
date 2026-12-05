@@ -103,6 +103,7 @@ export function selfUser(u: UserDoc, hasPassword: boolean) {
     guardian_consent: u.guardian_consent,
     has_password: hasPassword,
     email: u.email ?? null,
+    interests: u.interests ?? [],
     created_at: iso(u.created_at),
   };
 }

@@ -1,10 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { ObjectId } from 'mongodb';
-import { Err, iso, point } from '../common/http';
+import { ClientSession, ObjectId } from 'mongodb';
+import { decodeCursor, encodeCursor, Err, iso, point, publicUser } from '../common/http';
 import { AccessService } from '../core/access.service';
-import { Db } from '../core/db';
+import { Db, isDuplicateKey } from '../core/db';
+import { interestTagsOf } from '../core/interests';
 import { ContentScreening } from '../core/screening.service';
-import { DealDoc, MenuItem, ShopDoc, UserDoc } from '../core/types';
+import { NotificationsService } from '../core/support.services';
+import { DealDoc, MenuItem, PAGE_SIZE, ShopDoc, ShopReviewDoc, UserDoc } from '../core/types';
 
 export interface ShopInput {
   name: string;
@@ -32,6 +34,9 @@ export function dealView(d: DealDoc, now = new Date()) {
   };
 }
 
+/** The interests a shop is about, read from its name, description and menu (see src/core/interests.ts). */
+export const shopTags = (s: Pick<ShopDoc, 'name' | 'description' | 'menu'>) => interestTagsOf(s.name, s.description, ...s.menu.map((m) => m.name));
+
 export function shopSummary(s: ShopDoc, activeDeal: DealDoc | null) {
   return {
     id: s._id.toHexString(),
@@ -43,6 +48,40 @@ export function shopSummary(s: ShopDoc, activeDeal: DealDoc | null) {
     cover_url: s.cover_url ?? null,
     has_active_deal: !!activeDeal, // the map's deal badge (UC-13)
     active_deal: activeDeal ? dealView(activeDeal) : null,
+    // Stars of the visible reviews: average null when there is none yet.
+    rating: { average: s.rating_count ? (s.rating_avg ?? null) : null, count: s.rating_count ?? 0 },
+    tags: shopTags(s),
+  };
+}
+
+/** Recounts the average stars and number of a shop's VISIBLE reviews onto the shop document. */
+export async function refreshShopRating(db: Db, shopId: ObjectId, session?: ClientSession): Promise<void> {
+  const [agg] = await db.shopReviews
+    .aggregate<{ avg: number; n: number }>(
+      [{ $match: { shop_id: shopId, status: 'VISIBLE' } }, { $group: { _id: null, avg: { $avg: '$rating' }, n: { $sum: 1 } } }],
+      { session },
+    )
+    .toArray();
+  await db.shops.updateOne(
+    { _id: shopId },
+    { $set: { rating_avg: agg ? Math.round(agg.avg * 10) / 10 : null, rating_count: agg?.n ?? 0 } },
+    { session },
+  );
+}
+
+export function reviewView(r: ShopReviewDoc, author: UserDoc | null | undefined, viewerId?: ObjectId) {
+  const mine = !!viewerId && r.author_id.equals(viewerId);
+  return {
+    id: r._id.toHexString(),
+    shop_id: r.shop_id.toHexString(),
+    user: publicUser(author),
+    rating: r.rating,
+    text: r.text,
+    is_mine: mine,
+    // Only the author sees that a review waits for an admin or was removed (and why).
+    ...(mine ? { status: r.status, removed_reason: r.removed_reason ?? null } : {}),
+    created_at: iso(r.created_at),
+    updated_at: iso(r.updated_at),
   };
 }
 
@@ -54,6 +93,7 @@ export class ShopsService {
     private readonly db: Db,
     private readonly access: AccessService,
     private readonly screening: ContentScreening,
+    private readonly notifications: NotificationsService,
   ) {}
 
   /** The deal that is running now (started, not ended, not cancelled) for each shop. */
@@ -241,6 +281,88 @@ export class ShopsService {
     const updated = await this.db.deals.findOneAndUpdate({ _id: deal._id, status: 'ACTIVE' }, { $set: set }, { returnDocument: 'after' });
     if (!updated) throw Err.conflict('DEAL_NOT_ACTIVE', 'Only an active deal can be changed');
     return dealView(updated, now);
+  }
+
+  // ----- reviews -----
+
+  /** Stars summary, the caller's own review (any status) and the visible reviews, newest first. */
+  async reviews(viewer: UserDoc, shopId: ObjectId, cursor?: string) {
+    const shop = await this.loadVisible(viewer, shopId);
+    const offset = decodeCursor<{ o: number }>(cursor)?.o ?? 0;
+    if (!Number.isInteger(offset) || offset < 0 || offset > 10000) throw Err.badRequest('INVALID_CURSOR', 'cursor is not valid');
+    const blocked = await this.access.blockRelatedIds(viewer._id);
+    const rows = await this.db.shopReviews
+      .find({ shop_id: shop._id, status: 'VISIBLE', author_id: { $nin: [...blocked, viewer._id] } })
+      .sort({ updated_at: -1, _id: -1 })
+      .skip(offset)
+      .limit(PAGE_SIZE + 1)
+      .toArray();
+    const mine = await this.db.shopReviews.findOne({ shop_id: shop._id, author_id: viewer._id });
+    const authors = await this.db.users.find({ _id: { $in: rows.map((r) => r.author_id) } }).toArray();
+    const byId = new Map(authors.map((u) => [u._id.toHexString(), u]));
+    const stars = await this.db.shopReviews
+      .aggregate<{ _id: number; n: number }>([{ $match: { shop_id: shop._id, status: 'VISIBLE' } }, { $group: { _id: '$rating', n: { $sum: 1 } } }])
+      .toArray();
+    return {
+      summary: {
+        average: shop.rating_count ? (shop.rating_avg ?? null) : null,
+        count: shop.rating_count ?? 0,
+        by_star: Object.fromEntries([1, 2, 3, 4, 5].map((k) => [String(k), stars.find((x) => x._id === k)?.n ?? 0])),
+      },
+      // The owner cannot review their own shop.
+      can_review: !shop.owner_id.equals(viewer._id) && mine?.status !== 'REMOVED',
+      mine: mine ? reviewView(mine, viewer, viewer._id) : null,
+      items: rows.slice(0, PAGE_SIZE).map((r) => reviewView(r, byId.get(r.author_id.toHexString()), viewer._id)),
+      next_cursor: rows.length > PAGE_SIZE ? encodeCursor({ o: offset + PAGE_SIZE }) : null,
+    };
+  }
+
+  /**
+   * PUT /shops/{id}/reviews/me: writes or changes the caller's review. The text goes through the same
+   * screening as posts: refused (422) or held for an admin (PENDING, only the author sees it).
+   */
+  async saveReview(user: UserDoc, shopId: ObjectId, input: { rating: number; text: string }) {
+    const shop = await this.loadVisible(user, shopId);
+    if (shop.owner_id.equals(user._id)) throw Err.forbidden('OWN_SHOP', 'You cannot review your own shop');
+    if (shop.status !== 'APPROVED' || shop.hidden) throw Err.notFound('Shop not found');
+    const existing = await this.db.shopReviews.findOne({ shop_id: shop._id, author_id: user._id });
+    if (existing?.status === 'REMOVED') throw Err.forbidden('REVIEW_REMOVED', 'Your review of this shop was removed by a moderator');
+    const hold = input.text ? await this.screening.screen(user, input.text) : null;
+    const now = new Date();
+    const status: ShopReviewDoc['status'] = hold ? 'PENDING' : 'VISIBLE';
+    let review: ShopReviewDoc;
+    if (existing) {
+      review = (await this.db.shopReviews.findOneAndUpdate(
+        { _id: existing._id },
+        { $set: { rating: input.rating, text: input.text, status, screening_note: hold?.note ?? null, updated_at: now } },
+        { returnDocument: 'after' },
+      ))!;
+    } else {
+      review = { _id: new ObjectId(), shop_id: shop._id, author_id: user._id, rating: input.rating, text: input.text, status, screening_note: hold?.note ?? null, created_at: now, updated_at: now };
+      try {
+        await this.db.shopReviews.insertOne(review);
+      } catch (e) {
+        if (!isDuplicateKey(e)) throw e;
+        throw Err.conflict('REVIEW_EXISTS', 'You already reviewed this shop; send it again to change it');
+      }
+    }
+    await refreshShopRating(this.db, shop._id);
+    // The owner hears about a new review once it is visible (not about later edits).
+    if (!existing && status === 'VISIBLE') {
+      await this.notifications.notify(shop.owner_id, 'SHOP_REVIEW', `${user.display_name} rated "${shop.name}" ${input.rating}★`, {
+        shop_id: shop._id.toHexString(),
+        review_id: review._id.toHexString(),
+        rating: input.rating,
+      });
+    }
+    return reviewView(review, user, user._id);
+  }
+
+  async deleteReview(user: UserDoc, shopId: ObjectId): Promise<void> {
+    const shop = await this.loadVisible(user, shopId);
+    const res = await this.db.shopReviews.deleteOne({ shop_id: shop._id, author_id: user._id, status: { $ne: 'REMOVED' } });
+    if (!res.deletedCount) throw Err.notFound('Review not found');
+    await refreshShopRating(this.db, shop._id);
   }
 
   /** Called by the scheduler: deals whose end time has passed become ENDED. */

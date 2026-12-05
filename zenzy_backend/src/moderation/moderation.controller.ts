@@ -4,6 +4,8 @@ import { z } from 'zod';
 import { CurrentUser, oid, parse, Roles, zId } from '../common/http';
 import { IdempotencyService } from '../core/support.services';
 import { UserDoc } from '../core/types';
+import { zEventType } from '../events/events.controller';
+import { AdminContentService } from './admin-content.service';
 import { ModerationService } from './moderation.service';
 
 const zReason = z.string().trim().min(1).max(500);
@@ -42,7 +44,10 @@ export class ReportsController {
 @Controller('admin')
 @Roles('ADMIN')
 export class AdminController {
-  constructor(private readonly moderation: ModerationService) {}
+  constructor(
+    private readonly moderation: ModerationService,
+    private readonly content: AdminContentService,
+  ) {}
 
   @Get('reports')
   reports(@Query() query: unknown) {
@@ -66,6 +71,63 @@ export class AdminController {
   reviewShop(@CurrentUser() admin: UserDoc, @Param('shop_id') shopId: string, @Body() body: unknown) {
     const dto = parse(z.object({ decision: z.enum(['APPROVE', 'REJECT']), reason: zReason.optional() }), body);
     return this.moderation.reviewShop(admin, oid(shopId), dto.decision, dto.reason ?? null);
+  }
+
+  // ----- "Manage" tab: every shop, event (with participants) and review -----
+
+  @Get('content/shops')
+  allShops(@Query() query: unknown) {
+    const dto = parse(
+      z.object({ status: z.enum(['ALL', 'APPROVED', 'PENDING', 'REJECTED', 'HIDDEN']).default('ALL'), q: z.string().trim().max(80).default(''), cursor: z.string().optional() }),
+      query,
+    );
+    return this.content.shops(dto.status, dto.q, dto.cursor);
+  }
+
+  @Patch('content/shops/:shop_id')
+  actOnShop(@CurrentUser() admin: UserDoc, @Param('shop_id') shopId: string, @Body() body: unknown) {
+    const dto = parse(z.object({ action: z.enum(['HIDE', 'RESTORE', 'REMOVE']), reason: zReason }), body);
+    return this.moderation.act(admin, 'SHOP', oid(shopId), dto.action, dto.reason);
+  }
+
+  @Get('content/events')
+  allEvents(@Query() query: unknown) {
+    const dto = parse(
+      z.object({
+        status: z.enum(['ALL', 'ACTIVE', 'ENDED', 'CANCELLED', 'HIDDEN', 'REMOVED']).default('ACTIVE'),
+        type: zEventType.optional(),
+        q: z.string().trim().max(80).default(''),
+        cursor: z.string().optional(),
+      }),
+      query,
+    );
+    return this.content.events(dto.status, dto.type, dto.q, dto.cursor);
+  }
+
+  @Get('content/events/:event_id/participants')
+  eventParticipants(@Param('event_id') eventId: string) {
+    return this.content.participants(oid(eventId));
+  }
+
+  @Patch('content/events/:event_id')
+  actOnEvent(@CurrentUser() admin: UserDoc, @Param('event_id') eventId: string, @Body() body: unknown) {
+    const dto = parse(z.object({ action: z.enum(['HIDE', 'RESTORE', 'REMOVE']), reason: zReason }), body);
+    return this.moderation.act(admin, 'EVENT', oid(eventId), dto.action, dto.reason);
+  }
+
+  @Get('content/reviews')
+  allReviews(@Query() query: unknown) {
+    const dto = parse(
+      z.object({ status: z.enum(['ALL', 'VISIBLE', 'PENDING', 'REMOVED']).default('ALL'), shop_id: zId.optional(), cursor: z.string().optional() }),
+      query,
+    );
+    return this.content.reviews(dto.status, dto.shop_id, dto.cursor);
+  }
+
+  @Patch('content/reviews/:review_id')
+  actOnReview(@CurrentUser() admin: UserDoc, @Param('review_id') reviewId: string, @Body() body: unknown) {
+    const dto = parse(z.object({ action: z.enum(['APPROVE', 'REMOVE', 'RESTORE']), reason: zReason }), body);
+    return this.content.reviewAction(admin, oid(reviewId), dto.action, dto.reason);
   }
 
   @Get('users')

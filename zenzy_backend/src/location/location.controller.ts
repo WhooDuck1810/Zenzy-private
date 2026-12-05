@@ -5,6 +5,7 @@ import { CurrentUser, decodeCursor, encodeCursor, Err, parse, vietnameseRegex, z
 import { AbuseService, RateLimit } from '../core/abuse.service';
 import { AccessService } from '../core/access.service';
 import { Db } from '../core/db';
+import { matchesInterests } from '../core/interests';
 import { PAGE_SIZE, UserDoc } from '../core/types';
 import { activeEventFilter, eventSummary, EventsService } from '../events/events.service';
 import { zEventType, zNearQuery } from '../events/events.controller';
@@ -59,7 +60,14 @@ export class LocationController {
   @Get('map/nearby')
   @RateLimit({ bucket: 'map', windowSec: 60, perUser: 60, perIp: 150 })
   async nearby(@CurrentUser() user: UserDoc, @Query() query: unknown) {
-    const dto = parse(zNearQuery.extend({ types: z.string().optional() }), query);
+    const dto = parse(
+      zNearQuery.extend({
+        types: z.string().optional(),
+        // Only events and shops that match the caller's interests (plus friends' events); no effect without interests.
+        personalized: z.enum(['true', 'false']).optional(),
+      }),
+      query,
+    );
     await this.abuse.checkSearchCenter(user, dto.latitude, dto.longitude);
     const wanted = dto.types ? dto.types.split(',').map((t) => t.trim().toLowerCase()) : [...TYPES];
     if (wanted.some((t) => !(TYPES as readonly string[]).includes(t))) {
@@ -70,7 +78,23 @@ export class LocationController {
       wanted.includes('events') ? this.events.list(user, dto) : [],
       wanted.includes('shops') ? this.shops.nearby(user, dto.latitude, dto.longitude, dto.radius) : [],
     ]);
-    return { friends, events, shops, server_time: new Date().toISOString() };
+    const interests = dto.personalized === 'true' ? (user.interests ?? []) : [];
+    if (!interests.length) return { friends, events, shops, personalized: false, hidden_count: 0, server_time: new Date().toISOString() };
+    // Personalized map: friends always, events that match an interest or are hosted by the caller or a friend,
+    // shops that match an interest or belong to the caller. hidden_count tells the app how much was left out.
+    const friendIds = new Set((await this.access.friendIds(user._id)).map((id) => id.toHexString()));
+    friendIds.add(user._id.toHexString());
+    const ownShops = new Set((await this.db.shops.find({ owner_id: user._id }, { projection: { _id: 1 } }).toArray()).map((s) => s._id.toHexString()));
+    const keptEvents = events.filter((e) => friendIds.has(e.host_id) || matchesInterests(interests, e.tags, e.type));
+    const keptShops = shops.filter((s) => ownShops.has(s.id) || matchesInterests(interests, s.tags));
+    return {
+      friends,
+      events: keptEvents,
+      shops: keptShops,
+      personalized: true,
+      hidden_count: events.length - keptEvents.length + shops.length - keptShops.length,
+      server_time: new Date().toISOString(),
+    };
   }
 
   /** UC-04: keyword search over visible shops and events, nearest first when a position is given. */

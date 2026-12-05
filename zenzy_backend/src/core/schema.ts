@@ -86,6 +86,18 @@ export const COLLECTIONS: CollectionDef[] = [
     enums: { status: ['ACTIVE', 'ENDED', 'CANCELLED'] },
   },
   {
+    // One review per user and shop; the shop screen lists the visible ones, newest first.
+    name: 'shop_reviews',
+    indexes: [
+      { key: { shop_id: 1, author_id: 1 }, unique: true },
+      { key: { shop_id: 1, status: 1, updated_at: -1 } },
+      { key: { status: 1, created_at: -1 } },
+      { key: { author_id: 1 } },
+    ],
+    required: ['shop_id', 'author_id', 'rating', 'status'],
+    enums: { status: ['VISIBLE', 'PENDING', 'REMOVED'] },
+  },
+  {
     name: 'posts',
     indexes: [{ key: { status: 1, created_at: -1 } }, { key: { author_id: 1, created_at: -1 } }, { key: { loc: '2dsphere' } }],
     required: ['author_id', 'text', 'photos', 'status'],

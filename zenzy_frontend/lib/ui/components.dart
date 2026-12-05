@@ -289,6 +289,62 @@ class Pill extends StatelessWidget {
       );
 }
 
+/// Chip chọn/bỏ chọn (bộ lọc, sở thích): nền san hô khi đang chọn.
+class SelectChip extends StatelessWidget {
+  const SelectChip(this.label, this.selected, this.onTap, {super.key, this.icon});
+  final String label;
+  final bool selected;
+  final VoidCallback onTap;
+  final String? icon;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+        button: true,
+        selected: selected,
+        child: Bx(
+          minH: 40,
+          circle: true,
+          bg: selected ? Z.coral : Z.white,
+          border: selected ? null : Z.border,
+          pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
+          onTap: onTap,
+          child: Rw([
+            if (icon != null) Svg(icon!, w: 14, h: 14, tint: selected ? Z.white : Z.navy),
+            T(label, 12, selected ? Z.white : Z.navy, w: semiBold),
+          ], gap: 6),
+        ),
+      );
+}
+
+/// Hàng sao 1–5. Có [onRate] thì mỗi sao là một nút (vùng chạm 44).
+class Stars extends StatelessWidget {
+  const Stars(this.value, {super.key, this.size = 14, this.onRate});
+  final double value;
+  final double size;
+  final ValueChanged<int>? onRate;
+
+  @override
+  Widget build(BuildContext context) {
+    final rate = onRate;
+    return Semantics(
+      label: '${value.toStringAsFixed(value % 1 == 0 ? 0 : 1)} / 5',
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        for (var i = 1; i <= 5; i++)
+          rate == null
+              ? Padding(padding: const EdgeInsets.only(right: 1), child: _star(i))
+              : Semantics(
+                  button: true,
+                  selected: i <= value,
+                  label: '$i ${tr(i == 1 ? 'star' : 'stars')}',
+                  child: Bx(w: 44, h: 44, align: Alignment.center, onTap: () => rate(i), child: _star(i)),
+                ),
+      ]),
+    );
+  }
+
+  Widget _star(int i) => T(i <= value.round() ? '★' : '☆', size, i <= value.round() ? const Color(0xFFF5A623) : Z.border, w: bold);
+}
+
 class Tag extends StatelessWidget {
   const Tag(this.label, {super.key, this.bg = Z.lavender, this.fg = Z.purple});
   final String label;

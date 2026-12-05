@@ -73,6 +73,9 @@ class _SettingsPageState extends State<SettingsPage> {
               ZCard([
                 SettingRow(tr('Edit Profile'), icon: 's11/pencil', onTap: () => Nav.go(const EditProfileRoute())),
                 const ZDivider(),
+                SettingRow(tr('My interests'),
+                    subtitle: tr('Used by the map filter "Match my interests"'), icon: 's08/star', onTap: () => Nav.go(const InterestsRoute())),
+                const ZDivider(),
                 if (vm.canChangePassword) ...[
                   SettingRow(tr('Change password'), icon: 's02/lock', onTap: () => Nav.go(const ChangePasswordRoute())),
                   const ZDivider(),

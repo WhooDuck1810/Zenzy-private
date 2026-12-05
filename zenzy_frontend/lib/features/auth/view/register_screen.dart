@@ -104,7 +104,7 @@ class _VerifyEmailPageState extends State<VerifyEmailPage> {
   Future<void> _verify() async {
     switch (await vm.verify()) {
       case VerifyOutcome.success:
-        Nav.root(const MapRoute());
+        Nav.root(const InterestsRoute(onboarding: true));
       case VerifyOutcome.signupExpired:
         // Sai 5 lần: lần đăng ký bị huỷ, quay về màn đăng ký.
         Nav.back();
@@ -174,7 +174,7 @@ class _GoogleProfilePageState extends State<GoogleProfilePage> {
   }
 
   Future<void> _submit() async {
-    if (await vm.submit()) Nav.root(const MapRoute());
+    if (await vm.submit()) Nav.root(const InterestsRoute(onboarding: true));
   }
 
   @override

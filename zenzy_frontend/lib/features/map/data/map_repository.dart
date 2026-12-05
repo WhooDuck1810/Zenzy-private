@@ -7,9 +7,15 @@ class MapRepository {
   final Api _api;
 
   /// Một endpoint gộp cho bản đồ (SEQ-01); mất mạng thì trả bản đã lưu (NFR-05).
-  /// [types] giới hạn loại trả về, ví dụ `friends`.
-  Future<Fetched<Nearby>> nearby(double lat, double lng, {int radius = 5000, String? types}) => _api.getCached(
-      'nearby', 'map/nearby', Nearby.fromJson, {'latitude': lat, 'longitude': lng, 'radius': radius, 'types': types});
+  /// [types] giới hạn loại trả về, ví dụ `friends`. [personalized]: chỉ giữ sự kiện và cửa hàng hợp sở thích.
+  Future<Fetched<Nearby>> nearby(double lat, double lng, {int radius = 5000, String? types, bool personalized = false}) => _api.getCached(
+      'nearby', 'map/nearby', Nearby.fromJson, {
+    'latitude': lat,
+    'longitude': lng,
+    'radius': radius,
+    'types': types,
+    if (personalized) 'personalized': 'true',
+  });
 
   /// Tìm cửa hàng và sự kiện (UC-04). [type] là `SHOP`, `EVENT` hoặc null cho cả hai. Bộ lọc: [eventTypes]
   /// (`SPORTS`, `STUDY`...), [dealsOnly] (cửa hàng đang có flash deal), [radius] (mét). [q] rỗng thì liệt kê mọi thứ
