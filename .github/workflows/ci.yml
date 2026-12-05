@@ -10,6 +10,10 @@ jobs:
     defaults:
       run:
         working-directory: zenzy_backend
+    # onnxruntime-node (AI content screening) would download CUDA binaries on Linux x64; there is no GPU here and
+    # that download now returns 404, so skip it like the Dockerfile does.
+    env:
+      ONNXRUNTIME_NODE_INSTALL_CUDA: skip
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

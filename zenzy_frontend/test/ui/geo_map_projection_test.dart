@@ -1,5 +1,4 @@
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:zenzy_frontend/ui/geo_map.dart';
@@ -30,13 +29,13 @@ void main() {
     expect(f.dx.abs(), lessThan(100));
     expect(n.dx.abs(), greaterThan(100));
     // Same perspective formula MapLibre uses: depth d - y·sin(pitch).
-    final t = 60 * math.pi / 180;
+    const t = 60 * math.pi / 180;
     expect(n.dy, closeTo(300 * math.cos(t) * d / (d - 300 * math.sin(t)), 1e-9));
   });
 
   test('a pin behind the camera is not drawn; a very far one sits just below the horizon', () {
     expect(projectOnTiltedMap(Offset(0, d * 3), height: h, pitchDeg: 60), isNull);
-    final t = 60 * math.pi / 180;
+    const t = 60 * math.pi / 180;
     final horizon = -d * math.cos(t) / math.sin(t);
     final veryFar = projectOnTiltedMap(const Offset(0, -1e7), height: h, pitchDeg: 60)!;
     expect(veryFar.dy, greaterThan(horizon));
