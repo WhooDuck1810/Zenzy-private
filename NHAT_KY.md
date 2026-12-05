@@ -2,6 +2,19 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-05 (đợt 18): gom nhóm ghim trên bản đồ (1.10.0)
+
+- **Cách làm**: ghim là widget Flutter vẽ đè lên MapLibre (để nghiêng 3D vẫn đúng), nên gom nhóm làm trên máy, theo
+  pixel màn hình ở mức zoom hiện tại (`lib/ui/map_cluster.dart`), không dùng cluster của MapLibre. Thuật toán tham lam như
+  Supercluster, dùng lưới ô vuông nên vài nghìn ghim vẫn nhanh; gộp lặp lại tới khi không còn hai nhóm nào gần hơn bán
+  kính (lượt đầu để lại các vòng chồng lên nhau khi thu nhỏ). Kết quả chỉ tính lại khi danh sách ghim đổi hoặc zoom qua
+  một nấc 0,25, không tính mỗi khung hình khi kéo.
+- **Chạm vào nhóm**: `zoomToFit` chọn mức zoom để cả nhóm vừa 70 % × 50 % khung (chừa ô tìm kiếm và thẻ dưới), ít nhất
+  +1 và tối đa 17. Từ 17 không gom nữa; các ghim gần như trùng chỗ được xếp quanh vòng tròn bán kính 31 px.
+- **Không gom**: bạn bè (theo kế hoạch mục 4: "Bạn bè luôn hiện"), sự kiện đang diễn ra, ghim đang được chọn.
+- Đã kiểm tra: 7 test mới cho gom nhóm và zoom, app 374 test, `flutter analyze` sạch; thử trên web với dữ liệu Quận 1
+  (vòng 26 → chạm → 4, 3, 6, 5, 8, 3, 3 và các ghim riêng; cửa hàng và sự kiện cùng toà nhà tách ra ở zoom 17).
+
 ## 2026-12-05 (đợt 17): đánh giá cửa hàng, sở thích, bộ lọc bản đồ, tab quản lý của admin (1.9.0)
 
 - **Đánh giá cửa hàng** (yêu cầu mới, không có trong spec): bảng `shop_reviews` (một đánh giá cho mỗi người và mỗi quán,

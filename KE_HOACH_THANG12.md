@@ -10,7 +10,7 @@ Ký hiệu: ✅ đã xong, 🔶 làm một phần, ⬜ chưa làm.
 | 1 | Kiểm tra lại toàn bộ so với spec | ✅ xem mục 1 |
 | 2 | Thông báo: ngoài app là thông báo đẩy (có xin quyền), trong app là banner gọn, nội dung rút gọn | 🔶 xong phần app + server, còn tạo dự án Firebase (mục 2) |
 | 3 | Tạo 5 tài khoản ảo hoạt động và chia sẻ vị trí khắp bản đồ, sau tăng 10/20/50/100 | ✅ 20 và 50 người (nhật ký đợt 15); 100 chưa thử |
-| 4 | Sở thích người dùng khi tạo tài khoản, dùng để lọc pop-up trên bản đồ | ✅ 1.9.0 (bước sau đăng ký, Hồ sơ, bộ lọc "Theo sở thích"); gom cụm ghim chưa làm |
+| 4 | Sở thích người dùng khi tạo tài khoản, dùng để lọc pop-up trên bản đồ | ✅ 1.9.0 (bước sau đăng ký, Hồ sơ, bộ lọc "Theo sở thích"); ✅ 1.10.0 gom cụm ghim |
 | 5 | Lọc nội dung bằng AI chạy local (Qwen nhỏ), người bị report thì chờ admin, người mới thì AI đoán | ✅ 1.7.0 dùng ViSoBERT (nhẹ hơn Qwen, chạy được trên t3.micro); 1.9.0 bớt chặn nhầm tên món |
 | 6 | Cửa hàng được duyệt tương tự | ✅ 1.7.0 (`screening_note` ở hàng duyệt cửa hàng) |
 | 7 | Trang admin thêm mục **duyệt sự kiện** (event approval) | ✅ sự kiện bị giữ vào hàng báo cáo (1.7.0); 1.9.0 thêm tab Manage content: mọi cửa hàng, sự kiện + người tham gia, đánh giá |

@@ -90,18 +90,28 @@ class _HomeMapPageState extends State<HomeMapPage> {
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: vm,
         builder: (context, _) {
+          // Cửa hàng và sự kiện chồng lên nhau thì gom nhóm. Bạn bè, sự kiện đang diễn ra và ghim đang chọn luôn hiện riêng.
+          final selected = switch (vm.selected) {
+            ShopSelection(:final shop) => 's${shop.id}',
+            EventSelection(:final event) => 'e${event.id}',
+            _ => null,
+          };
           final pins = <GeoPin>[
             for (final sh in vm.visibleShops)
               GeoPin(
                   's${sh.id}',
                   LatLon(sh.latitude, sh.longitude),
                   PlaceMarker('shop/store', Z.navy, sh.name, sh.hasActiveDeal ? (sh.activeDeal?.discount ?? tr('Deal')) : null,
-                      () => vm.select(ShopSelection(sh)))),
+                      () => vm.select(ShopSelection(sh))),
+                  color: Z.navy,
+                  clusters: selected != 's${sh.id}'),
             for (final e in vm.visibleEvents)
               GeoPin('e${e.id}', eventAt(e),
-                  PlaceMarker(eventIcon(e), e.isLive ? Z.coral : Z.purple, e.title, e.isLive ? 'LIVE' : null, () => vm.select(EventSelection(e)))),
+                  PlaceMarker(eventIcon(e), e.isLive ? Z.coral : Z.purple, e.title, e.isLive ? 'LIVE' : null, () => vm.select(EventSelection(e))),
+                  color: Z.purple,
+                  clusters: !e.isLive && selected != 'e${e.id}'),
             for (final f in vm.visibleFriends)
-              GeoPin('f${f.user.id}', LatLon(f.latitude, f.longitude), FriendMarker(f, () => vm.select(FriendSelection(f)))),
+              GeoPin('f${f.user.id}', LatLon(f.latitude, f.longitude), FriendMarker(f, () => vm.select(FriendSelection(f))), clusters: false),
           ];
           final navHeight = 64 + MediaQuery.paddingOf(context).bottom;
           return Screen(
@@ -115,6 +125,7 @@ class _HomeMapPageState extends State<HomeMapPage> {
                   showMyLocation: vm.hasPermission,
                   attributionBottom: navHeight + 100,
                   onIdle: vm.load,
+                  clusterBuilder: (members, zoomIn) => ClusterMarker(members, zoomIn),
                 ),
               ),
               Positioned(

@@ -3,6 +3,8 @@ import 'package:flutter/widgets.dart';
 import '../../../../data/models.dart';
 import '../../../../ui/components.dart';
 import '../../../../ui/design/design.dart';
+import '../../../../ui/geo_map.dart';
+import '../../../../ui/i18n.dart';
 
 class FriendMarker extends StatelessWidget {
   const FriendMarker(this.f, this.onTap, {super.key});
@@ -85,6 +87,61 @@ class PlaceMarker extends StatelessWidget {
           ], cross: CrossAxisAlignment.center),
         ),
       );
+}
+
+/// Một nhóm ghim gần nhau (cửa hàng, sự kiện): vòng tròn có số ghim, viền theo loại nhiều nhất; có cả hai loại thì
+/// dưới vòng có một chấm màu cho mỗi loại. Bấm để phóng tới và tách nhóm ra.
+class ClusterMarker extends StatelessWidget {
+  const ClusterMarker(this.members, this.onTap, {super.key});
+  final List<GeoPin> members;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final n = members.length;
+    final size = n < 10 ? 44.0 : (n < 100 ? 50.0 : 56.0);
+    // Mỗi loại một chấm, loại nhiều ghim nhất đứng đầu và tô viền vòng tròn.
+    final counts = <Color, int>{};
+    for (final m in members) {
+      final c = m.color;
+      if (c != null) counts[c] = (counts[c] ?? 0) + 1;
+    }
+    final kinds = counts.keys.toList()..sort((a, b) => counts[b]!.compareTo(counts[a]!));
+    final ring = kinds.isEmpty ? Z.purple : kinds.first;
+    return Semantics(
+      button: true,
+      label: '$n ${tr('items here')}. ${tr('Tap to zoom in')}',
+      child: Bx(
+        onTap: onTap,
+        pad: const EdgeInsets.only(top: 8),
+        child: Col([
+          Bx(
+            w: size,
+            h: size,
+            circle: true,
+            bg: Z.white,
+            border: ring,
+            bw: 3,
+            shadow: zShadow(const Color(0x332F3C7E), 10, 6),
+            align: Alignment.center,
+            child: T(n > 999 ? '999+' : '$n', n < 100 ? 16 : 13, Z.navy, w: extraBold, maxLines: 1),
+          ),
+          if (kinds.length > 1)
+            Transform.translate(
+              offset: const Offset(0, -6),
+              child: Bx(
+                r: 6,
+                bg: Z.white,
+                pad: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                child: Rw([for (final k in kinds) Bx(w: 6, h: 6, circle: true, bg: k)], gap: 3),
+              ),
+            )
+          else
+            Bx(w: 10, h: 6, br: const BorderRadius.vertical(bottom: Radius.circular(5)), bg: ring),
+        ], cross: CrossAxisAlignment.center),
+      ),
+    );
+  }
 }
 
 class MapBottomCard extends StatelessWidget {
