@@ -1,7 +1,7 @@
 import { Body, Controller, Get, HttpCode, Put, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { privacyOf } from '../auth/auth.service';
-import { CurrentUser, decodeCursor, encodeCursor, Err, escapeRegex, parse, zDate, zId, zLat, zLng } from '../common/http';
+import { CurrentUser, decodeCursor, encodeCursor, Err, parse, vietnameseRegex, zDate, zId, zLat, zLng } from '../common/http';
 import { AbuseService, RateLimit } from '../core/abuse.service';
 import { AccessService } from '../core/access.service';
 import { Db } from '../core/db';
@@ -101,7 +101,8 @@ export class LocationController {
     const near = dto.latitude !== undefined && dto.longitude !== undefined ? ([dto.longitude, dto.latitude] as [number, number]) : null;
     if (!dto.q && !near) throw Err.badRequest('INVALID_INPUT', 'q is required unless latitude and longitude are given');
     if (dto.radius !== undefined && !near) throw Err.badRequest('INVALID_INPUT', 'radius needs latitude and longitude');
-    const rx = { $regex: escapeRegex(dto.q), $options: 'i' };
+    // Accents optional: people often type "ca phe" or "cafe" for "Cà Phê".
+    const rx = { $regex: vietnameseRegex(dto.q), $options: 'i' };
     const text = (fields: string[]) => (dto.q ? [{ $or: fields.map((f) => ({ [f]: rx })) }] : []);
     const take = offset + PAGE_SIZE + 1;
     const now = new Date();

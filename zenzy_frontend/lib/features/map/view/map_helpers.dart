@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
 
 import '../../../data/models.dart';
 import '../../../models/lat_lon.dart';
@@ -12,6 +12,16 @@ final mapFocus = ValueNotifier<LatLon?>(null);
 void showOnMap(LatLon p) {
   mapFocus.value = p;
   Nav.tab(ZTab.map);
+}
+
+/// Cho màn bản đồ ở [context]: lấy điểm cần căn tới (và xoá nó), nhưng chỉ khi màn này đang hiện trên cùng.
+/// Màn bản đồ cũ còn nằm dưới Tìm kiếm / chi tiết phải để yên, vì [showOnMap] mở một màn bản đồ mới và màn mới
+/// mới là màn căn camera; nếu màn cũ lấy mất điểm thì bản đồ mới không di chuyển.
+LatLon? takeMapFocus(BuildContext context) {
+  final p = mapFocus.value;
+  if (p == null || ModalRoute.isCurrentOf(context) == false) return null;
+  mapFocus.value = null;
+  return p;
 }
 
 String eventIcon(Event e) => switch (e.type) {

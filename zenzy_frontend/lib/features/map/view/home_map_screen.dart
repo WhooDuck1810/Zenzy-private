@@ -50,11 +50,11 @@ class _HomeMapPageState extends State<HomeMapPage> {
 
   /// Tìm kiếm / chi tiết yêu cầu căn bản đồ vào một điểm.
   void _focus() {
-    final p = mapFocus.value;
+    if (!mounted) return;
+    final p = takeMapFocus(context);
     if (p == null) return;
     camera.moveTo(p);
     centeredOnMe = true;
-    mapFocus.value = null;
   }
 
   /// Lần đầu biết vị trí thiết bị: đưa camera về đó.
