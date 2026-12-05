@@ -2,6 +2,22 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-05 (đợt 16): CI xanh lại, đánh giá giao diện, sửa hai lỗi tìm kiếm (1.8.2)
+
+- **CI đỏ từ 1.7.0** mà không ai thấy: `npm ci` trên GitHub Actions (Linux x64) tự tải bản CUDA của `onnxruntime-node`
+  và link đó trả 404; Dockerfile đã tắt việc này (`ONNXRUNTIME_NODE_INSTALL_CUDA=skip`) nhưng workflow thì chưa. Ngoài
+  ra `flutter analyze` báo 3 info trong test chiếu bản đồ nghiêng. Sửa cả hai, CI xanh.
+- **Đánh giá giao diện** (`DANH_GIA_GIAO_DIEN.md`): xem 12 màn với vai designer. Hai lỗi nặng được sửa ngay ở bản này;
+  phần còn lại (ảnh cho sự kiện, ghim/bản đồ có nhận diện riêng, tương phản coral, icon tim gạch chéo...) xếp ưu tiên
+  trong file đó.
+- **Tìm không dấu**: `vietnameseRegex()` (`src/common/http.ts`) bỏ dấu từ khoá rồi đổi mỗi nguyên âm thành lớp ký tự
+  gồm mọi biến thể có dấu (cả chữ hoa, cả dạng dấu tách rời NFD), `d` khớp `đ`, khoảng trắng khớp nhiều khoảng trắng,
+  và "cafe"/"coffee" ↔ "ca phe". Không cần thêm trường hay index: tìm kiếm vốn là regex không neo nên không dùng index.
+- **Bản đồ không bay tới kết quả tìm kiếm**: `showOnMap` đặt `mapFocus` rồi `Nav.tab` thay cả ngăn xếp bằng màn bản
+  đồ mới. Màn bản đồ cũ (nằm dưới Tìm kiếm) nghe thấy trước, gọi camera của chính nó rồi xoá `mapFocus`, nên màn mới
+  không còn gì để căn. Giờ `takeMapFocus` chỉ lấy điểm khi màn đó đang hiện trên cùng (`ModalRoute.isCurrentOf`).
+  Lỗi này ảnh hưởng cả "Xem trên bản đồ" ở chi tiết cửa hàng, sự kiện và danh sách gần đây.
+
 ## 2026-12-04 (đợt 15): thử tải 20 và 50 người trên production, thêm dữ liệu demo, bộ lọc tìm kiếm (1.8.0)
 
 ### Thử tải bản đồ trực tiếp trên production (t3.micro, 1 GB)

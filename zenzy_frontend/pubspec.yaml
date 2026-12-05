@@ -1,7 +1,7 @@
 name: zenzy_frontend
 description: "Zenzy - Real-time friends map, privacy-first location sharing, events, and local flash deals."
 publish_to: 'none'
-version: 1.8.1+10801
+version: 1.8.2+10802
 
 environment:
   sdk: '>=3.9.0 <4.0.0'

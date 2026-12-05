@@ -208,4 +208,38 @@ export function escapeRegex(s: string): string {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+/** Removes Vietnamese tone and vowel marks: "Cà Phê Đá" -> "Ca Phe Da". */
+export function foldVietnamese(s: string): string {
+  return s
+    .normalize('NFD')
+    .replace(/[̀-ͯ]/g, '')
+    .replace(/đ/g, 'd')
+    .replace(/Đ/g, 'D');
+}
+
+// Every Vietnamese spelling of a plain letter, in both cases, plus any combining marks after it (for text saved
+// decomposed, NFD). Real characters, not \u escapes: MongoDB's regex engine does not read \u.
+const VI_LETTERS = ['aàáảãạăằắẳẵặâầấẩẫậ', 'eèéẻẽẹêềếểễệ', 'iìíỉĩị', 'oòóỏõọôồốổỗộơờớởỡợ', 'uùúủũụưừứửữự', 'yỳýỷỹỵ', 'dđ'];
+const VI_CLASS = new Map(VI_LETTERS.map((g) => [g[0], `[${g}${g.toUpperCase()}][̀-ͯ]*`]));
+/** Words people type for the same thing: "cafe" finds "Cà Phê", "cà phê" finds "The Cafe". */
+const VI_SYNONYMS: Array<[string, string]> = [
+  ['cafe', 'ca phe'],
+  ['coffee', 'ca phe'],
+];
+
+/**
+ * A case- and accent-insensitive regex (use with $options: 'i') for a search keyword: "ca phe", "cafe" and "cà phê"
+ * all find "Sân Vườn Cà Phê Xanh". Spaces match any run of whitespace.
+ */
+export function vietnameseRegex(q: string): string {
+  const folded = foldVietnamese(q).toLowerCase().trim().replace(/\s+/g, ' ');
+  const alts = new Set([folded]);
+  for (const [a, b] of VI_SYNONYMS) {
+    if (folded.includes(a)) alts.add(folded.replaceAll(a, b));
+    if (folded.includes(b)) alts.add(folded.replaceAll(b, a));
+  }
+  const one = (s: string) => [...s].map((c) => VI_CLASS.get(c) ?? (c === ' ' ? '\\s+' : escapeRegex(c))).join('');
+  return [...alts].map(one).join('|');
+}
+
 export const point = (latitude: number, longitude: number) => ({ type: 'Point' as const, coordinates: [longitude, latitude] as [number, number] });

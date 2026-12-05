@@ -10,6 +10,12 @@ Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đ
 `zenzy_frontend/pubspec.yaml` (`1.8.1+10801`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
 
+## 1.8.2 (2026-12-05)
+Tìm kiếm không cần gõ dấu: "ca phe", "cafe" hay "cà phê" đều ra "Cà Phê..." (cả tên, địa chỉ cửa hàng, tên sự kiện
+và ô lọc danh sách bạn bè). Chạm kết quả tìm kiếm hoặc "Xem trên bản đồ" ở chi tiết cửa hàng/sự kiện thì bản đồ bay
+đúng tới điểm đó (trước đây màn bản đồ cũ nằm dưới lấy mất điểm). CI chạy lại xanh (bỏ tải CUDA của onnxruntime).
+Đánh giá giao diện trong `DANH_GIA_GIAO_DIEN.md`.
+
 ## 1.8.1 (2026-12-04)
 Ghim cửa hàng, sự kiện nằm đúng trên mặt đất khi nghiêng bản đồ 3D (chiếu phối cảnh như MapLibre). Trang tải ghi bản
 đang tải và mục "Có gì mới"; `deploy-site.ps1` dừng nếu trang chưa có ghi chú cho bản trong pubspec.

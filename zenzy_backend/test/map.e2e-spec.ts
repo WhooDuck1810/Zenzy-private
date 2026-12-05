@@ -188,6 +188,25 @@ describe('Map, location sharing and Ghost Mode', () => {
     await search('&event_types=PARTY').expect(400);
   });
 
+  it('search ignores Vietnamese accents and finds "cà phê" from "cafe"', async () => {
+    const shop = await ctx.http().post('/v1/shops').set(auth(c)).send({ name: 'Sân Vườn Cà Phê Thử Dấu', address: '9 Đường Đồng Khởi', ...PLACES.turtleLake }).expect(201);
+    await ctx.db.shops.updateOne({ _id: new ObjectId(shop.body.id) }, { $set: { status: 'APPROVED' } });
+    await ctx.http().post('/v1/events').set(auth(c)).send({ title: 'Học nhóm Toán rời rạc', type: 'STUDY', ...PLACES.turtleLake, end_time: inHours(2) }).expect(201);
+    const names = async (q: string) =>
+      (await ctx.http().get(`/v1/search?q=${encodeURIComponent(q)}`).set(auth(a)).expect(200)).body.items.map((i: any) => i.name ?? i.title);
+
+    for (const q of ['ca phe thu dau', 'CA PHE THU', 'cà phê thử', 'Cà  Phê   Thử', 'san vuon ca', 'cafe thu dau', 'coffee thu dau']) {
+      expect([q, await names(q)]).toEqual([q, expect.arrayContaining(['Sân Vườn Cà Phê Thử Dấu'])]);
+    }
+    // The address too, with đ typed as d.
+    expect(await names('duong dong khoi')).toContain('Sân Vườn Cà Phê Thử Dấu');
+    expect(await names('hoc nhom toan roi rac')).toEqual(['Học nhóm Toán rời rạc']);
+    // Accents typed by the user are not required to match exactly either, but other letters still are.
+    expect(await names('ca pha thu dau')).toEqual([]);
+    // Regex characters in the keyword are taken literally.
+    expect(await names('ca.phe (thu')).toEqual([]);
+  });
+
   it('closes a socket when its access token expires', async () => {
     const jwt = await import('jsonwebtoken');
     const u = await registerUser(ctx);

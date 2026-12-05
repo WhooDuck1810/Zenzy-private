@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ObjectId } from 'mongodb';
-import { Err, escapeRegex, iso, publicUser } from '../common/http';
+import { Err, escapeRegex, iso, publicUser, vietnameseRegex } from '../common/http';
 import { AccessService, otherOf, pairOf } from '../core/access.service';
 import { Db, isDuplicateKey } from '../core/db';
 import { RealtimeGateway } from '../core/realtime.gateway';
@@ -21,7 +21,7 @@ export class FriendsService {
     const others = await this.db.users
       .find({
         _id: { $in: rows.map((f) => otherOf(f, user._id)) },
-        ...(q ? { $or: [{ username: { $regex: escapeRegex(q.toLowerCase()) } }, { display_name: { $regex: escapeRegex(q), $options: 'i' } }] } : {}),
+        ...(q ? { $or: [{ username: { $regex: escapeRegex(q.toLowerCase()) } }, { display_name: { $regex: vietnameseRegex(q), $options: 'i' } }] } : {}),
       })
       .toArray();
     const byId = new Map(others.map((u) => [u._id.toHexString(), u]));
