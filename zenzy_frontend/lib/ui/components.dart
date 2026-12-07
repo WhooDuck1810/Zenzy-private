@@ -11,6 +11,7 @@ import '../data/models.dart';
 import 'design/design.dart';
 import 'i18n.dart';
 import 'nav.dart';
+import 'topic_icons.dart' show stableIndex;
 
 // Các khối dựng chung cho màn hình, vẽ bằng token Figma (màu Z, chữ T, icon Svg).
 // Vùng chạm tối thiểu 48 và có nhãn cho trình đọc màn hình (NFR-13).
@@ -311,7 +312,7 @@ class SelectChip extends StatelessWidget {
           pad: const EdgeInsets.symmetric(horizontal: 14, vertical: 9),
           onTap: onTap,
           child: Rw([
-            if (icon != null) Svg(icon!, w: 14, h: 14, tint: selected ? Z.white : Z.navy),
+            if (icon != null) Svg(icon!, w: 16, h: 16, tint: selected ? Z.white : Z.navy),
             T(label, 12, selected ? Z.white : Z.navy, w: semiBold),
           ], gap: 6),
         ),
@@ -354,7 +355,7 @@ class Tag extends StatelessWidget {
   final Color fg;
   @override
   Widget build(BuildContext context) =>
-      Bx(r: 100, bg: bg, pad: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: T(label, 11, fg, w: semiBold));
+      Bx(r: 100, bg: bg, pad: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), child: T(label, 12, fg, w: semiBold));
 }
 
 /// Ô nhập có nhãn, kiểu thẻ của màn đăng nhập. Giữ [value] đồng bộ với bên ngoài (ví dụ xoá sau khi gửi).
@@ -496,7 +497,7 @@ class Avatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = user?.displayName ?? '?';
-    final (bg, fg) = _palette[(user?.id.hashCode ?? 0) % _palette.length];
+    final (bg, fg) = _palette[stableIndex(user?.id ?? '', _palette.length)];
     final initials = name.split(' ').where((w) => w.trim().isNotEmpty).take(2).map((w) => w.trim()[0].toUpperCase()).join();
     final url = user?.avatarUrl;
     return Semantics(
@@ -512,7 +513,7 @@ class Avatar extends StatelessWidget {
         clip: true,
         onTap: onTap,
         child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
-          Center(child: T(initials.isEmpty ? '?' : initials, (size * 0.36).clamp(9, 60).toDouble(), fg, w: semiBold)),
+          Center(child: T(initials.isEmpty ? '?' : initials, (size * 0.36).clamp(10, 60).toDouble(), fg, w: semiBold)),
           if (url != null && url.isNotEmpty) netPicture(url, cacheWidth: size <= 64 ? 200 : null),
         ]),
       ),
@@ -639,7 +640,7 @@ class SettingRow extends StatelessWidget {
           Expanded(
             child: Col([
               T(title, 14, danger ? Z.coral : Z.navy, w: semiBold),
-              if (subtitle != null) T(subtitle!, 11, Z.secondary, lh: 1.35),
+              if (subtitle != null) T(subtitle!, 12, Z.secondary, lh: 1.35),
             ], gap: 3),
           ),
           ?trailing,
@@ -752,7 +753,7 @@ class Segmented extends StatelessWidget {
   Widget build(BuildContext context) => Bx(
         w: double.infinity,
         r: 16,
-        bg: const Color(0xFFF7F8FC),
+        bg: Z.lavender,
         pad: const EdgeInsets.all(4),
         child: Rw([
           for (final (i, label) in options.indexed)
@@ -762,8 +763,8 @@ class Segmented extends StatelessWidget {
                 button: true,
                 child: Bx(
                   h: 40,
-                  r: 10,
-                  bg: i == selected ? Z.coral : Z.lavender,
+                  r: 12,
+                  bg: i == selected ? Z.coral : null,
                   align: Alignment.center,
                   onTap: () => onSelect(i),
                   child: T(label, 12, i == selected ? Z.white : Z.navy, w: bold, maxLines: 1),
@@ -899,7 +900,10 @@ class _SheetBody extends StatelessWidget {
       ]);
 }
 
-void closeSheet(BuildContext context) => Navigator.of(context).maybePop();
+/// Đóng sheet ngay (không phải `maybePop`: nó đóng trễ một nhịp, nên mở màn mới liền sau đó thì sheet không đóng nữa).
+void closeSheet(BuildContext context) {
+  if (ModalRoute.isCurrentOf(context) ?? false) Navigator.of(context).pop();
+}
 
 /// Hộp xác nhận cho thao tác phá huỷ hoặc không hoàn tác được. Trả về true nếu người dùng xác nhận.
 Future<bool> showConfirm(String title, String message, String confirm, {bool danger = true, Widget? content}) async {

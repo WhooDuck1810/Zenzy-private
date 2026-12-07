@@ -47,7 +47,7 @@ class EventRow extends StatelessWidget {
           Expanded(
             child: Col([
               T(e.title, 14, Z.navy, w: bold, maxLines: 1),
-              T(Time.range(e.startTime, e.endTime), 11, Z.secondary, maxLines: 1),
+              T(Time.range(e.startTime, e.endTime), 12, Z.secondary, maxLines: 1),
               Wrap(spacing: 6, runSpacing: 4, children: [
                 StatusChip(e),
                 if (e.pendingRequests > 0) Tag('${e.pendingRequests} ${tr('requests')}', bg: blush, fg: Z.coralDeep),

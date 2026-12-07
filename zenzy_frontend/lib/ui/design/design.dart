@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 import '../i18n.dart';
+import '../topic_icons.dart';
 
 /// Màu lấy từ biến của file Figma.
 class Z {
@@ -154,6 +155,7 @@ TextSpan span(String text, {Color? color, FontWeight? w, bool underline = false}
     );
 
 /// Vẽ SVG gốc xuất từ Figma (assets/svg/[path].svg) theo kích thước gốc, [tint] đổi màu toàn bộ.
+/// Tên có trong [topicIcons] (`t/football`...) thì vẽ bằng bộ icon của Flutter.
 class Svg extends StatelessWidget {
   const Svg(this.path, {super.key, this.w, this.h, this.tint});
   final String path;
@@ -162,12 +164,16 @@ class Svg extends StatelessWidget {
   final Color? tint;
 
   @override
-  Widget build(BuildContext context) => SvgPicture.asset(
-        'assets/svg/$path.svg',
-        width: w,
-        height: h,
-        colorFilter: tint == null ? null : ColorFilter.mode(tint!, BlendMode.srcIn),
-      );
+  Widget build(BuildContext context) {
+    final icon = topicIcons[path];
+    if (icon != null) return Icon(icon, size: w ?? h ?? 22, color: tint ?? Z.white);
+    return SvgPicture.asset(
+      'assets/svg/$path.svg',
+      width: w,
+      height: h,
+      colorFilter: tint == null ? null : ColorFilter.mode(tint!, BlendMode.srcIn),
+    );
+  }
 }
 
 /// Ảnh. [name] là tên file trong assets/images (không đuôi) hoặc URL http(s) do API trả về.

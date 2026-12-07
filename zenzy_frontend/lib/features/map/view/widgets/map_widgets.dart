@@ -35,7 +35,7 @@ class FriendMarker extends StatelessWidget {
                 r: 10,
                 bg: Z.white,
                 pad: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                child: T(f.user.displayName.split(' ').first, 10, Z.navy, w: semiBold, maxLines: 1),
+                child: T(f.user.displayName.split(' ').first, 11, Z.navy, w: semiBold, maxLines: 1),
               ),
             ),
           ], cross: CrossAxisAlignment.center),
@@ -46,12 +46,15 @@ class FriendMarker extends StatelessWidget {
 /// Ghim cửa hàng hoặc sự kiện: ảnh của nó (không có ảnh thì biểu tượng), viền trắng rồi viền màu [ring].
 /// Cửa hàng là ô vuông bo góc, sự kiện là hình tròn, nên vẫn phân biệt được khi cả hai đều có ảnh.
 class PlaceMarker extends StatelessWidget {
-  const PlaceMarker(this.thumb, this.ring, this.label, this.badge, this.onTap, {super.key, this.selected = false});
+  const PlaceMarker(this.thumb, this.ring, this.label, this.badge, this.onTap, {super.key, this.selected = false, this.live = false});
   final PlaceThumb thumb;
   final Color ring;
 
   /// Ghim đang được chọn: to hơn.
   final bool selected;
+
+  /// Đang diễn ra: có vòng sáng lan ra quanh ghim.
+  final bool live;
   final String label;
   final String? badge;
   final VoidCallback onTap;
@@ -64,6 +67,7 @@ class PlaceMarker extends StatelessWidget {
           pad: const EdgeInsets.only(top: 8, right: 12),
           child: Col([
             Stack(clipBehavior: Clip.none, children: [
+              if (live) Positioned.fill(child: LivePulse(ring)),
               Container(
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
@@ -84,7 +88,7 @@ class PlaceMarker extends StatelessWidget {
                     border: Z.white,
                     bw: 1.5,
                     pad: const EdgeInsets.symmetric(horizontal: 5, vertical: 2),
-                    child: T(badge!, 9, Z.navy, w: extraBold),
+                    child: T(badge!, 11, Z.navy, w: extraBold, maxLines: 1),
                   ),
                 ),
             ]),
@@ -92,6 +96,50 @@ class PlaceMarker extends StatelessWidget {
           ], cross: CrossAxisAlignment.center),
         ),
       );
+}
+
+/// Vòng sáng lan ra rồi mờ dần, lặp lại. Máy tắt hiệu ứng chuyển động thì chỉ là một quầng đứng yên.
+class LivePulse extends StatefulWidget {
+  const LivePulse(this.color, {super.key});
+  final Color color;
+  @override
+  State<LivePulse> createState() => _LivePulseState();
+}
+
+class _LivePulseState extends State<LivePulse> with SingleTickerProviderStateMixin {
+  late final _c = AnimationController(vsync: this, duration: const Duration(milliseconds: 1800));
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _c.value = 0.4;
+    } else if (!_c.isAnimating) {
+      _c.repeat();
+    }
+  }
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(child: CustomPaint(painter: _PulsePainter(_c, widget.color)));
+}
+
+class _PulsePainter extends CustomPainter {
+  _PulsePainter(this.t, this.color) : super(repaint: t);
+  final Animation<double> t;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) =>
+      canvas.drawCircle(size.center(Offset.zero), size.width / 2 * (1 + 0.6 * t.value), Paint()..color = alpha(color, 0.45 * (1 - t.value)));
+
+  @override
+  bool shouldRepaint(_PulsePainter old) => old.color != color;
 }
 
 /// Một nhóm ghim gần nhau (cửa hàng, sự kiện): vòng tròn có số ghim, viền theo loại nhiều nhất; có cả hai loại thì
@@ -171,7 +219,7 @@ class MapInfoCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MapBottomCard(Rw([
         Bx(w: 40, h: 40, circle: true, bg: Z.lavender, align: Alignment.center, child: Svg(icon, w: 20, h: 20, tint: Z.purple)),
-        Expanded(child: Col([T(title, 13, Z.navy, w: bold, maxLines: 1), T(message, 11, Z.secondary, lh: 1.35, maxLines: 3)], gap: 2)),
+        Expanded(child: Col([T(title, 13, Z.navy, w: bold, maxLines: 1), T(message, 12, Z.secondary, lh: 1.35, maxLines: 3)], gap: 2)),
         Pill(action, onAction),
       ], gap: 12, fill: true));
 }

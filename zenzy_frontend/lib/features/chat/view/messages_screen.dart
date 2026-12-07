@@ -111,7 +111,7 @@ class _MessagesPageState extends State<MessagesPage> {
                 Rw([
                   Expanded(child: T(conversationTitle(c) + (c.type != 'DIRECT' ? ' (${c.memberCount})' : ''), 15, Z.navy, w: bold, maxLines: 1)),
                   if (c.muted) const Svg('s11/bell_off', w: 14, h: 14),
-                  T(Time.ago(c.lastMessage?.createdAt ?? c.updatedAt), 11, c.unreadCount > 0 ? Z.coral : Z.purple),
+                  T(Time.ago(c.lastMessage?.createdAt ?? c.updatedAt), 12, c.unreadCount > 0 ? Z.coral : Z.purple),
                 ], gap: 6, fill: true),
                 Rw([
                   Expanded(
@@ -119,7 +119,7 @@ class _MessagesPageState extends State<MessagesPage> {
                         maxLines: 1),
                   ),
                   if (c.unreadCount > 0)
-                    Bx(r: 10, bg: Z.coral, pad: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), child: T('${c.unreadCount}', 11, Z.white, w: bold)),
+                    Bx(r: 10, bg: Z.coral, pad: const EdgeInsets.symmetric(horizontal: 7, vertical: 2), child: T('${c.unreadCount}', 12, Z.white, w: bold)),
                 ], gap: 8, fill: true),
               ], gap: 4),
             ),

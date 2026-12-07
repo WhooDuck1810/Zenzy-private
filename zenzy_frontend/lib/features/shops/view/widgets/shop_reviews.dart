@@ -43,7 +43,7 @@ class ShopReviewsSection extends StatelessWidget {
           return Col([
             Rw([
               const Expanded(child: T('Reviews', 18, Z.navy, w: bold)),
-              if (p.count > 0) T('${p.count} ${tr(p.count == 1 ? 'review' : 'reviews')}', 11, Z.secondary),
+              if (p.count > 0) T('${p.count} ${tr(p.count == 1 ? 'review' : 'reviews')}', 12, Z.secondary),
             ], fill: true),
             if (p.count > 0) _Summary(p),
             if (mine != null)
@@ -79,7 +79,7 @@ class _Summary extends StatelessWidget {
           child: Col([
             for (var k = 5; k >= 1; k--)
               Rw([
-                SizedBox(width: 12, child: T('$k', 11, Z.secondary)),
+                SizedBox(width: 12, child: T('$k', 12, Z.secondary)),
                 Expanded(
                   child: Stack(children: [
                     const Bx(h: 6, r: 3, bg: Z.line),
@@ -110,7 +110,7 @@ class _ReviewCard extends StatelessWidget {
         Expanded(
           child: Col([
             T(mine ? tr('Your review') : (u?.displayName ?? ''), 13, Z.navy, w: bold, maxLines: 1),
-            Rw([Stars(r.rating.toDouble(), size: 12), T(Time.ago(r.updatedAt), 10, Z.secondary)], gap: 6),
+            Rw([Stars(r.rating.toDouble(), size: 12), T(Time.ago(r.updatedAt), 12, Z.secondary)], gap: 6),
           ], gap: 2),
         ),
         if (onEdit != null) Pill(tr('Edit'), onEdit!, filled: false, color: Z.purple),

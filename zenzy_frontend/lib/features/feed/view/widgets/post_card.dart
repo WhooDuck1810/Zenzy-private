@@ -8,6 +8,7 @@ import '../../../../ui/design/design.dart';
 import '../../../../ui/i18n.dart';
 import '../../../../ui/nav.dart';
 import '../../../map/view/map_helpers.dart' show showOnMap;
+import '../../../map/view/widgets/mini_map.dart';
 import '../../../report/view/report_sheet.dart';
 import '../../../../ui/time.dart';
 import '../../viewmodel/post_actions.dart';
@@ -82,7 +83,7 @@ class PostCard extends StatelessWidget {
   Widget _place(String place) {
     final at = p.latitude != null && p.longitude != null ? LatLon(p.latitude!, p.longitude!) : null;
     final author = p.author;
-    return Bx(
+    final card = Bx(
       w: double.infinity,
       minH: 56,
       r: 14,
@@ -94,12 +95,14 @@ class PostCard extends StatelessWidget {
         Expanded(
           child: Col([
             T(place, 13, Z.navy, w: semiBold, maxLines: 1),
-            if (at != null) T('${Time.distance(at.distanceTo(app.center))} ${tr('away')} · ${tr('View on map')}', 11, Z.purple, maxLines: 1),
+            if (at != null) T('${Time.distance(at.distanceTo(app.center))} · ${tr('View on map')}', 12, Z.purple, maxLines: 1),
           ], gap: 2),
         ),
         if (!p.isMine && author != null) Pill(tr('Go together'), () => _goTogether(author, place), filled: false),
       ], gap: 10, fill: true),
     );
+    // Bản đồ thu nhỏ chỉ ở trang bài viết: trong bảng tin, mỗi bài một bản đồ thì quá nặng.
+    return full && at != null ? Col([MiniMap(at), card], gap: 8, fill: true) : card;
   }
 
   @override
@@ -116,7 +119,7 @@ class PostCard extends StatelessWidget {
             Expanded(
               child: Col([
                 T(p.author?.displayName ?? '', 14, Z.navy, w: bold),
-                T(Time.ago(p.createdAt), 11, Z.purple),
+                T(Time.ago(p.createdAt), 12, Z.purple),
               ], gap: 2),
             ),
             Semantics(button: true, label: tr('More'), child: Bx(w: 44, h: 44, align: Alignment.center, onTap: _menu, child: const Svg('s10/ellipsis'))),
@@ -140,7 +143,14 @@ class PostCard extends StatelessWidget {
                 if (!await actions.toggleLike(p, onChange)) toast(errorText(actions.error!));
               },
               child: Rw([
-                Svg(p.likedByMe ? 's10/heart_filled' : 's10/heart', tint: p.likedByMe ? Z.coral : null),
+                // Trái tim nảy nhẹ mỗi khi thích / bỏ thích.
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 280),
+                  reverseDuration: Duration.zero,
+                  switchInCurve: Curves.easeOutBack,
+                  transitionBuilder: (child, a) => ScaleTransition(scale: Tween(begin: 0.4, end: 1.0).animate(a), child: child),
+                  child: Svg(p.likedByMe ? 's10/heart_filled' : 's10/heart', key: ValueKey(p.likedByMe), tint: p.likedByMe ? Z.coral : null),
+                ),
                 T('${p.likeCount}', 13, p.likedByMe ? Z.coral : Z.purple, w: semiBold),
               ], gap: 6),
             ),

@@ -1,12 +1,12 @@
-# App icon = the logo of the first screen (lib/ui/design/splash_design.dart): coral tile with a white map pin
-# inside a white rounded square. Sources in assets/icon/ are rendered at 1024 px.
+# App icon = the Zenzy logo (assets/svg/t/logo.svg): a white map pin with a coral Z, on coral.
+# The PNGs in assets/icon/ (1024 px) are drawn by tool/gen_icon.py.
 # Regenerate after changing them:  dart run flutter_launcher_icons
 flutter_launcher_icons:
   android: "ic_launcher"
   image_path: "assets/icon/icon.png"
   min_sdk_android: 21
-  # Android 8+: navy background like the splash screen, logo inside the safe zone.
-  adaptive_icon_background: "#1A1B2F"
+  # Android 8+: coral background, logo inside the safe zone.
+  adaptive_icon_background: "#FF5C5C"
   adaptive_icon_foreground: "assets/icon/icon_foreground.png"
   # The foreground PNG already keeps the logo inside the safe zone, so no extra inset.
   adaptive_icon_foreground_inset: 0

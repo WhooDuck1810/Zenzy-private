@@ -7,6 +7,7 @@ import '../../../ui/design/design.dart';
 import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../map/view/map_helpers.dart';
+import '../../map/view/widgets/mini_map.dart';
 import '../../map/view/widgets/place_visuals.dart';
 import '../../report/view/report_sheet.dart';
 import '../../../ui/state.dart';
@@ -77,7 +78,10 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     padding: const EdgeInsets.symmetric(horizontal: 12),
                     child: Rw([
                       const IconBtn('s09/back', 'Back', Nav.back, bg: Z.white),
-                      if (!isHost) IconBtn('s10/ellipsis', 'Report', () => showReport('EVENT', e.id), bg: Z.white),
+                      if (!isHost)
+                        IconBtn('s10/ellipsis', 'Report', () => showReport('EVENT', e.id), bg: Z.white)
+                      else if (active)
+                        IconBtn('s10/ellipsis', 'More', () => _hostMenu(e), bg: Z.white),
                     ], fill: true, main: MainAxisAlignment.spaceBetween),
                   ),
                 ], fill: true),
@@ -108,7 +112,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     Expanded(
                       child: Col([
                         T(Time.day(e.startTime), 13, Z.navy, w: semiBold),
-                        T('${Time.clock(e.startTime)} – ${Time.clock(e.endTime)}', 11, Z.purple),
+                        T('${Time.clock(e.startTime)} – ${Time.clock(e.endTime)}', 12, Z.purple),
                       ], gap: 3),
                     ),
                   ], gap: 10, fill: true),
@@ -125,24 +129,25 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     Expanded(
                       child: Col([
                         T(e.placeName.trim().isEmpty ? tr('Pinned location') : e.placeName, 13, Z.navy, w: semiBold),
-                        T('${Time.distance(eventAt(e).distanceTo(app.center))} ${tr('away')} · ${tr('View on map')}', 11, Z.secondary),
+                        T('${Time.distance(eventAt(e).distanceTo(app.center))} ${tr('away')} · ${tr('View on map')}', 12, Z.secondary),
                       ], gap: 3),
                     ),
                     Bx(
                       minH: 44,
                       align: Alignment.center,
                       onTap: () => openDirections(eventAt(e)),
-                      child: const T('Directions', 11, Z.coral, w: semiBold),
+                      child: const T('Directions', 12, Z.coral, w: semiBold),
                     ),
                   ], gap: 10, fill: true),
                 ),
+                MiniMap(eventAt(e)),
                 if (e.host != null)
                   Bx(
                     onTap: () => Nav.go(ProfileRoute(e.host!.id)),
                     child: Rw([
                       Avatar(e.host, 40),
                       Expanded(
-                        child: Col([const T('Organized by', 10, Z.secondary), T(isHost ? tr('You') : e.host!.displayName, 13, Z.navy, w: semiBold)], gap: 2),
+                        child: Col([const T('Organized by', 12, Z.secondary), T(isHost ? tr('You') : e.host!.displayName, 13, Z.navy, w: semiBold)], gap: 2),
                       ),
                     ], gap: 10, fill: true),
                   ),
@@ -165,7 +170,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                         onTap: () => Nav.go(ProfileRoute(p.user.id)),
                         child: Rw([
                           Avatar(p.user, 30),
-                          Expanded(child: Col([T(p.user.displayName, 12, Z.navy, w: semiBold), T('@${p.user.username}', 10, Z.secondary)])),
+                          Expanded(child: Col([T(p.user.displayName, 12, Z.navy, w: semiBold), T('@${p.user.username}', 12, Z.secondary)])),
                           const Svg('s09/check'),
                         ], gap: 10, fill: true),
                       ),
@@ -195,11 +200,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
     if (isHost) {
       return [
         if (e.conversationId != null) SecondaryButton(tr('Open event chat'), openChat, icon: 's09/message_circle'),
-        if (active)
-          Rw([
-            Expanded(child: SecondaryButton(tr('Edit'), () => Nav.go(EventEditorRoute(id: e.id, live: e.isLive)))),
-            Expanded(child: SecondaryButton(tr('Cancel event'), _confirmCancel, color: Z.coral)),
-          ], gap: 8, fill: true),
+        if (active) SecondaryButton(tr('Edit event'), () => Nav.go(EventEditorRoute(id: e.id, live: e.isLive)), icon: 's11/pencil'),
       ];
     }
     return switch (e.myStatus) {
@@ -224,6 +225,18 @@ class _EventDetailPageState extends State<EventDetailPage> {
         ],
     };
   }
+
+  /// Menu ⋯ của người tổ chức. Huỷ sự kiện nằm ở đây, tách khỏi các nút hay dùng để không bấm nhầm.
+  void _hostMenu(Event e) => showSheet<void>((context, _) => Col([
+        SettingRow(tr('Edit event'), icon: 's11/pencil', onTap: () {
+          closeSheet(context);
+          Nav.go(EventEditorRoute(id: e.id, live: e.isLive));
+        }),
+        SettingRow(tr('Cancel event'), icon: 'cshop/trash_2', danger: true, onTap: () {
+          closeSheet(context);
+          _confirmCancel();
+        }),
+      ], fill: true));
 
   Future<void> _confirmCancel() async {
     var reason = '';

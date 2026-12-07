@@ -55,7 +55,7 @@ class _InterestsPageState extends State<InterestsPage> {
                 Col([
                   Rw([Svg(g.icon, w: 16, h: 16, tint: Z.purple), T(g.label, 15, Z.navy, w: bold)], gap: 8),
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final e in g.items.entries) SelectChip(e.value, vm.isSelected(e.key), () => vm.toggle(e.key)),
+                    for (final e in g.items.entries) SelectChip(e.value, vm.isSelected(e.key), () => vm.toggle(e.key), icon: 't/${e.key}'),
                   ]),
                 ], gap: 10, fill: true),
             ]),

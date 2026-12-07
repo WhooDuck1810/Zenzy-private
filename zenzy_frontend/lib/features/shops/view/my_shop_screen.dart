@@ -81,7 +81,7 @@ class _ShopCard extends StatelessWidget {
             align: Alignment.center,
             child: shop.coverUrl != null ? NetImage(shop.coverUrl) : const Svg('shop/store', tint: Z.white),
           ),
-          Expanded(child: Col([T(shop.name, 15, Z.navy, w: bold), T('${shop.menu.length} ${tr('menu items')}', 11, Z.secondary)], gap: 3)),
+          Expanded(child: Col([T(shop.name, 15, Z.navy, w: bold), T('${shop.menu.length} ${tr('menu items')}', 12, Z.secondary)], gap: 3)),
           switch (shop.status) {
             'APPROVED' => Tag(tr('Approved'), bg: mint, fg: green),
             'PENDING' => Tag(tr('Pending review'), bg: peach, fg: orange),

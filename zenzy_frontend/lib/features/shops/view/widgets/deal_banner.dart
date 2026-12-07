@@ -50,9 +50,9 @@ class _DealBannerState extends State<DealBanner> {
         const Bx(w: 40, h: 40, r: 12, bg: blush, align: Alignment.center, child: Svg('s08/zap', tint: Z.coral)),
         Expanded(
           child: Col([
-            Rw([const T('FLASH DEAL', 10, Z.coral, w: extraBold, ls: 0.8), Tag(d.discount, bg: Z.coral, fg: Z.white)], gap: 8),
+            Rw([const T('FLASH DEAL', 12, Z.coral, w: extraBold, ls: 0.8), Tag(d.discount, bg: Z.coral, fg: Z.white)], gap: 8),
             T(d.title, 14, Z.navy, w: semiBold),
-            T(d.status == 'ACTIVE' ? Time.remaining(left) : tr(d.status[0] + d.status.substring(1).toLowerCase()), 11, Z.secondary),
+            T(d.status == 'ACTIVE' ? Time.remaining(left) : tr(d.status[0] + d.status.substring(1).toLowerCase()), 12, Z.secondary),
           ], gap: 4),
         ),
       ], gap: 10, fill: true),

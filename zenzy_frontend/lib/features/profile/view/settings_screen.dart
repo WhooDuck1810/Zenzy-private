@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../core/config/env.dart';
 import '../../../data/google_auth.dart';
 import '../../../data/session.dart';
 import '../../../ui/components.dart';
@@ -92,11 +93,11 @@ class _SettingsPageState extends State<SettingsPage> {
                 SettingRow(tr('Notification settings'), icon: 's10/bell', onTap: () => Nav.go(const NotificationSettingsRoute())),
               ], pad: 4, gap: 0),
               const T('Language', 13, Z.secondary, w: bold),
-              Segmented(const ['English', 'Tiếng Việt'], I18n.instance.vietnamese ? 1 : 0, (i) => I18n.instance.set(i == 1)),
+              Segmented(const ['English (EN)', 'Tiếng Việt'], I18n.instance.vietnamese ? 1 : 0, (i) => I18n.instance.set(i == 1)),
               gap(4),
               SecondaryButton(tr('Log out'), _logout),
               SecondaryButton(tr('Delete account'), _delete, color: Z.coral),
-              const SizedBox(width: double.infinity, child: T('Zenzy 1.0', 11, Z.secondary)),
+              const SizedBox(width: double.infinity, child: T('Zenzy $appVersion', 12, Z.secondary)),
             ]),
           ], fill: true, max: true),
         ),

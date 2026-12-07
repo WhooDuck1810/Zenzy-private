@@ -98,7 +98,7 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                         ZCard([
                           const T('Rejected by an admin', 13, Z.coral, w: bold),
                           T(shop.rejectReason!, 13, Z.navy),
-                          const T('Edit the shop to send it for review again.', 11, Z.secondary),
+                          const T('Edit the shop to send it for review again.', 12, Z.secondary),
                         ], border: blush),
                       if (shop.activeDeal != null) DealBanner(shop.activeDeal!),
                       if (shop.description.trim().isNotEmpty) T(shop.description, 13, Z.secondary, lh: 1.5),
@@ -119,7 +119,7 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                         if (ShopDetailViewModel.canCreateDeal(shop))
                           Expanded(child: SecondaryButton(tr('Flash deal'), () => Nav.go(DealEditorRoute(id)), icon: 's08/zap')),
                       ], gap: 8, fill: true),
-                      const Rw([Expanded(child: T('Menu', 18, Z.navy, w: bold)), T('Prices in VND', 10, Z.secondary)], fill: true),
+                      const Rw([Expanded(child: T('Menu', 18, Z.navy, w: bold)), T('Prices in VND', 12, Z.secondary)], fill: true),
                       if (shop.menu.isEmpty) T(tr('No menu items yet.'), 13, Z.secondary),
                       if (shop.menu.isNotEmpty)
                         ZCard([
@@ -128,9 +128,7 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                             SizedBox(
                               height: 64,
                               child: Rw([
-                                m.photoUrl != null
-                                    ? NetImage(m.photoUrl, w: 56, h: 56, r: 14)
-                                    : const Bx(w: 56, h: 56, r: 14, bg: Z.lavender, align: Alignment.center, child: Svg('s03/coffee', tint: Z.purple)),
+                                MenuThumb(m),
                                 Expanded(child: T(m.name, 14, Z.navy, w: semiBold)),
                                 T(vnd(m.price), 13, Z.navy, w: bold),
                               ], gap: 12, fill: true),

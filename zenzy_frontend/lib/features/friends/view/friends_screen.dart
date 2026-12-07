@@ -60,7 +60,7 @@ class _FriendsPageState extends State<FriendsPage> {
           onTap: () => Nav.go(ProfileRoute(u.id)),
           child: Rw([
             Avatar(u, 44),
-            Expanded(child: Col([T(u.displayName, 14, Z.navy, w: bold), T(sub, 11, Z.secondary)])),
+            Expanded(child: Col([T(u.displayName, 14, Z.navy, w: bold), T(sub, 12, Z.secondary)])),
             ...trailing,
           ], gap: 10, fill: true),
         ),

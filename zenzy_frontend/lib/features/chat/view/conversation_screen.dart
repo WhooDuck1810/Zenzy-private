@@ -116,7 +116,7 @@ class _ConversationPageState extends State<ConversationPage> {
                                   if (!mine && vm.isGroup)
                                     Padding(
                                       padding: const EdgeInsets.symmetric(horizontal: 4),
-                                      child: T(vm.senderName(m.senderId), 11, Z.purple, w: semiBold),
+                                      child: T(vm.senderName(m.senderId), 12, Z.purple, w: semiBold),
                                     ),
                                   ConstrainedBox(
                                     constraints: const BoxConstraints(maxWidth: 290),
@@ -134,7 +134,7 @@ class _ConversationPageState extends State<ConversationPage> {
                                   ),
                                   Padding(
                                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                                    child: T(m.pending ? tr('Waiting for connection…') : Time.clock(m.createdAt), 10, m.pending ? Z.coral : Z.secondary),
+                                    child: T(m.pending ? tr('Waiting for connection…') : Time.clock(m.createdAt), 12, m.pending ? Z.coral : Z.secondary),
                                   ),
                                 ], gap: 4, cross: mine ? CrossAxisAlignment.end : CrossAxisAlignment.start, fill: true),
                               );

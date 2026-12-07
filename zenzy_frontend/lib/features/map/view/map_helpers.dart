@@ -6,6 +6,7 @@ import '../../../data/models.dart';
 import '../../../models/lat_lon.dart';
 import '../../../ui/design/bottom_nav.dart' show ZTab;
 import '../../../ui/nav.dart';
+import '../../../ui/topic_icons.dart';
 
 /// Đặt bởi Tìm kiếm / chi tiết: bản đồ căn vào điểm này khi hiện lại (UC-04 bước 4).
 final mapFocus = ValueNotifier<LatLon?>(null);
@@ -26,11 +27,7 @@ LatLon? takeMapFocus(BuildContext context) {
   return p;
 }
 
-String eventIcon(Event e) => switch (e.type) {
-      'SPORTS' => 'flow/basketball',
-      'STUDY' => 's10/calendar',
-      _ => e.isLive ? 'flow/pin_fire' : 's03/calendar_check',
-    };
+String eventIcon(Event e) => eventTopicIcon(e.type, e.tags);
 
 /// Chỉ đường tới [p] bằng app bản đồ của máy; không có app nào (hoặc trên web, nơi không hiểu `geo:`) thì mở Google Maps.
 Future<void> openDirections(LatLon p) async {

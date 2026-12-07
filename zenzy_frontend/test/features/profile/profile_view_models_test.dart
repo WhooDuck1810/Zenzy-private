@@ -151,6 +151,17 @@ void main() {
       expect(posts.calls, ['byAuthor:u1']);
     });
 
+    test('the next event is the soonest one that is still on and that I am in', () {
+      vm = ProfileViewModel(session, posts);
+      Event e(String id, int from, {String status = 'OPEN', String? my}) => Event(
+          id: id, hostId: 'h', title: id, type: 'EVENT', latitude: 0, longitude: 0, status: status, myStatus: my,
+          startTime: DateTime.utc(2026, 1, from).toIso8601String(), endTime: DateTime.utc(2026, 1, from, 5).toIso8601String());
+      final now = DateTime.utc(2026, 1, 10);
+      final mine = MyEvents([e('over', 2), e('late', 20)], [e('cancelled', 11, status: 'CANCELLED'), e('asked', 12, my: 'PENDING'), e('next', 13, my: 'APPROVED')]);
+      expect(ProfileViewModel.soonestEvent(mine, now)?.id, 'next');
+      expect(ProfileViewModel.soonestEvent(const MyEvents([], []), now), isNull);
+    });
+
     test('the Saved tab loads saved posts; picking the same tab does nothing', () async {
       posts.saved_ = [_post('s')];
       vm = ProfileViewModel(session, posts);

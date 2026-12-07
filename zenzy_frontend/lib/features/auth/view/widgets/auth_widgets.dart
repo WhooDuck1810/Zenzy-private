@@ -49,7 +49,7 @@ class _AuthHeader extends StatelessWidget {
             bg: Z.coralBright,
             shadow: zShadow(const Color(0x142F3C7E), 10, 10),
             align: Alignment.center,
-            child: const Svg('s02/map_pin'),
+            child: const Svg('t/logo', w: 36, h: 36),
           ),
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 32),

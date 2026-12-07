@@ -8,6 +8,8 @@ import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../../ui/shell.dart' show pickAndUploadCover;
 import '../../../ui/time.dart';
+import '../../../ui/topic_icons.dart';
+import '../../map/view/widgets/mini_map.dart';
 import '../viewmodel/create_event_view_model.dart';
 import 'place_picker.dart';
 import 'widgets/event_widgets.dart';
@@ -49,6 +51,11 @@ class _EventEditorPageState extends State<EventEditorPage> {
     final t = await showTimePicker(context: context, initialTime: TimeOfDay.fromDateTime(current));
     if (t == null) return;
     onPicked(DateTime(d.year, d.month, d.day, t.hour, t.minute));
+  }
+
+  Future<void> _pickPlace() async {
+    final p = await pickPlace(LatLon(vm.latitude, vm.longitude));
+    if (p != null) vm.setLocation(p.latitude, p.longitude);
   }
 
   Future<void> _pickCover() async {
@@ -119,7 +126,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
                 Col([
                   const T('Type', 13, Z.navy, w: bold),
                   Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final (i, t) in eventTypeNames.indexed) SelectChip(t, vm.typeIndex == i, () => vm.setType(i)),
+                    for (final (i, t) in eventTypeNames.indexed) SelectChip(t, vm.typeIndex == i, () => vm.setType(i), icon: eventTypeIcon(eventTypeCodes[i])),
                   ]),
                 ], gap: 6, fill: true),
                 Field(vm.title, vm.setTitle, vm.live ? 'Give your pin a title' : 'Give your event a title',
@@ -135,10 +142,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
                     bg: Z.white,
                     border: Z.inputBorder,
                     pad: const EdgeInsets.symmetric(horizontal: 16),
-                    onTap: () async {
-                      final p = await pickPlace(LatLon(vm.latitude, vm.longitude));
-                      if (p != null) vm.setLocation(p.latitude, p.longitude);
-                    },
+                    onTap: _pickPlace,
                     child: Rw([
                       const Svg('s14/map_pin'),
                       Expanded(
@@ -153,6 +157,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
                       const T('Change', 12, Z.coral, w: bold),
                     ], gap: 10, fill: true),
                   ),
+                  MiniMap(LatLon(vm.latitude, vm.longitude), height: 120, onTap: _pickPlace),
                   Field(vm.placeName, vm.setPlaceName, 'Place name (e.g. Riverside Courts)', maxLength: 120),
                 ], gap: 6, fill: true),
                 if (vm.live)

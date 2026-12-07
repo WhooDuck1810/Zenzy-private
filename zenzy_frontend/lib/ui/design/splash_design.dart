@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../components.dart' show Screen;
+import '../i18n.dart';
 import 'design.dart';
 
 /// 01 · Splash
@@ -11,6 +12,7 @@ class SplashScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    I18n.watch(context);
     return Screen(
       bg: Z.navy,
       child: ClipRect(
@@ -28,7 +30,20 @@ class SplashScreen extends StatelessWidget {
           Col([
             Col([
               const StatusBarSpace(darkIcons: false),
-              gapH(120),
+              // Đổi ngôn ngữ ngay từ màn đầu: app mặc định tiếng Việt.
+              Align(
+                alignment: Alignment.centerRight,
+                child: Bx(
+                  h: 44,
+                  margin: const EdgeInsets.only(top: 8, right: 16),
+                  pad: const EdgeInsets.symmetric(horizontal: 12),
+                  align: Alignment.center,
+                  onTap: () => I18n.instance.set(!I18n.instance.vietnamese),
+                  // TextSpan để không bị dịch thành "Tiếng Anh".
+                  child: T.rich([TextSpan(text: I18n.instance.vietnamese ? 'English' : 'Tiếng Việt')], 14, Z.white, w: semiBold),
+                ),
+              ),
+              gapH(68),
               Bx(
                 w: 96,
                 h: 96,
@@ -36,7 +51,7 @@ class SplashScreen extends StatelessWidget {
                 bg: Z.white,
                 shadow: zShadow(const Color(0x142F3C7E), 10, 10),
                 align: Alignment.center,
-                child: const Bx(w: 76, h: 76, r: 24, bg: Z.coralBright, align: Alignment.center, child: Svg('s01/map_pin')),
+                child: const Bx(w: 76, h: 76, r: 24, bg: Z.coralBright, align: Alignment.center, child: Svg('t/logo', w: 50, h: 50)),
               ),
               gapH(24),
               const Padding(
