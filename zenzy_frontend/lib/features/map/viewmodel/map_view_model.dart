@@ -8,6 +8,7 @@ import '../../../data/models.dart';
 import '../../../data/realtime.dart';
 import '../../../models/lat_lon.dart';
 import '../../../services/location_service.dart';
+import '../../interests/interests.dart';
 import '../../privacy/data/privacy_repository.dart';
 import '../../privacy/data/privacy_store.dart';
 import '../data/map_filters.dart';
@@ -41,6 +42,9 @@ enum MapHint {
   /// Người dùng đã từ chối quyền vị trí: phải mở Cài đặt.
   locationDenied,
   gpsOff,
+
+  /// Quá nhiều cửa hàng và sự kiện: gợi ý chỉ xem thứ hợp sở thích, xem [MapViewModel.placesCount].
+  crowded,
   notSharing,
   noFriends,
 
@@ -64,12 +68,18 @@ class MapViewModel extends ChangeNotifier {
     this.fallbackEvery = const Duration(seconds: 30),
     MapFilterStorage? filterStorage,
     PrivacyRepository? privacyRepo,
+    ValueListenable<Me?>? me,
+    CrowdHintStorage? crowdHint,
   })  : _socketConnected = socketConnected,
         _filterStorage = filterStorage,
-        _privacyRepo = privacyRepo {
+        _privacyRepo = privacyRepo,
+        _me = me,
+        _crowdHint = crowdHint {
     center = _location.center;
     load(center);
     _restoreFilters();
+    _loadCrowdHint();
+    _me?.addListener(_notify);
     _sub = realtime.listen(_onRealtime);
     // REST dự phòng khi socket mất (spec 4.2), cùng nhịp với cập nhật vị trí.
     _fallback = Timer.periodic(fallbackEvery, (_) {
@@ -85,6 +95,8 @@ class MapViewModel extends ChangeNotifier {
   final ValueListenable<bool> _socketConnected;
   final MapFilterStorage? _filterStorage;
   final PrivacyRepository? _privacyRepo;
+  final ValueListenable<Me?>? _me;
+  final CrowdHintStorage? _crowdHint;
 
   /// Chờ bản đồ đứng yên chừng này rồi mới tải, để không gọi API liên tục khi đang kéo.
   final Duration loadDelay;
@@ -144,6 +156,51 @@ class MapViewModel extends ChangeNotifier {
 
   /// Số sự kiện và cửa hàng server bỏ ra vì không hợp sở thích (chỉ khi lọc theo sở thích).
   int get hiddenByInterests => (data?.personalized ?? false) ? data!.hiddenCount : 0;
+
+  // ---- gợi ý khi bản đồ quá đông ---------------------------------------------------------------
+
+  /// Từ chừng này cửa hàng và sự kiện trở lên thì gợi ý lọc theo sở thích.
+  static const crowdedFrom = 20;
+
+  /// Bấm "Để sau" hoặc "Bật lọc" thì chừng này mới gợi ý lại.
+  static const crowdHintPause = Duration(days: 7);
+
+  /// Không hiện gợi ý cho tới khi đọc xong lần tạm ẩn trước.
+  bool _crowdHintReady = false;
+
+  int get placesCount => visibleEvents.length + visibleShops.length;
+  bool get hasInterests => _me?.value?.interests.isNotEmpty ?? false;
+
+  bool get _crowded {
+    final me = _me?.value;
+    if (!_crowdHintReady || me == null || offline || filters.personalized || placesCount < crowdedFrom) return false;
+    if (me.interests.isEmpty) return true;
+    // Lọc xong mà không còn gì, hoặc không bớt được gì, thì đừng gợi ý.
+    final matching = visibleEvents.where((e) => matchesInterests(me.interests, e.tags, eventType: e.type)).length +
+        visibleShops.where((s) => matchesInterests(me.interests, s.tags)).length;
+    return matching > 0 && matching < placesCount;
+  }
+
+  Future<void> _loadCrowdHint() async {
+    final storage = _crowdHint;
+    if (storage == null) return;
+    final until = await storage.snoozedUntil();
+    _crowdHintReady = until == null || DateTime.now().isAfter(until);
+    _notify();
+  }
+
+  /// "Để sau".
+  void snoozeCrowdHint() {
+    _crowdHintReady = false;
+    unawaited(_crowdHint?.snooze(DateTime.now().add(crowdHintPause)));
+    _notify();
+  }
+
+  /// "Bật lọc": chỉ còn thứ hợp sở thích. Cũng tạm ẩn gợi ý, để tắt lọc đi thì không bị hỏi lại ngay.
+  void acceptCrowdHint() {
+    snoozeCrowdHint();
+    setFilters(filters.copyWith(personalized: true));
+  }
 
   void toggleFriends() => setFilters(filters.copyWith(friends: !filters.friends));
   void toggleEvents() => setFilters(filters.copyWith(events: !filters.events));
@@ -224,7 +281,10 @@ class MapViewModel extends ChangeNotifier {
 
   /// Thẻ gợi ý cần hiện khi không có marker nào được chọn.
   MapHint get hint {
-    if (!hasPermission) return permissionDenied ? MapHint.locationDenied : MapHint.allowLocation;
+    // Chưa trả lời về vị trí thì hỏi vị trí trước; đã từ chối thì gợi ý lọc vẫn được hiện.
+    if (!hasPermission && !permissionDenied) return MapHint.allowLocation;
+    if (_crowded) return MapHint.crowded;
+    if (!hasPermission) return MapHint.locationDenied;
     if (!gpsOn) return MapHint.gpsOff;
     final p = privacy;
     if (!p.sharingEnabled && !p.ghostMode) return MapHint.notSharing;
@@ -335,6 +395,7 @@ class MapViewModel extends ChangeNotifier {
     _fallback?.cancel();
     _sub?.cancel();
     _privacy.privacy.removeListener(_notify);
+    _me?.removeListener(_notify);
     super.dispose();
   }
 }

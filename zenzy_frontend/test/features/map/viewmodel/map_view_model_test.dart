@@ -113,6 +113,77 @@ void main() {
     });
   });
 
+  group('crowded map', () {
+    late ValueNotifier<Me?> me;
+    late _MemoryCrowdHint hint;
+    Shop shop(int i, String tag) => Shop(id: '$i', name: 'S$i', latitude: 10.8, longitude: 106.7, tags: [tag]);
+    Me user(List<String> interests) => Me(id: 'u', username: 'u', displayName: 'U', interests: interests);
+
+    setUp(() {
+      me = ValueNotifier(user(['coffee']));
+      hint = _MemoryCrowdHint();
+      location.permission = true;
+      repo.nearbyData = Nearby(shops: [for (var i = 0; i < 20; i++) shop(i, i < 5 ? 'coffee' : 'bakery')]);
+    });
+
+    void withCrowd(void Function(FakeAsync async, MapViewModel vm) body) => FakeAsync().run((async) {
+          final vm = MapViewModel(repo, location, privacy,
+              realtime: realtime.stream, socketConnected: connected, me: me, crowdHint: hint);
+          async.elapse(const Duration(milliseconds: 250));
+          body(async, vm);
+          vm.dispose();
+          async.flushMicrotasks();
+        });
+
+    test('from 20 places on, offers the interest filter; accepting turns it on and does not ask again', () {
+      withCrowd((async, vm) {
+        expect((vm.hint, vm.placesCount, vm.hasInterests), (MapHint.crowded, 20, true));
+        vm.acceptCrowdHint();
+        async.elapse(const Duration(milliseconds: 10));
+        expect(repo.calls.last, endsWith('personalized'));
+        expect(vm.hint, isNot(MapHint.crowded));
+        vm.togglePersonalized();
+        expect(vm.hint, isNot(MapHint.crowded));
+      });
+    });
+
+    test('"Not now" hides it for a week, also after a restart', () {
+      withCrowd((async, vm) {
+        vm.snoozeCrowdHint();
+        expect(vm.hint, isNot(MapHint.crowded));
+        expect(vm.filters.personalized, isFalse);
+      });
+      expect(hint.until!.difference(DateTime.now()).inDays, inInclusiveRange(6, 7));
+      withCrowd((async, vm) => expect(vm.hint, isNot(MapHint.crowded)));
+      hint.until = DateTime.now().subtract(const Duration(minutes: 1));
+      withCrowd((async, vm) => expect(vm.hint, MapHint.crowded));
+    });
+
+    test('without interests it invites to choose some, then offers the filter', () {
+      me.value = user([]);
+      withCrowd((async, vm) {
+        expect((vm.hint, vm.hasInterests), (MapHint.crowded, false));
+        me.value = user(['coffee']);
+        expect((vm.hint, vm.hasInterests), (MapHint.crowded, true));
+      });
+    });
+
+    test('stays away when the filter would leave nothing or everything, and below 20 places', () {
+      me.value = user(['music']);
+      withCrowd((async, vm) => expect(vm.hint, isNot(MapHint.crowded)));
+      me.value = user(['coffee', 'bakery']);
+      withCrowd((async, vm) => expect(vm.hint, isNot(MapHint.crowded)));
+      me.value = user(['coffee']);
+      repo.nearbyData = Nearby(shops: repo.nearbyData.shops.take(19).toList());
+      withCrowd((async, vm) => expect(vm.hint, isNot(MapHint.crowded)));
+    });
+
+    test('the question about location comes first', () {
+      location.permission = false;
+      withCrowd((async, vm) => expect(vm.hint, MapHint.allowLocation));
+    });
+  });
+
   group('realtime', () {
     test('a friend who moves is updated in place', () {
       repo.nearbyData = Nearby(friends: [aFriend('a'), aFriend('b')]);
@@ -403,6 +474,14 @@ void main() {
       expect(realtime.hasListener, isFalse);
     });
   });
+}
+
+class _MemoryCrowdHint implements CrowdHintStorage {
+  DateTime? until;
+  @override
+  Future<DateTime?> snoozedUntil() async => until;
+  @override
+  Future<void> snooze(DateTime u) async => until = u;
 }
 
 class _MemoryFilters implements MapFilterStorage {

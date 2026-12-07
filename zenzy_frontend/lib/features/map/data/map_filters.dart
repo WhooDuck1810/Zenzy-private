@@ -85,6 +85,33 @@ abstract interface class MapFilterStorage {
   Future<void> save(MapFilters f);
 }
 
+/// Nơi nhớ thẻ gợi ý "lọc theo sở thích" được tạm ẩn tới khi nào.
+abstract interface class CrowdHintStorage {
+  Future<DateTime?> snoozedUntil();
+  Future<void> snooze(DateTime until);
+}
+
+class PrefsCrowdHintStorage implements CrowdHintStorage {
+  const PrefsCrowdHintStorage();
+  static const _key = 'crowd_hint_until';
+
+  @override
+  Future<DateTime?> snoozedUntil() async {
+    try {
+      return DateTime.tryParse((await SharedPreferences.getInstance()).getString(_key) ?? '');
+    } catch (_) {
+      return null;
+    }
+  }
+
+  @override
+  Future<void> snooze(DateTime until) async {
+    try {
+      await (await SharedPreferences.getInstance()).setString(_key, until.toIso8601String());
+    } catch (_) {}
+  }
+}
+
 /// Lưu bộ lọc trong SharedPreferences của máy.
 class PrefsMapFilterStorage implements MapFilterStorage {
   const PrefsMapFilterStorage();

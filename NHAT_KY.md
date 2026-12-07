@@ -2,6 +2,16 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-08 (đợt 22): gợi ý lọc theo sở thích khi bản đồ đông (1.13.0)
+
+- Bộ lọc "Theo sở thích của tôi" có từ 1.9.0 nhưng nằm trong sheet và tắt sẵn, nên ít người biết. Giờ bản đồ tự gợi ý khi
+  đông, người dùng vẫn là người bật.
+- App tính trước kết quả bằng cùng quy tắc với server (`matchesInterests`): lọc xong không còn gì, hoặc không ẩn được gì,
+  thì không gợi ý. Thẻ xin quyền vị trí vẫn hiện trước.
+- Đã kiểm tra: `flutter analyze` sạch, 398 test app; trên bản web chạy local, 37 chỗ còn 15 sau khi bật lọc, "Để sau" ẩn
+  thẻ. **Chưa** thử trên điện thoại thật.
+- **Điểm yếu còn lại**: chủ đề của quán đoán từ chữ trong tên và mô tả. Trong lần thử trên, 19 quán chỉ còn 1.
+
 ## 2026-12-08 (đợt 21): làm nốt đánh giá giao diện (1.12.0)
 
 - **Icon theo chủ đề**: `topic_icons.dart` chọn icon từ `tags` server đã gắn sẵn, nên server không đổi. Dùng bộ Material có
