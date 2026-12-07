@@ -78,7 +78,7 @@ class _EditProfilePageState extends State<EditProfilePage> {
                     Bx(minH: 40, align: Alignment.center, onTap: vm.removeAvatar, child: const T('Remove photo', 12, Z.coral, w: semiBold)),
                   Field(vm.name, vm.setName, 'Display name', label: tr('Display name'), maxLength: 50),
                   Field(vm.bio, vm.setBio, 'A few words about you', label: tr('Bio'), singleLine: false, minHeight: 90, maxLength: EditProfileViewModel.maxBio),
-                  SizedBox(width: double.infinity, child: T('${vm.bio.length}/${EditProfileViewModel.maxBio}', 11, Z.secondary)),
+                  SizedBox(width: double.infinity, child: T('${vm.bio.length}/${EditProfileViewModel.maxBio}', 12, Z.secondary)),
                   Field(vm.email, (_) {},
                       'Email',
                       label: tr('Email'),

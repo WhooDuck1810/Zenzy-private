@@ -50,7 +50,7 @@ class _BlocksPageState extends State<BlocksPage> {
                         pad: const EdgeInsets.symmetric(horizontal: 20),
                         child: Rw([
                           Avatar(b.user, 40),
-                          Expanded(child: Col([T(b.user.displayName, 14, Z.navy, w: bold), T('@${b.user.username}', 11, Z.secondary)])),
+                          Expanded(child: Col([T(b.user.displayName, 14, Z.navy, w: bold), T('@${b.user.username}', 12, Z.secondary)])),
                           Pill(tr('Unblock'), () => _unblock(b.user.id), filled: false),
                         ], gap: 12, fill: true),
                       ),

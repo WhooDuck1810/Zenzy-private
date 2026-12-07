@@ -11,6 +11,7 @@ import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../../ui/shell.dart';
 import '../../../ui/time.dart';
+import '../../../ui/topic_icons.dart' show shortDiscount;
 import '../data/map_filters.dart';
 import '../viewmodel/map_view_model.dart';
 import 'map_helpers.dart';
@@ -102,15 +103,16 @@ class _HomeMapPageState extends State<HomeMapPage> {
               GeoPin(
                   's${sh.id}',
                   LatLon(sh.latitude, sh.longitude),
-                  PlaceMarker(PlaceThumb.shop(sh, selected == 's${sh.id}' ? 48 : 38), Z.navy, sh.name,
-                      sh.hasActiveDeal ? (sh.activeDeal?.discount ?? tr('Deal')) : null, () => vm.select(ShopSelection(sh)),
+                  PlaceMarker(PlaceThumb.shop(sh, selected == 's${sh.id}' ? 48 : 38), sh.hasActiveDeal ? Z.coral : Z.navy, sh.name,
+                      sh.hasActiveDeal ? shortDiscount(sh.activeDeal?.discount ?? tr('Deal')) : null, () => vm.select(ShopSelection(sh)),
                       selected: selected == 's${sh.id}'),
                   color: Z.navy,
                   clusters: selected != 's${sh.id}'),
             for (final e in vm.visibleEvents)
               GeoPin('e${e.id}', eventAt(e),
                   PlaceMarker(PlaceThumb.event(e, selected == 'e${e.id}' ? 48 : 38), e.isLive ? Z.coralBright : Z.purple, e.title,
-                      e.isLive ? 'LIVE' : null, () => vm.select(EventSelection(e)),
+                      e.isLive ? 'LIVE · ${e.participantsCount}' : null, () => vm.select(EventSelection(e)),
+                      live: e.isLive,
                       selected: selected == 'e${e.id}'),
                   color: Z.purple,
                   clusters: !e.isLive && selected != 'e${e.id}'),
@@ -160,16 +162,18 @@ class _HomeMapPageState extends State<HomeMapPage> {
                       IconBtn('s03/sliders_horizontal', 'Map filters', () => showMapFilters(vm), badge: vm.privacy.ghostMode || !vm.filters.isDefault),
                     ], gap: 8, fill: true),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 16, top: 12),
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+                    clipBehavior: Clip.none,
                     child: Rw([
-                      MapChip('s03/users', tr('Friends'), vm.showFriends, vm.toggleFriends),
-                      MapChip('s03/calendar_check', tr('Events'), vm.showEvents, vm.toggleEvents),
-                      MapChip('s03/store', tr('Shops'), vm.showShops, vm.toggleShops),
+                      MapChip('s03/users', _counted('Friends', vm.visibleFriends.length), vm.showFriends, vm.toggleFriends),
+                      MapChip('s03/calendar_check', _counted('Events', vm.visibleEvents.length), vm.showEvents, vm.toggleEvents),
+                      MapChip('s03/store', _counted('Shops', vm.visibleShops.length), vm.showShops, vm.toggleShops),
                     ], gap: 8),
                   ),
                   Padding(
-                    padding: const EdgeInsets.only(left: 16, top: 10),
+                    padding: const EdgeInsets.only(left: 16, top: 6),
                     child: Wrap(spacing: 8, runSpacing: 6, children: [
                       const GhostIndicator(),
                       if (vm.filters.personalized)
@@ -208,6 +212,9 @@ class _HomeMapPageState extends State<HomeMapPage> {
           );
         },
       );
+
+  /// "Sự kiện · 12"; đang tắt hoặc không có gì thì chỉ có tên.
+  static String _counted(String label, int n) => n == 0 ? tr(label) : '${tr(label)} · $n';
 
   Widget? _bottomCard() {
     final sel = vm.selected;
@@ -255,7 +262,7 @@ class _LiveEventBanner extends StatelessWidget {
         Expanded(
           child: Col([
             T(e.title, 13, Z.navy, w: bold, maxLines: 1),
-            T('${Time.distance(vm.distanceTo(e.latitude, e.longitude))} ${tr('away')} · ${tr('Happening right now')}', 11, Z.secondary,
+            T('${Time.distance(vm.distanceTo(e.latitude, e.longitude))} ${tr('away')} · ${tr('Happening right now')}', 12, Z.secondary,
                 maxLines: 1),
           ], gap: 2),
         ),
@@ -283,7 +290,7 @@ class _SelectionCard extends StatelessWidget {
           Expanded(
             child: Col([
               T(cur.user.displayName, 14, Z.navy, w: bold, maxLines: 1),
-              T('${Time.distance(vm.distanceTo(cur.latitude, cur.longitude))} · ${tr('updated')} ${Time.ago(cur.updatedAt)}', 11, Z.secondary,
+              T('${Time.distance(vm.distanceTo(cur.latitude, cur.longitude))} · ${tr('updated')} ${Time.ago(cur.updatedAt)}', 12, Z.secondary,
                   maxLines: 1),
             ], gap: 2),
           ),
@@ -295,7 +302,7 @@ class _SelectionCard extends StatelessWidget {
           Expanded(
             child: Col([
               T(e.title, 14, Z.navy, w: bold, maxLines: 1),
-              T(e.isLive ? '${tr('Live now')} · ${e.placeName}' : Time.range(e.startTime, e.endTime), 11, Z.secondary, maxLines: 1),
+              T(e.isLive ? '${tr('Live now')} · ${e.placeName}' : Time.range(e.startTime, e.endTime), 12, Z.secondary, maxLines: 1),
             ], gap: 2),
           ),
           Pill(tr('View'), () => Nav.go(EventDetailRoute(e.id))),
@@ -307,7 +314,7 @@ class _SelectionCard extends StatelessWidget {
           Expanded(
             child: Col([
               T(s.name, 14, Z.navy, w: bold, maxLines: 1),
-              T(deal != null ? '⚡ ${deal.title} · ${deal.discount}' : [?ratingLabel(s), s.address].join(' · '), 11, deal != null ? Z.coral : Z.secondary,
+              T(deal != null ? '⚡ ${deal.title} · ${deal.discount}' : [?ratingLabel(s), s.address].join(' · '), 12, deal != null ? Z.coral : Z.secondary,
                   maxLines: 1),
             ], gap: 2),
           ),

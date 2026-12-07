@@ -136,6 +136,14 @@ class SearchViewModel extends ChangeNotifier {
     _schedule();
   }
 
+  /// Gợi ý tìm nhanh: điền [q] vào ô tìm rồi tìm ngay.
+  Future<void> quickSearch(String q) {
+    _timer?.cancel();
+    query = q;
+    _notify();
+    return search();
+  }
+
   void setFilter(SearchFilter f) {
     filter = f;
     _notify();

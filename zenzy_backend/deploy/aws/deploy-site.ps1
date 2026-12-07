@@ -33,6 +33,7 @@ param(
   [switch]$BuildOnly
 )
 $ErrorActionPreference = 'Stop'
+$env:AWS_PAGER = ''
 $repo = Resolve-Path (Join-Path $PSScriptRoot '..\..\..')
 $front = Join-Path $repo 'zenzy_frontend'
 $siteSrc = Join-Path $PSScriptRoot '..\site'

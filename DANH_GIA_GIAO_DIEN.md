@@ -5,7 +5,7 @@ Góc nhìn: designer sản phẩm, xét **dễ dùng**, **đẹp mắt**, **rõ 
 bản đồ, thẻ ghim, chi tiết cửa hàng, tìm kiếm + bộ lọc, menu Tạo, tạo sự kiện, tạo cửa hàng, Feed, Tin nhắn,
 Hồ sơ, Sự kiện của tôi, chi tiết sự kiện.
 
-## Đã làm tới bản 1.11.0 (07/12/2026)
+## Đã làm tới bản 1.12.0 (08/12/2026)
 
 - ✅ Ảnh sự kiện; ghim hiện ảnh cửa hàng / sự kiện; nền màu theo loại khi chưa có ảnh.
 - ✅ Bản đồ màu riêng (`zenzy_frontend/assets/map/zenzy_style.json`), gom cụm ghim (1.10.0).
@@ -14,8 +14,14 @@ Hồ sơ, Sự kiện của tôi, chi tiết sự kiện.
 - ✅ Tương phản: coral cho nút và chữ là `#D32F45`, tím `#6A53CF`, viền ô nhập `#8E91A9`; có test tự động
   (`test/ui/contrast_test.dart`). `#FF5C5C` chỉ còn để trang trí.
 - Đính chính: ba chip trên bản đồ **có** phân biệt bật (coral) và tắt (trắng); nhận xét "luôn tô đặc" bên dưới là sai.
-- Chưa làm: icon theo từng môn / từng món, chữ 11 px, giọng văn, biểu tượng riêng cho logo, mặc định tiếng Việt, chạm
-  hàng kết quả tìm kiếm để mở chi tiết.
+- ✅ 1.12.0: icon theo từng môn / chủ đề / món (`lib/ui/topic_icons.dart`), chữ tối thiểu 12 px (nhãn ghim và thanh dưới
+  11 px), giọng văn, logo ghim chữ Z, mặc định tiếng Việt, tên đường tiếng Việt, nhãn ưu đãi "-25%".
+- ✅ 1.12.0: tìm kiếm một hàng chip + sheet khoảng cách + tìm nhanh, chạm hàng mở chi tiết; sheet Tạo đóng đúng; "Huỷ sự
+  kiện" vào menu ⋯; chip bản đồ có số lượng; ghim live có vòng sáng và số người; quán có ưu đãi viền đỏ; tim nảy nhẹ; hồ
+  sơ có thẻ vị trí / sự kiện sắp tới; màu avatar cố định theo id; còn hai kiểu chọn (segmented và chip).
+- Làm khác đề xuất: bản đồ thu nhỏ chỉ ở trang bài viết, trang và form sự kiện, không ở từng thẻ trong bảng tin (mỗi cái
+  là một bản đồ thật, quá nặng cho danh sách). Viền ghim bạn bè theo trạng thái: chưa làm. Chọn "Đang diễn ra / Hẹn
+  trước" vẫn là segmented, không đổi thành công tắc.
 
 ## Ấn tượng chung
 

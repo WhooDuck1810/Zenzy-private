@@ -7,6 +7,8 @@ import '../../../ui/design/bottom_nav.dart';
 import '../../../ui/design/design.dart';
 import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
+import '../../../ui/time.dart';
+import '../../map/view/widgets/place_visuals.dart';
 import '../../../ui/shell.dart';
 import '../../../ui/state.dart';
 import '../../interests/interests.dart';
@@ -33,7 +35,7 @@ class _Stat extends StatelessWidget {
   final VoidCallback? onTap;
   @override
   Widget build(BuildContext context) => Expanded(
-        child: Bx(onTap: onTap, child: Col([T('$value', 16, Z.navy, w: extraBold), T(label, 11, Z.purple)], gap: 4, cross: CrossAxisAlignment.center, fill: true)),
+        child: Bx(onTap: onTap, child: Col([T('$value', 16, Z.navy, w: extraBold), T(label, 12, Z.purple)], gap: 4, cross: CrossAxisAlignment.center, fill: true)),
       );
 }
 
@@ -105,7 +107,7 @@ class _PostGrid extends StatelessWidget {
                     onTap: () => Nav.go(PostDetailRoute(p.id)),
                     child: p.photoUrls.isNotEmpty
                         ? NetImage(p.photoUrls.first)
-                        : Padding(padding: const EdgeInsets.all(10), child: T(p.text, 11, Z.navy, maxLines: 6, lh: 1.35)),
+                        : Padding(padding: const EdgeInsets.all(10), child: T(p.text, 12, Z.navy, maxLines: 6, lh: 1.35)),
                   ),
                 ),
               ),
@@ -116,6 +118,71 @@ class _PostGrid extends StatelessWidget {
   }
 }
 
+/// Những gì đang "sống" của mình: ai đang thấy vị trí, và sự kiện sắp tới.
+class _LiveCard extends StatelessWidget {
+  const _LiveCard(this.next);
+  final Event? next;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+        valueListenable: app.privacy,
+        builder: (context, p, _) {
+          final sharing = p.sharingEnabled && !p.ghostMode;
+          final e = next;
+          return Bx(
+            w: double.infinity,
+            r: 16,
+            bg: Z.lavender,
+            pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+            child: Col([
+              Bx(
+                minH: 52,
+                onTap: () => Nav.go(const PrivacyRoute()),
+                child: Rw([
+                  Bx(
+                    w: 36,
+                    h: 36,
+                    circle: true,
+                    bg: sharing ? mint : Z.white,
+                    align: Alignment.center,
+                    child: Svg(p.ghostMode ? 's05/ghost' : 's09/map_pin', w: 18, h: 18, tint: sharing ? green : Z.purple),
+                  ),
+                  Expanded(
+                    child: Col([
+                      T(p.ghostMode ? 'Ghost mode on' : (sharing ? 'Sharing your location' : "You're not sharing your location"), 13, Z.navy, w: bold),
+                      T(
+                          !sharing
+                              ? tr(p.ghostMode ? 'Nobody sees your location' : 'Choose who can see you and for how long.')
+                              : [
+                                  tr(p.audience == 'CLOSE_FRIENDS' ? 'Close Friends' : 'Friends'),
+                                  p.shareUntil == null ? tr('Until you turn it off') : '${tr('Until')} ${Time.clock(p.shareUntil)}',
+                                ].join(' · '),
+                          12,
+                          Z.secondary),
+                    ], gap: 2),
+                  ),
+                ], gap: 10, fill: true),
+              ),
+              if (e != null)
+                Bx(
+                  minH: 52,
+                  onTap: () => Nav.go(EventDetailRoute(e.id)),
+                  child: Rw([
+                    PlaceThumb.event(e, 36),
+                    Expanded(
+                      child: Col([
+                        T(e.title, 13, Z.navy, w: bold, maxLines: 1),
+                        T(e.isLive ? tr('Happening right now') : Time.range(e.startTime, e.endTime), 12, Z.secondary, maxLines: 1),
+                      ], gap: 2),
+                    ),
+                  ], gap: 10, fill: true),
+                ),
+            ], fill: true),
+          );
+        },
+      );
+}
+
 /// Hồ sơ của chính mình. Chỉ vẽ giao diện; trạng thái nằm ở [ProfileViewModel].
 class _SelfProfile extends StatefulWidget {
   const _SelfProfile();
@@ -124,7 +191,7 @@ class _SelfProfile extends StatefulWidget {
 }
 
 class _SelfProfileState extends State<_SelfProfile> {
-  late final vm = ProfileViewModel(app, app.posts);
+  late final vm = ProfileViewModel(app, app.posts, events: app.events);
 
   @override
   void dispose() {
@@ -163,12 +230,13 @@ class _SelfProfileState extends State<_SelfProfile> {
                                 _Stat(m.postsCount, tr('Posts')),
                               ], fill: true),
                             ),
+                            _LiveCard(vm.nextEvent),
                             _Interests(m.interests),
                             SecondaryButton(tr('Edit Profile'), () => Nav.go(const EditProfileRoute()), icon: 's11/pencil'),
                             Rw([
                               Expanded(child: SecondaryButton(tr('Friends'), () => Nav.go(const FriendsRoute(0)), icon: 's03/users')),
-                              Expanded(child: SecondaryButton(tr('My events'), () => Nav.go(const MyEventsRoute()), icon: 's03/calendar_check')),
-                              Expanded(child: SecondaryButton(tr('My shop'), () => Nav.go(const MyShopsRoute()), icon: 'shop/store')),
+                              Expanded(child: SecondaryButton(tr('Events'), () => Nav.go(const MyEventsRoute()), icon: 's03/calendar_check')),
+                              Expanded(child: SecondaryButton(tr('Shop'), () => Nav.go(const MyShopsRoute()), icon: 'shop/store')),
                             ], gap: 8, fill: true),
                           ], gap: 12, fill: true),
                         ),

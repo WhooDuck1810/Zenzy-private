@@ -1,5 +1,8 @@
 import 'package:flutter/foundation.dart';
 
+/// Số phiên bản hiện trong Cài đặt; test giữ nó khớp với `pubspec.yaml`.
+const appVersion = '1.12.0';
+
 /// Cấu hình phía client, đổi khi build bằng `--dart-define`:
 ///
 /// ```bash

@@ -2,6 +2,19 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-08 (đợt 21): làm nốt đánh giá giao diện (1.12.0)
+
+- **Icon theo chủ đề**: `topic_icons.dart` chọn icon từ `tags` server đã gắn sẵn, nên server không đổi. Dùng bộ Material có
+  trong Flutter (bản build chỉ giữ icon được dùng, khoảng 15 KB); cầu lông, bóng bàn, trà sữa tự vẽ.
+- **Lỗi sheet**: `closeSheet` dùng `maybePop`, đóng trễ một nhịp; mở màn mới ngay sau đó thì sheet không đóng nữa. Đổi sang
+  `pop` ngay, có widget test. Lỗi này có ở mọi sheet mở sang màn khác, không chỉ sheet Tạo.
+- **Mặc định tiếng Việt**: ai đã tự chọn ngôn ngữ trong Cài đặt thì giữ nguyên. Test chạy ở tiếng Anh
+  (`test/flutter_test_config.dart`).
+- **Logo**: ảnh nguồn vẽ bằng `tool/gen_icon.py`, rồi `dart run flutter_launcher_icons`.
+- `deploy-site.ps1` tắt pager của AWS CLI để không dừng ở `-- More --`.
+- Đã kiểm tra: `flutter analyze` sạch, 393 test app; xem trên bản web chạy local (bản đồ, tìm kiếm, sự kiện, form, bài viết,
+  cửa hàng, hồ sơ, màn chào). **Chưa** thử trên điện thoại thật (icon mới, bản đồ thu nhỏ trong trang cuộn).
+
 ## 2026-12-07 (đợt 20): ảnh trên ghim, ảnh sự kiện, bản đồ màu riêng, sửa theo đánh giá giao diện (1.11.0)
 
 - Server: sự kiện có `cover_url` và `thumb_url`, cửa hàng có thêm `thumb_url`; link ảnh phải là ảnh tải lên server mình.

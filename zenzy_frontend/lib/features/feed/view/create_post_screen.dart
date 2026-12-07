@@ -62,7 +62,7 @@ class _PostEditorPageState extends State<PostEditorPage> {
                   if (error != null) T(error, 13, Z.coral, w: semiBold),
                   Field(vm.text, vm.setText, "What's happening around you?",
                       singleLine: false, minHeight: 140, maxLength: CreatePostViewModel.maxLength),
-                  T('${vm.text.length}/${CreatePostViewModel.maxLength}', 11, vm.atLimit ? Z.coral : Z.secondary),
+                  T('${vm.text.length}/${CreatePostViewModel.maxLength}', 12, vm.atLimit ? Z.coral : Z.secondary),
                   if (!vm.editing) ...[
                     Wrap(spacing: 8, runSpacing: 8, children: [
                       for (final (i, url) in vm.photos.indexed)
@@ -97,7 +97,7 @@ class _PostEditorPageState extends State<PostEditorPage> {
                           onTap: _addPhoto,
                           child: Col([
                             Svg(vm.uploading ? 's04/loader_circle' : 'cshop/camera'),
-                            T(vm.uploading ? '…' : '${vm.photos.length}/${CreatePostViewModel.maxPhotos}', 10, Z.secondary),
+                            T(vm.uploading ? '…' : '${vm.photos.length}/${CreatePostViewModel.maxPhotos}', 12, Z.secondary),
                           ], gap: 4, cross: CrossAxisAlignment.center),
                         ),
                     ]),

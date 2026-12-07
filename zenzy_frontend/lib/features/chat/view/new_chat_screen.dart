@@ -77,7 +77,7 @@ class _NewChatPageState extends State<NewChatPage> {
                           onTap: () => _tapFriend(f),
                           child: Rw([
                             Avatar(f.user, 42),
-                            Expanded(child: Col([T(f.user.displayName, 14, Z.navy, w: bold), T('@${f.user.username}', 11, Z.secondary)])),
+                            Expanded(child: Col([T(f.user.displayName, 14, Z.navy, w: bold), T('@${f.user.username}', 12, Z.secondary)])),
                             if (vm.group)
                               Bx(
                                 w: 24,

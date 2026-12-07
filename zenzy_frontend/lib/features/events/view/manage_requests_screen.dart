@@ -85,7 +85,7 @@ class _ParticipantsPageState extends State<ParticipantsPage> {
                     tab == ParticipantTab.history
                         ? tr(p.status[0] + p.status.substring(1).toLowerCase())
                         : '@${p.user.username} · ${Time.ago(p.requestedAt)}',
-                    11,
+                    12,
                     Z.secondary),
               ]),
             ),

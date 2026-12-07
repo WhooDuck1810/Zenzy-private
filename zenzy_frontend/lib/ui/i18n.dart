@@ -4,12 +4,13 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'strings_vi.dart';
 
 /// Giao diện tiếng Anh và tiếng Việt (NFR-19). Mọi chữ vẽ qua `T()` và mọi placeholder đều qua [tr],
-/// nên chuỗi tiếng Anh là khoá. Mặc định theo ngôn ngữ thiết bị, đổi được trong Cài đặt.
+/// nên chuỗi tiếng Anh là khoá. Mặc định tiếng Việt, kể cả khi máy để tiếng Anh (người dùng ở Việt Nam); đổi được ở
+/// màn chào và trong Cài đặt.
 class I18n extends ChangeNotifier {
   I18n._();
   static final instance = I18n._();
 
-  bool vietnamese = WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'vi';
+  bool vietnamese = true;
 
   Future<void> load() async {
     try {

@@ -582,6 +582,7 @@ class SearchHit {
     required this.longitude,
     this.coverUrl,
     this.thumbUrl,
+    this.tags = const [],
   });
 
   /// SHOP, hoặc loại sự kiện (EVENT | SPORTS | STUDY | OTHER).
@@ -596,6 +597,9 @@ class SearchHit {
   final double longitude;
   final String? coverUrl;
   final String? thumbUrl;
+
+  /// Chủ đề (mã sở thích), để chọn biểu tượng.
+  final List<String> tags;
   factory SearchHit.fromJson(Json j) => SearchHit(
         type: str(j['type']),
         distanceM: dblOrNull(j['distance_m']),
@@ -608,6 +612,7 @@ class SearchHit {
         longitude: dbl(j['longitude']),
         coverUrl: strOrNull(j['cover_url']),
         thumbUrl: strOrNull(j['thumb_url']),
+        tags: strList(j['tags']),
       );
 }
 

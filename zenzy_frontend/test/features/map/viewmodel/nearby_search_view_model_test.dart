@@ -282,6 +282,18 @@ void main() {
       });
     });
 
+    test('a quick search fills the box and searches at once', () {
+      repo.hits = const [_hit];
+      withVm((async, vm) {
+        vm.quickSearch('cà phê');
+        expect(vm.query, 'cà phê');
+        expect(vm.idle, isFalse);
+        async.flushMicrotasks();
+        expect(repo.calls.last, 'search:cà phê:null');
+        expect(vm.results, [_hit]);
+      });
+    });
+
     test('results that arrive after the user typed more are dropped', () {
       repo.hits = const [_hit];
       withVm((async, vm) {

@@ -25,7 +25,7 @@ class ZenzyBottomNav extends StatelessWidget {
           h: 56,
           align: Alignment.center,
           onTap: () => onTab(tab),
-          child: Col([Svg(icon, tint: color), T(label, 10, color, w: semiBold)], gap: 4, cross: CrossAxisAlignment.center),
+          child: Col([Svg(icon, tint: color), T(label, 11, color, w: semiBold)], gap: 4, cross: CrossAxisAlignment.center),
         ),
       );
     }
@@ -77,7 +77,8 @@ class MapChip extends StatelessWidget {
         circle: true,
         bg: selected ? Z.coral : Z.white,
         shadow: selected ? zShadow(alpha(Z.coral, 0.15), 4, 4) : zShadow(const Color(0x12000000), 6, 4),
-        pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+        minH: 40,
+        pad: const EdgeInsets.symmetric(horizontal: 13, vertical: 8),
         onTap: onTap,
         child: Rw([Svg(icon, tint: selected ? Z.white : Z.navy), T(label, 13, selected ? Z.white : Z.navy, w: semiBold)], gap: 6),
       );

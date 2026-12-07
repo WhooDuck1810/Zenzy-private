@@ -10,7 +10,7 @@ class InterestGroup {
 }
 
 const interestGroups = <InterestGroup>[
-  InterestGroup('Sports', 'flow/basketball', {
+  InterestGroup('Sports', 't/sports', {
     'football': 'Football',
     'badminton': 'Badminton',
     'basketball': 'Basketball',
@@ -21,7 +21,7 @@ const interestGroups = <InterestGroup>[
     'tennis': 'Tennis & pickleball',
     'table_tennis': 'Table tennis',
   }),
-  InterestGroup('Study', 's10/calendar', {
+  InterestGroup('Study', 't/study', {
     'programming': 'Programming',
     'english': 'English',
     'languages': 'Other languages',

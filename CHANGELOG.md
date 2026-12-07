@@ -7,8 +7,18 @@
 - **PATCH** (`1.5.0` → `1.5.1`): sửa lỗi, chỉnh nhỏ, cập nhật tài liệu hoặc nhật ký.
 
 Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đầu bằng số bản đó. Số bản của app nằm ở
-`zenzy_frontend/pubspec.yaml` (`1.11.0+11100`: số sau dấu `+` là mã bản Android, tính bằng
+`zenzy_frontend/pubspec.yaml` (`1.12.0+11200`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
+
+## 1.12.0 (2026-12-08)
+Làm nốt các điểm trong `DANH_GIA_GIAO_DIEN.md`. **Biểu tượng theo chủ đề**: sự kiện theo môn (chạy bộ, cầu lông, tiếng
+Anh...), cửa hàng theo món, món trong thực đơn theo tên (không đoán được thì chữ cái đầu). **Logo mới**: ghim bản đồ có
+chữ Z, ở màn chào, đăng nhập, icon app, web và thanh thông báo. **Mặc định tiếng Việt** kể cả khi máy để tiếng Anh (đổi ở
+màn chào hoặc Cài đặt), giọng văn gần gũi hơn, tên đường theo tiếng Việt, chữ nhỏ nhất 12 px (nhãn ghim và thanh dưới
+11 px). **Bản đồ**: sự kiện đang diễn ra có vòng sáng và số người, quán có ưu đãi viền đỏ với nhãn "-25%", chip ghi số
+lượng. **Tìm kiếm**: một hàng chip lọc, khoảng cách mở sheet, gợi ý tìm nhanh; chạm hàng mở chi tiết, nút ghim mở bản đồ.
+Bản đồ thu nhỏ ở trang sự kiện, form sự kiện và trang bài viết. Hồ sơ hiện ai đang thấy vị trí và sự kiện sắp tới. "Huỷ sự
+kiện" chuyển vào menu ⋯. Sửa lỗi bảng chọn vẫn mở khi quay lại từ màn vừa mở. Chỉ thay đổi app, server giữ 1.11.0.
 
 ## 1.11.0 (2026-12-07)
 **Ảnh trên ghim bản đồ**: ghim cửa hàng (ô vuông bo góc) và ghim sự kiện (hình tròn) hiện ảnh của chính nó; chưa có ảnh

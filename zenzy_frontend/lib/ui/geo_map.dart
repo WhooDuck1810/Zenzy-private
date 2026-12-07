@@ -79,6 +79,7 @@ class GeoMap extends StatefulWidget {
     this.onIdle,
     this.clusterBuilder,
     this.clusterRadius = 52,
+    this.interactive = true,
   });
   final List<GeoPin> pins;
   final LatLon start;
@@ -91,6 +92,9 @@ class GeoMap extends StatefulWidget {
   final ValueChanged<LatLon>? onIdle;
   final GeoClusterBuilder? clusterBuilder;
   final double clusterRadius;
+
+  /// false: bản đồ đứng yên, không kéo hay phóng được (bản đồ thu nhỏ).
+  final bool interactive;
 
   @override
   State<GeoMap> createState() => _GeoMapState();
@@ -189,7 +193,10 @@ class _GeoMapState extends State<GeoMap> {
                 },
                 rotateGesturesEnabled: false,
                 // Nghiêng 3D bằng hai ngón: ghim được chiếu theo phối cảnh (xem [projectOnTiltedMap]).
-                tiltGesturesEnabled: true,
+                tiltGesturesEnabled: widget.interactive,
+                scrollGesturesEnabled: widget.interactive,
+                zoomGesturesEnabled: widget.interactive,
+                doubleClickZoomEnabled: widget.interactive,
                 compassEnabled: false,
                 logoEnabled: false,
                 myLocationEnabled: widget.showMyLocation,

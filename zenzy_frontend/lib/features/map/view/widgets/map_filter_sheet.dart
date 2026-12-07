@@ -6,6 +6,7 @@ import '../../../../ui/components.dart';
 import '../../../../ui/design/design.dart';
 import '../../../../ui/i18n.dart';
 import '../../../../ui/nav.dart';
+import '../../../../ui/topic_icons.dart';
 import '../../data/map_filters.dart';
 import '../../viewmodel/map_view_model.dart';
 
@@ -48,7 +49,7 @@ class _MapFilterSheet extends StatelessWidget {
           Expanded(
             child: Col([
               T('Ghost Mode', 14, ghost ? Z.white : Z.navy, w: bold),
-              T(ghost ? 'Nobody sees your location' : 'Hide your location from everyone', 11, ghost ? Z.white : Z.secondary),
+              T(ghost ? 'Nobody sees your location' : 'Hide your location from everyone', 12, ghost ? Z.white : Z.secondary),
             ], gap: 2),
           ),
           Toggle(ghost, 'Ghost Mode', _ghost, enabled: !vm.savingGhost),
@@ -71,7 +72,7 @@ class _MapFilterSheet extends StatelessWidget {
       if (f.events) ...[
         const T('Event types', 13, Z.secondary, w: bold),
         Wrap(spacing: 8, runSpacing: 8, children: [
-          for (final t in mapEventTypes) SelectChip(_typeLabels[t]!, f.eventTypes.contains(t), () => vm.toggleEventType(t)),
+          for (final t in mapEventTypes) SelectChip(_typeLabels[t]!, f.eventTypes.contains(t), () => vm.toggleEventType(t), icon: eventTypeIcon(t)),
         ]),
       ],
       if (f.shops) Wrap(children: [SelectChip('Shops with a deal only', f.dealsOnly, vm.toggleDealsOnly, icon: 's08/zap')]),
@@ -85,7 +86,7 @@ class _MapFilterSheet extends StatelessWidget {
                     ? tr('Choose your interests first.')
                     : '${tr('Only events and shops that match your interests. Events of friends always show.')}'
                         '${vm.hiddenByInterests > 0 ? ' · ${vm.hiddenByInterests} ${tr('hidden')}' : ''}',
-                11,
+                12,
                 Z.secondary,
                 lh: 1.35,
               ),
@@ -105,7 +106,7 @@ class _MapFilterSheet extends StatelessWidget {
               closeSheet(context);
               Nav.go(const InterestsRoute());
             },
-            child: T('${tr('My interests')}: ${interests.length} · ${tr('Edit')}', 11, Z.purple, w: semiBold),
+            child: T('${tr('My interests')}: ${interests.length} · ${tr('Edit')}', 12, Z.purple, w: semiBold),
           ),
       ], pad: 14, gap: 6),
       Rw([

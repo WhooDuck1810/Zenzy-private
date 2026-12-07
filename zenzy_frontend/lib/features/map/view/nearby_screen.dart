@@ -80,7 +80,7 @@ class _NearbyPageState extends State<NearbyPage> {
                   Expanded(
                     child: Col([
                       T(f.user.displayName, 14, Z.navy, w: bold),
-                      T('${tr('Last updated')} ${Time.ago(f.updatedAt)}', 11, Z.secondary),
+                      T('${tr('Last updated')} ${Time.ago(f.updatedAt)}', 12, Z.secondary),
                     ], gap: 3),
                   ),
                   T(Time.distance(vm.distanceTo(f)), 12, Z.purple, w: semiBold),

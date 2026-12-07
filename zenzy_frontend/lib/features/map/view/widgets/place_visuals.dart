@@ -3,6 +3,7 @@ import 'package:flutter/widgets.dart';
 import '../../../../data/models.dart';
 import '../../../../ui/components.dart';
 import '../../../../ui/design/design.dart';
+import '../../../../ui/topic_icons.dart';
 import '../map_helpers.dart';
 
 // Hình của cửa hàng và sự kiện, dùng chung cho ghim bản đồ, danh sách và trang chi tiết: có ảnh thì hiện ảnh,
@@ -27,7 +28,7 @@ class PlaceThumb extends StatelessWidget {
   const PlaceThumb({super.key, required this.icon, required this.size, required this.photo, required this.round, this.bg, this.gradient});
 
   PlaceThumb.shop(Shop s, this.size, {super.key})
-      : icon = 'shop/store',
+      : icon = shopTopicIcon(s.tags),
         photo = smallPhoto(s.thumbUrl, s.coverUrl),
         round = false,
         bg = Z.navy,
@@ -87,6 +88,31 @@ class PlaceHero extends StatelessWidget {
           if (photo != null) netPicture(photo!),
         ]),
       );
+}
+
+/// Hình của một món: ảnh, hoặc biểu tượng theo tên món, hoặc chữ cái đầu. Màu nền luôn như nhau với cùng tên món.
+class MenuThumb extends StatelessWidget {
+  const MenuThumb(this.item, {super.key, this.size = 56});
+  final MenuItem item;
+  final double size;
+
+  static const _colors = [(Z.lavender, Z.purple), (mint, green), (peach, orange), (blush, Z.coralDeep), (sky, Color(0xFF2F5FC0))];
+
+  @override
+  Widget build(BuildContext context) {
+    if (item.photoUrl != null) return NetImage(item.photoUrl, w: size, h: size, r: 14);
+    final (bg, fg) = _colors[stableIndex(item.name, _colors.length)];
+    final icon = menuItemIcon(item.name);
+    final name = item.name.trim();
+    return Bx(
+      w: size,
+      h: size,
+      r: 14,
+      bg: bg,
+      align: Alignment.center,
+      child: icon != null ? Svg(icon, w: size * 0.46, h: size * 0.46, tint: fg) : T(name.isEmpty ? '?' : name.characters.first.toUpperCase(), size * 0.4, fg, w: bold),
+    );
+  }
 }
 
 const shopGradient = LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFF3B3E73), Z.navy]);

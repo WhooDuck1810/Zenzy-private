@@ -82,7 +82,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                               Expanded(
                                 child: Col([
                                   T(n.message, 13, Z.navy, w: n.readAt == null ? semiBold : medium, lh: 1.35),
-                                  T(Time.ago(n.createdAt), 11, Z.secondary),
+                                  T(Time.ago(n.createdAt), 12, Z.secondary),
                                 ], gap: 3),
                               ),
                               if (n.readAt == null) const Svg('s12/coral_dot'),

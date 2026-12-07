@@ -4,6 +4,7 @@ import '../../../core/state/load_state.dart';
 import '../../../data/api.dart' show online;
 import '../../../data/models.dart';
 import '../../chat/data/chat_repository.dart';
+import '../../events/data/event_repository.dart';
 import '../../feed/data/post_repository.dart';
 import '../../friends/data/friend_repository.dart';
 import '../data/account_session.dart';
@@ -13,9 +14,29 @@ enum ProfileTab { posts, saved }
 
 /// Hồ sơ của chính mình (UC-02): thông tin tài khoản và lưới bài đã đăng / đã lưu.
 class ProfileViewModel extends ChangeNotifier {
-  ProfileViewModel(this._session, this._posts) {
+  ProfileViewModel(this._session, this._posts, {EventRepository? events}) {
     _session.me.addListener(_notify);
     load();
+    if (events != null) _loadNextEvent(events);
+  }
+
+  /// Sự kiện gần nhất mình tổ chức hoặc tham gia mà chưa kết thúc; null nếu không có hoặc chưa tải xong.
+  Event? nextEvent;
+
+  Future<void> _loadNextEvent(EventRepository events) async {
+    try {
+      nextEvent = soonestEvent((await events.mine()).value, DateTime.now());
+      _notify();
+    } catch (_) {}
+  }
+
+  static Event? soonestEvent(MyEvents mine, DateTime now) {
+    final open = [
+      ...mine.hosted,
+      ...mine.joined.where((e) => e.myStatus != 'PENDING'),
+    ].where((e) => (e.status == 'OPEN' || e.status == 'FULL') && (DateTime.tryParse(e.endTime)?.isAfter(now) ?? false)).toList()
+      ..sort((a, b) => DateTime.parse(a.startTime).compareTo(DateTime.parse(b.startTime)));
+    return open.firstOrNull;
   }
 
   final AccountSession _session;

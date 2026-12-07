@@ -71,7 +71,7 @@ class _PostDetailPageState extends State<PostDetailPage> {
                                   bg: Z.white,
                                   pad: const EdgeInsets.all(10),
                                   child: Col([
-                                    Rw([T(c.author?.displayName ?? '', 12, Z.navy, w: bold), T(Time.ago(c.createdAt), 11, Z.secondary)], gap: 6),
+                                    Rw([T(c.author?.displayName ?? '', 12, Z.navy, w: bold), T(Time.ago(c.createdAt), 12, Z.secondary)], gap: 6),
                                     T(c.text, 13, Z.navy, lh: 1.4),
                                   ], gap: 3, fill: true),
                                 ),
