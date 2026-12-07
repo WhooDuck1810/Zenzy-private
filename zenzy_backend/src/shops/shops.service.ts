@@ -17,6 +17,7 @@ export interface ShopInput {
   menu: Array<{ name: string; price: number; photo_url?: string | null }>;
   hours?: string;
   cover_url?: string | null;
+  thumb_url?: string | null;
 }
 
 export function dealView(d: DealDoc, now = new Date()) {
@@ -46,6 +47,7 @@ export function shopSummary(s: ShopDoc, activeDeal: DealDoc | null) {
     longitude: s.loc.coordinates[0],
     hours: s.hours ?? '',
     cover_url: s.cover_url ?? null,
+    thumb_url: s.thumb_url ?? null,
     has_active_deal: !!activeDeal, // the map's deal badge (UC-13)
     active_deal: activeDeal ? dealView(activeDeal) : null,
     // Stars of the visible reviews: average null when there is none yet.
@@ -155,6 +157,7 @@ export class ShopsService {
       menu: menuOf(input.menu),
       hours: input.hours ?? '',
       cover_url: input.cover_url ?? null,
+      thumb_url: input.cover_url ? (input.thumb_url ?? null) : null,
       created_at: now,
       updated_at: now,
     };
@@ -174,7 +177,11 @@ export class ShopsService {
     if (patch.address !== undefined) set.address = patch.address;
     if (patch.menu !== undefined) set.menu = menuOf(patch.menu);
     if (patch.hours !== undefined) set.hours = patch.hours;
-    if (patch.cover_url !== undefined) set.cover_url = patch.cover_url;
+    // The thumbnail always belongs to the current cover: a new cover without one clears the old thumbnail.
+    if (patch.cover_url !== undefined) {
+      set.cover_url = patch.cover_url;
+      set.thumb_url = patch.cover_url ? (patch.thumb_url ?? null) : null;
+    }
     if (patch.latitude !== undefined || patch.longitude !== undefined) {
       set.loc = point(patch.latitude ?? shop.loc.coordinates[1], patch.longitude ?? shop.loc.coordinates[0]);
     }

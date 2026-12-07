@@ -7,8 +7,18 @@
 - **PATCH** (`1.5.0` → `1.5.1`): sửa lỗi, chỉnh nhỏ, cập nhật tài liệu hoặc nhật ký.
 
 Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đầu bằng số bản đó. Số bản của app nằm ở
-`zenzy_frontend/pubspec.yaml` (`1.10.1+11001`: số sau dấu `+` là mã bản Android, tính bằng
+`zenzy_frontend/pubspec.yaml` (`1.11.0+11100`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
+
+## 1.11.0 (2026-12-07)
+**Ảnh trên ghim bản đồ**: ghim cửa hàng (ô vuông bo góc) và ghim sự kiện (hình tròn) hiện ảnh của chính nó; chưa có ảnh
+thì hiện biểu tượng, sự kiện có màu theo loại. **Ảnh sự kiện**: thêm, đổi, bỏ ảnh ở form tạo/sửa. App tải kèm một bản
+nhỏ khoảng 10 KB để ghim không phải tải ảnh lớn. **Bản đồ màu riêng** thay nền xám. **Check-in** có thẻ địa điểm và nút
+"Đi cùng"; trang cửa hàng có "Chỉ đường" và "Rủ bạn" (mở chat với lời nhắn soạn sẵn). Tìm kiếm gợi ý những nơi gần bạn
+khi chưa gõ gì. Sửa icon Thích, độ tương phản màu chữ/nút/viền ô nhập, toạ độ thô ở form sự kiện. Khung chờ khi bản đồ
+đang tải, tự thử lại khi mạng chập chờn, ảnh được lưu trên máy (Android).
+API: `cover_url`, `thumb_url` cho sự kiện, `thumb_url` cho cửa hàng, mục đích tải lên `EVENT_IMAGE`. Cần deploy server
+1.11.0 trước khi phát hành app này; app cũ vẫn chạy.
 
 ## 1.10.1 (2026-12-07)
 **Thông báo đẩy khi app đã tắt** (FCM): APK được build kèm cấu hình Firebase, server có khoá để gửi. Cần cài APK mới và

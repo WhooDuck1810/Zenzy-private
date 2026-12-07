@@ -6,7 +6,7 @@ import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:web/web.dart' as web;
 
-Future<Uint8List> compressImage(XFile file, {int maxBytes = 480 * 1024}) async {
+Future<Uint8List> compressImage(XFile file, {int maxBytes = 480 * 1024, int side = 1600}) async {
   final source = await file.readAsBytes();
   final web.ImageBitmap bitmap;
   try {
@@ -15,7 +15,6 @@ Future<Uint8List> compressImage(XFile file, {int maxBytes = 480 * 1024}) async {
     throw Exception('Could not read the image');
   }
   var quality = 85;
-  var side = 1600;
   while (true) {
     final k = math.min(1.0, side / math.max(bitmap.width, bitmap.height));
     final w = math.max(1, (bitmap.width * k).round());

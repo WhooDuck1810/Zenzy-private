@@ -119,7 +119,7 @@ export class PostsController {
   signUpload(@CurrentUser() user: UserDoc, @Body() body: unknown, @Req() req: Request) {
     const dto = parse(
       z.object({
-        purpose: z.enum(['AVATAR', 'POST_PHOTO', 'SHOP_IMAGE']),
+        purpose: z.enum(['AVATAR', 'POST_PHOTO', 'SHOP_IMAGE', 'EVENT_IMAGE']),
         content_type: z.enum(UPLOAD_CONTENT_TYPES as [string, ...string[]]),
       }),
       body,

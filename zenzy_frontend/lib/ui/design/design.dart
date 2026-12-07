@@ -9,15 +9,25 @@ import '../i18n.dart';
 /// Màu lấy từ biến của file Figma.
 class Z {
   static const navy = Color(0xFF1A1B2F);
-  static const coral = Color(0xFFFF5C5C);
+  /// Màu nhấn cho nút và chữ: chữ trắng trên nền này, và chữ màu này trên nền trắng / canvas, đều đạt tương phản 4,5:1.
+  static const coral = Color(0xFFD32F45);
+
+  /// Coral đậm hơn, cho chữ trên nền hồng nhạt (blush).
+  static const coralDeep = Color(0xFFB92636);
+
+  /// Coral gốc của thương hiệu: chỉ để trang trí (logo, chấm báo, vòng ghim), không đặt chữ lên.
+  static const coralBright = Color(0xFFFF5C5C);
   static const canvas = Color(0xFFF8F9FC);
-  static const purple = Color(0xFF7C66DC);
+  static const purple = Color(0xFF6A53CF);
   static const lavender = Color(0xFFEAE8F8);
   static const secondary = Color(0xFF6B7085);
   static const white = Color(0xFFFFFFFF);
   static const line = Color(0xFFEBEFF5);
   static const line2 = Color(0xFFE9E9F1);
-  static const border = Color(0xFFEAEAF2);
+  static const border = Color(0xFFD5D5E3);
+
+  /// Viền ô nhập liệu: tương phản 3:1 với nền trắng để nhìn ra ô.
+  static const inputBorder = Color(0xFF8E91A9);
   // Bảng màu riêng của các frame luồng live pin và Messages empty.
   static const ink = Color(0xFF1E254B);
   static const indigo = Color(0xFF2F3C7E);

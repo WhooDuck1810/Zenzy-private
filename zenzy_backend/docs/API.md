@@ -125,7 +125,7 @@ and `ghost_mode` is false (spec 3.2). Friends you may see are filtered on the se
 |---|---|---|---|
 | `GET /events` | `latitude`, `longitude`, `radius` (default 5000), `type`, `when` = `NOW` / `SCHEDULED` | `200 { items: [EventSummary] }` (OPEN/FULL, not ended, visible to you) | |
 | `GET /events/{id}` | | `200 EventSummary + { host: PublicUser, my_status: HOST / PENDING / APPROVED / REJECTED / CANCELLED / LEFT / KICKED / null, my_request_id, conversation_id (host and approved members), cancel_reason }` | 404 if not visible |
-| `POST /events` | `title` (3–80), `type`, `latitude`, `longitude`, `end_time`, optional `start_time` (omit = live pin starting now), `description` (≤1000), `place_name` (≤120), `max_participants` (1–1000 or null), `audience` (default `EVERYONE`) | `201 EventSummary + { conversation_id }` | 400, 409 `EVENT_LIMIT` (5 active), 422 `BANNED_KEYWORD` |
+| `POST /events` | `title` (3–80), `type`, `latitude`, `longitude`, `end_time`, optional `start_time` (omit = live pin starting now), `description` (≤1000), `place_name` (≤120), `max_participants` (1–1000 or null), `audience` (default `EVERYONE`), `cover_url` (event photo), `thumb_url` (small copy of it for the map pin) | `201 EventSummary + { conversation_id }` | 400, 409 `EVENT_LIMIT` (5 active), 422 `BANNED_KEYWORD` |
 | `PATCH /events/{id}` | any create field (host only) | `200 EventSummary` | 403 `NOT_HOST`, 409 `EVENT_NOT_ACTIVE` / `MAX_BELOW_APPROVED`, 422 |
 | `POST /events/{id}/cancel` | `reason` (optional) | `200 EventSummary` (CANCELLED; members notified) | 403 `NOT_HOST`, 409 |
 | `GET /events/{id}/participants` | `status` (host only) | `200 { items: [{ request_id, user, status, requested_at }] }` (non-hosts get APPROVED only) | 404 |
@@ -141,7 +141,7 @@ A user may send a new request after cancelling or leaving, but not after being r
 | Method and path | Body / query | Success | Errors |
 |---|---|---|---|
 | `GET /shops/{id}` | | `200 ShopSummary + { owner_id, description, menu: [{ name, price, photo_url }], status, is_owner, created_at }` (owner also gets `reject_reason`, `hidden`) | 404 unless APPROVED or yours |
-| `POST /shops` | `name` (2–80), `address`, `latitude`, `longitude`, `description`, `menu`, `hours` (text ≤ 60, e.g. "07:00 – 22:00"), `cover_url` | `201` same shape, `status: "PENDING"` | 400, 422 |
+| `POST /shops` | `name` (2–80), `address`, `latitude`, `longitude`, `description`, `menu`, `hours` (text ≤ 60, e.g. "07:00 – 22:00"), `cover_url`, `thumb_url` (small copy of the cover for the map pin) | `201` same shape, `status: "PENDING"` | 400, 422 |
 | `PATCH /shops/{id}` | any create field (owner); a REJECTED shop goes back to PENDING | `200` | 403 `NOT_OWNER`, 422 |
 | `GET /me/shops` | | `200 { items: [...] }` with status and reject reason | |
 | `GET /shops/{id}/reviews` | `cursor` | `200 { summary: { average, count, by_star: { "1".."5" } }, can_review, mine: Review \| null, items: [Review], next_cursor }`; `Review` = `{ id, shop_id, user: PublicUser, rating, text, is_mine, created_at, updated_at }` (+ `status`, `removed_reason` for the author). Newest first, blocked users left out | 404 |
@@ -167,7 +167,7 @@ Prices are numbers in VND. Deals become ENDED automatically after `end_time`.
 | `POST /posts/{id}/comments` | `text` | `201` comment | 422 |
 | `PUT` / `DELETE /posts/{id}/save` | | `204` | |
 | `GET /me/saved-posts` | `cursor` | `200 { items: [Post], next_cursor }` | |
-| `POST /uploads/sign` | `purpose` = `AVATAR` / `POST_PHOTO` / `SHOP_IMAGE`, `content_type` = `image/jpeg` / `image/png` / `image/webp` | `200 { upload_url, method: "POST", fields: {…}, public_url, max_bytes: 512000, expires_in: 300 }` | 503 `UPLOADS_NOT_CONFIGURED` |
+| `POST /uploads/sign` | `purpose` = `AVATAR` / `POST_PHOTO` / `SHOP_IMAGE` / `EVENT_IMAGE`, `content_type` = `image/jpeg` / `image/png` / `image/webp` | `200 { upload_url, method: "POST", fields: {…}, public_url, max_bytes: 512000, expires_in: 300 }` | 503 `UPLOADS_NOT_CONFIGURED` |
 
 Without S3 (local development) the ticket points at `POST /v1/uploads/local` on the API itself and the file is
 served from `/media/...`; the client code is identical.

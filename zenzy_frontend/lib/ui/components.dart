@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart' show CircularProgressIndicator, InputDecoration, RefreshIndicator, TextField;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -18,8 +20,8 @@ const blush = Color(0xFFFFECEC);
 const mint = Color(0xFFE4F1EA);
 const peach = Color(0xFFFFF0E4);
 const sky = Color(0xFFEAF2FF);
-const green = Color(0xFF1F9D55);
-const orange = Color(0xFFCC6A1F);
+const green = Color(0xFF15713C);
+const orange = Color(0xFFA9540F);
 
 /// Câu thông báo cho người dùng từ mọi lỗi mà repository ném ra.
 String errorText(Object e) => switch (e) {
@@ -194,7 +196,7 @@ class IconBtn extends StatelessWidget {
           child: Stack(alignment: Alignment.center, children: [
             Bx(w: 40, h: 40, circle: true, bg: bg, align: Alignment.center, child: Svg(icon, w: 20, h: 20, tint: tint)),
             if (badge)
-              const Positioned(right: 8, top: 8, child: Bx(w: 9, h: 9, circle: true, bg: Z.coral, border: Z.white, bw: 1.5)),
+              const Positioned(right: 8, top: 8, child: Bx(w: 9, h: 9, circle: true, bg: Z.coralBright, border: Z.white, bw: 1.5)),
           ]),
         ),
       );
@@ -447,7 +449,7 @@ class _FieldState extends State<Field> {
           minH: widget.minHeight,
           r: 16,
           bg: widget.readOnly ? alpha(Z.lavender, 0.35) : Z.white,
-          border: widget.error != null ? Z.coral : Z.lavender,
+          border: widget.error != null ? Z.coral : Z.inputBorder,
           shadow: zShadow(const Color(0x0A1A1B2F), 8, 3),
           pad: EdgeInsets.symmetric(horizontal: 16, vertical: widget.singleLine ? 0 : 12),
           onTap: () => _focus.requestFocus(),
@@ -487,7 +489,7 @@ class Avatar extends StatelessWidget {
     (Z.lavender, Z.purple),
     (mint, green),
     (peach, orange),
-    (blush, Z.coral),
+    (blush, Z.coralDeep),
     (sky, Color(0xFF3A6FD8)),
   ];
 
@@ -511,21 +513,37 @@ class Avatar extends StatelessWidget {
         onTap: onTap,
         child: Stack(alignment: Alignment.center, fit: StackFit.expand, children: [
           Center(child: T(initials.isEmpty ? '?' : initials, (size * 0.36).clamp(9, 60).toDouble(), fg, w: semiBold)),
-          if (url != null && url.isNotEmpty) Image.network(url, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+          if (url != null && url.isNotEmpty) netPicture(url, cacheWidth: size <= 64 ? 200 : null),
         ]),
       ),
     );
   }
 }
 
+/// Ảnh từ mạng phủ kín khung; lỗi thì hiện [fallback] (mặc định: để trống, thấy nền phía sau).
+/// Android: lưu trên máy để lần sau không tải lại và vẫn xem được khi mất mạng (spec: media cache).
+/// Web: trình duyệt đã có bộ nhớ đệm riêng.
+Widget netPicture(String url, {int? cacheWidth, Widget fallback = const SizedBox()}) => kIsWeb
+    ? Image.network(url, fit: BoxFit.cover, cacheWidth: cacheWidth, errorBuilder: (_, _, _) => fallback)
+    : CachedNetworkImage(
+        imageUrl: url,
+        fit: BoxFit.cover,
+        memCacheWidth: cacheWidth,
+        fadeInDuration: const Duration(milliseconds: 150),
+        errorWidget: (_, _, _) => fallback,
+      );
+
 /// Ảnh mạng có nền giữ chỗ.
 class NetImage extends StatelessWidget {
-  const NetImage(this.url, {super.key, this.w, this.h, this.r = 0, this.placeholder = Z.lavender});
+  const NetImage(this.url, {super.key, this.w, this.h, this.r = 0, this.placeholder = Z.lavender, this.cacheWidth});
   final String? url;
   final double? w;
   final double? h;
   final double r;
   final Color placeholder;
+
+  /// Giải mã ảnh ở chiều rộng này (px) cho ảnh nhỏ, đỡ tốn bộ nhớ.
+  final int? cacheWidth;
   @override
   Widget build(BuildContext context) => Bx(
         w: w,
@@ -536,7 +554,7 @@ class NetImage extends StatelessWidget {
         child: url == null || url!.isEmpty
             ? const SizedBox.expand()
             : SizedBox.expand(
-                child: Image.network(url!, fit: BoxFit.cover, errorBuilder: (_, _, _) => const SizedBox()),
+                child: netPicture(url!, cacheWidth: cacheWidth),
               ),
       );
 }

@@ -36,7 +36,8 @@ class _ShopEditorPageState extends State<ShopEditorPage> {
 
   Future<void> _pickCover() async {
     vm.startCoverUpload();
-    vm.finishCoverUpload(await pickAndUpload('SHOP_IMAGE'));
+    final p = await pickAndUploadCover('SHOP_IMAGE');
+    vm.finishCoverUpload(p?.url, p?.thumbUrl);
   }
 
   Future<void> _pickItemPhoto(int i) async {
@@ -89,7 +90,7 @@ class _ShopEditorPageState extends State<ShopEditorPage> {
                   minH: 52,
                   r: 16,
                   bg: Z.white,
-                  border: Z.lavender,
+                  border: Z.inputBorder,
                   pad: const EdgeInsets.symmetric(horizontal: 16),
                   onTap: _pickLocation,
                   child: Rw([const Svg('cshop/map_pin'), Expanded(child: T(tr('Location on the map'), 14, Z.navy)), const T('Change', 12, Z.coral, w: bold)],

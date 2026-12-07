@@ -50,12 +50,14 @@ describe('App support endpoints', () => {
     const admin = await registerUser(ctx);
     await makeAdmin(ctx, admin);
     const s = (await ctx.http().post('/v1/shops').set(auth(a)).send({
-      name: 'Hours Cafe', address: '1 Test St', ...PLACES.benThanh, hours: '07:00 – 22:00', cover_url: 'https://cdn.example.com/c.jpg',
+      name: 'Hours Cafe', address: '1 Test St', ...PLACES.benThanh, hours: '07:00 – 22:00', cover_url: 'https://cdn.example.com/c.jpg', thumb_url: 'https://cdn.example.com/c-small.jpg',
     }).expect(201)).body;
     expect(s).toMatchObject({ hours: '07:00 – 22:00', cover_url: 'https://cdn.example.com/c.jpg', status: 'PENDING' });
     await ctx.http().patch(`/v1/admin/shops/${s.id}`).set(auth(admin)).send({ decision: 'APPROVE' }).expect(200);
     const near = await ctx.http().get(`/v1/map/nearby?latitude=${PLACES.benThanh.latitude}&longitude=${PLACES.benThanh.longitude}&types=shops`).set(auth(b)).expect(200);
-    expect(near.body.shops[0]).toMatchObject({ name: 'Hours Cafe', hours: '07:00 – 22:00' });
+    expect(near.body.shops[0]).toMatchObject({ name: 'Hours Cafe', hours: '07:00 – 22:00', thumb_url: 'https://cdn.example.com/c-small.jpg' });
+    const changed = await ctx.http().patch(`/v1/shops/${s.id}`).set(auth(a)).send({ cover_url: 'https://cdn.example.com/d.jpg' }).expect(200);
+    expect(changed.body).toMatchObject({ cover_url: 'https://cdn.example.com/d.jpg', thumb_url: null });
   });
 
   it('development uploads: signed form to /uploads/local, file served from /media, bad signature refused', async () => {

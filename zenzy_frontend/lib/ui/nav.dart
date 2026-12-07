@@ -90,14 +90,17 @@ class PostDetailRoute extends AppRoute { const PostDetailRoute(this.id); final S
 
 class MessagesRoute extends AppRoute { const MessagesRoute(); @override Widget build() => const MessagesPage(); }
 class ConversationRoute extends AppRoute {
-  const ConversationRoute(this.id, this.title, {this.eventId, this.otherUserId});
+  const ConversationRoute(this.id, this.title, {this.eventId, this.otherUserId, this.draft = ''});
   final String id;
   final String title;
   final String? eventId;
   final String? otherUserId;
+
+  /// Tin soạn sẵn trong ô nhập (lời rủ); người dùng tự sửa và bấm gửi.
+  final String draft;
   @override Widget build() => ConversationPage(route: this);
 }
-class NewChatRoute extends AppRoute { const NewChatRoute(); @override Widget build() => const NewChatPage(); }
+class NewChatRoute extends AppRoute { const NewChatRoute({this.draft = ''}); final String draft; @override Widget build() => NewChatPage(draft: draft); }
 
 class NotificationsRoute extends AppRoute { const NotificationsRoute(); @override Widget build() => const NotificationsPage(); }
 class NotificationSettingsRoute extends AppRoute { const NotificationSettingsRoute(); @override Widget build() => const NotificationSettingsPage(); }

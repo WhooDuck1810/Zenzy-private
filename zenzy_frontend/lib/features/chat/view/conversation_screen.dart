@@ -34,6 +34,7 @@ class _ConversationPageState extends State<ConversationPage> {
   @override
   void initState() {
     super.initState();
+    vm.draft = r.draft;
     // Danh sách đảo ngược: cuộn gần hết là tới các tin cũ nhất, tải thêm.
     scroll.addListener(() {
       if (scroll.position.pixels > scroll.position.maxScrollExtent - 300) vm.loadOlder();

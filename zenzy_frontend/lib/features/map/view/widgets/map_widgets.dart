@@ -5,6 +5,7 @@ import '../../../../ui/components.dart';
 import '../../../../ui/design/design.dart';
 import '../../../../ui/geo_map.dart';
 import '../../../../ui/i18n.dart';
+import 'place_visuals.dart';
 
 class FriendMarker extends StatelessWidget {
   const FriendMarker(this.f, this.onTap, {super.key});
@@ -22,7 +23,7 @@ class FriendMarker extends StatelessWidget {
               h: 50,
               circle: true,
               bg: Z.white,
-              border: Z.coral,
+              border: Z.coralBright,
               bw: 3,
               shadow: zShadow(const Color(0x262F3C7E), 9, 6),
               align: Alignment.center,
@@ -42,10 +43,15 @@ class FriendMarker extends StatelessWidget {
       );
 }
 
+/// Ghim cửa hàng hoặc sự kiện: ảnh của nó (không có ảnh thì biểu tượng), viền trắng rồi viền màu [ring].
+/// Cửa hàng là ô vuông bo góc, sự kiện là hình tròn, nên vẫn phân biệt được khi cả hai đều có ảnh.
 class PlaceMarker extends StatelessWidget {
-  const PlaceMarker(this.icon, this.bg, this.label, this.badge, this.onTap, {super.key});
-  final String icon;
-  final Color bg;
+  const PlaceMarker(this.thumb, this.ring, this.label, this.badge, this.onTap, {super.key, this.selected = false});
+  final PlaceThumb thumb;
+  final Color ring;
+
+  /// Ghim đang được chọn: to hơn.
+  final bool selected;
   final String label;
   final String? badge;
   final VoidCallback onTap;
@@ -58,16 +64,15 @@ class PlaceMarker extends StatelessWidget {
           pad: const EdgeInsets.only(top: 8, right: 12),
           child: Col([
             Stack(clipBehavior: Clip.none, children: [
-              Bx(
-                w: 44,
-                h: 44,
-                circle: true,
-                bg: bg,
-                border: Z.white,
-                bw: 2,
-                shadow: zShadow(const Color(0x262F3C7E), 9, 6),
-                align: Alignment.center,
-                child: Svg(icon, w: 20, h: 20, tint: Z.white),
+              Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  color: Z.white,
+                  border: Border.all(color: ring, width: selected ? 3.5 : 2.5),
+                  borderRadius: BorderRadius.circular(thumb.round ? 100 : thumb.size * 0.28 + 4),
+                  boxShadow: [zShadow(const Color(0x332F3C7E), 9, 6)],
+                ),
+                child: thumb,
               ),
               if (badge != null)
                 Positioned(
@@ -83,7 +88,7 @@ class PlaceMarker extends StatelessWidget {
                   ),
                 ),
             ]),
-            Bx(w: 10, h: 6, br: const BorderRadius.vertical(bottom: Radius.circular(5)), bg: bg),
+            Bx(w: 10, h: 6, br: const BorderRadius.vertical(bottom: Radius.circular(5)), bg: ring),
           ], cross: CrossAxisAlignment.center),
         ),
       );

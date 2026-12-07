@@ -2,9 +2,8 @@ import 'dart:typed_data';
 
 import 'package:flutter_image_compress/flutter_image_compress.dart';
 
-Future<Uint8List> compressImage(XFile file, {int maxBytes = 480 * 1024}) async {
+Future<Uint8List> compressImage(XFile file, {int maxBytes = 480 * 1024, int side = 1600}) async {
   var quality = 85;
-  var side = 1600;
   while (true) {
     final out = await FlutterImageCompress.compressWithFile(file.path, minWidth: side, minHeight: side, quality: quality);
     if (out == null) throw Exception('Could not read the image');

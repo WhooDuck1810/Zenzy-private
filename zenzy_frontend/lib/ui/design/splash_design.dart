@@ -36,7 +36,7 @@ class SplashScreen extends StatelessWidget {
                 bg: Z.white,
                 shadow: zShadow(const Color(0x142F3C7E), 10, 10),
                 align: Alignment.center,
-                child: const Bx(w: 76, h: 76, r: 24, bg: Z.coral, align: Alignment.center, child: Svg('s01/map_pin')),
+                child: const Bx(w: 76, h: 76, r: 24, bg: Z.coralBright, align: Alignment.center, child: Svg('s01/map_pin')),
               ),
               gapH(24),
               const Padding(

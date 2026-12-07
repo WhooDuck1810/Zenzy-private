@@ -60,6 +60,10 @@ class Api {
   /// Gọi khi refresh token không còn hợp lệ: người dùng phải đăng nhập lại.
   VoidCallback onSessionExpired = () {};
 
+  /// Chờ trước mỗi lần tự thử lại khi mạng chập chờn (giãn dần). Chỉ thử lại thao tác an toàn khi gửi hai lần: đọc (GET),
+  /// hoặc ghi có idempotency key (NFR-06).
+  List<Duration> retryDelays = const [Duration(milliseconds: 400), Duration(milliseconds: 1200)];
+
   Future<String?>? _refreshing;
 
   static String newKey() => const Uuid().v4();
@@ -104,7 +108,7 @@ class Api {
       for (final e in (query ?? const <String, dynamic>{}).entries)
         if (e.value != null) e.key: e.value.toString(),
     };
-    Future<Response<String>> send(String? token) {
+    Future<Response<String>> once(String? token) {
       final headers = <String, dynamic>{
         'Accept': 'application/json',
         if (token != null) 'Authorization': 'Bearer $token',
@@ -116,6 +120,22 @@ class Api {
         data: json != null ? jsonEncode(json) : (method == 'GET' ? null : '{}'),
         options: Options(method: method, headers: headers, contentType: 'application/json'),
       );
+    }
+
+    final canRetry = method == 'GET' || idempotencyKey != null;
+    Future<Response<String>> send(String? token) async {
+      for (var i = 0;; i++) {
+        final last = !canRetry || i >= retryDelays.length;
+        try {
+          final res = await once(token);
+          // 502-504 từ proxy: server đang khởi động lại.
+          if (last || !const {502, 503, 504}.contains(res.statusCode)) return res;
+        } on DioException catch (e) {
+          // Quá thời gian thì người dùng đã chờ lâu rồi: báo ngay, không thử lại.
+          if (last || (e.type != DioExceptionType.connectionError && e.type != DioExceptionType.unknown)) rethrow;
+        }
+        await Future<void>.delayed(retryDelays[i]);
+      }
     }
 
     try {

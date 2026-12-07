@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Zenzy API
-  version: 1.9.0
+  version: 1.11.0
   description: |
     REST API of the Zenzy server (NestJS + MongoDB + Socket.IO). Every client (Android, iOS, web) uses
     these same routes.
@@ -1282,7 +1282,7 @@ paths:
               type: object
               required: [purpose, content_type]
               properties:
-                purpose: { type: string, enum: [AVATAR, POST_PHOTO, SHOP_IMAGE] }
+                purpose: { type: string, enum: [AVATAR, POST_PHOTO, SHOP_IMAGE, EVENT_IMAGE] }
                 content_type: { type: string, enum: [image/jpeg, image/png, image/webp] }
       responses:
         '200':
@@ -2010,6 +2010,8 @@ components:
         end_time: { type: string, format: date-time }
         max_participants: { type: integer, minimum: 1, maximum: 1000, nullable: true }
         audience: { type: string, enum: [EVERYONE, CLOSE_FRIENDS], default: EVERYONE }
+        cover_url: { type: string, format: uri, nullable: true, description: Event photo }
+        thumb_url: { type: string, format: uri, nullable: true, description: Small copy of the photo (about 200 px) for the map pins; ignored without cover_url }
     EventSummary:
       type: object
       properties:
@@ -2028,7 +2030,10 @@ components:
         participants_count: { type: integer }
         spots_left: { type: integer, nullable: true }
         audience: { type: string, enum: [EVERYONE, CLOSE_FRIENDS] }
+        cover_url: { type: string, format: uri, nullable: true }
+        thumb_url: { type: string, format: uri, nullable: true }
         status: { type: string, enum: [OPEN, FULL, CANCELLED, ENDED, HIDDEN, REMOVED] }
+        tags: { type: array, items: { $ref: '#/components/schemas/Interest' }, description: Interests the title and description match }
     EventDetail:
       allOf:
         - $ref: '#/components/schemas/EventSummary'
@@ -2050,7 +2055,6 @@ components:
         end_time: { type: string, format: date-time }
         status: { type: string, enum: [ACTIVE, ENDED, CANCELLED] }
         remaining_seconds: { type: integer }
-        tags: { type: array, items: { $ref: '#/components/schemas/Interest' }, description: Interests the title and description match }
     Interest:
       type: string
       enum: [football, badminton, basketball, running, gym, swimming, volleyball, tennis, table_tennis, programming, english, languages, exam_prep, design, business, coffee, milk_tea, street_food, restaurant, bakery, music, games, photography, movies, reading, shopping, volunteering, travel]
@@ -2097,6 +2101,7 @@ components:
         menu: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/MenuItem' } }
         hours: { type: string, maxLength: 60, example: '07:00 – 22:00' }
         cover_url: { type: string, format: uri, nullable: true }
+        thumb_url: { type: string, format: uri, nullable: true, description: Small copy of the photo (about 200 px) for the map pins; ignored without cover_url }
     ShopSummary:
       type: object
       properties:
@@ -2107,6 +2112,7 @@ components:
         longitude: { type: number }
         hours: { type: string }
         cover_url: { type: string, format: uri, nullable: true }
+        thumb_url: { type: string, format: uri, nullable: true }
         has_active_deal: { type: boolean }
         active_deal:
           nullable: true

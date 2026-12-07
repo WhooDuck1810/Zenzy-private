@@ -58,6 +58,32 @@ class SearchViewModel extends ChangeNotifier {
   List<SearchHit>? results;
   List<UserProfile> people = const [];
 
+  /// Vài nơi và sự kiện gần nhất, hiện khi chưa gõ gì; null khi chưa tải xong.
+  List<SearchHit>? nearby;
+
+  /// Bán kính (mét) của phần gợi ý [nearby].
+  static const nearbyRadius = 5000;
+
+  /// Chưa tìm gì: màn hình hiện gợi ý thay vì để trống.
+  bool get idle => query.trim().isEmpty && !filtersActive;
+
+  /// Gợi ý cho mục đang chọn.
+  List<SearchHit> get suggestions => [
+        for (final h in nearby ?? const <SearchHit>[])
+          if (filter == SearchFilter.all || (filter == SearchFilter.shops) == (h.type == 'SHOP')) h,
+      ].take(8).toList();
+
+  /// Tải [nearby]. Đây là phần phụ nên lỗi được bỏ qua.
+  Future<void> loadNearby() async {
+    final c = _location.center;
+    try {
+      nearby = await _repo.search('', c.latitude, c.longitude, radius: nearbyRadius);
+    } catch (_) {
+      nearby = const [];
+    }
+    _notify();
+  }
+
   /// Lỗi của lần tìm gần nhất, null nếu thành công.
   Object? error;
 

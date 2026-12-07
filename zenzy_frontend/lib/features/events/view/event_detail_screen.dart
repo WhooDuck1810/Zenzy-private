@@ -1,6 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/models.dart';
 import '../../../data/session.dart';
@@ -9,6 +7,7 @@ import '../../../ui/design/design.dart';
 import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../map/view/map_helpers.dart';
+import '../../map/view/widgets/place_visuals.dart';
 import '../../report/view/report_sheet.dart';
 import '../../../ui/state.dart';
 import '../../../ui/time.dart';
@@ -67,11 +66,11 @@ class _EventDetailPageState extends State<EventDetailPage> {
       Expanded(
         child: SingleChildScrollView(
           child: Col([
-            Bx(
-              w: double.infinity,
-              h: 170,
-              bg: e.isLive ? Z.coral : Z.purple,
+            SizedBox(
+              width: double.infinity,
+              height: e.coverUrl == null ? 170 : 220,
               child: Stack(children: [
+                Positioned.fill(child: PlaceHero(icon: eventIcon(e), photo: e.coverUrl, gradient: eventGradient(e.type))),
                 Col([
                   const StatusBarSpace(darkIcons: false),
                   Padding(
@@ -82,9 +81,6 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     ], fill: true, main: MainAxisAlignment.spaceBetween),
                   ),
                 ], fill: true),
-                Center(
-                  child: Bx(w: 64, h: 64, circle: true, bg: alpha(Z.white, 0.2), align: Alignment.center, child: Svg(eventIcon(e), w: 30, h: 30, tint: Z.white)),
-                ),
                 Positioned(
                   left: 16,
                   bottom: 16,
@@ -135,10 +131,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                     Bx(
                       minH: 44,
                       align: Alignment.center,
-                      // Trình duyệt không hiểu `geo:`, nên bản web mở Google Maps.
-                      onTap: () => launchUrl(Uri.parse(kIsWeb
-                          ? 'https://www.google.com/maps/dir/?api=1&destination=${e.latitude},${e.longitude}'
-                          : 'geo:${e.latitude},${e.longitude}?q=${e.latitude},${e.longitude}')),
+                      onTap: () => openDirections(eventAt(e)),
                       child: const T('Directions', 11, Z.coral, w: semiBold),
                     ),
                   ], gap: 10, fill: true),
@@ -163,7 +156,7 @@ class _EventDetailPageState extends State<EventDetailPage> {
                   Z.navy,
                   w: semiBold,
                 ),
-                if (isHost && (e.pendingRequests > 0 || pending > 0)) Tag('$pending ${tr('requests waiting')}', bg: blush, fg: Z.coral),
+                if (isHost && (e.pendingRequests > 0 || pending > 0)) Tag('$pending ${tr(pending == 1 ? 'request waiting' : 'requests waiting')}', bg: blush, fg: Z.coralDeep),
                 if (approved.isNotEmpty)
                   ZCard([
                     for (final p in approved.take(6))

@@ -177,6 +177,7 @@ class _GeoMapState extends State<GeoMap> {
                 onStyleLoadedCallback: () {
                   _ready = true;
                   _moveCamera();
+                  if (mounted) setState(() {});
                 },
                 onCameraMove: (p) => _camera.value = p,
                 onCameraIdle: () {
@@ -198,6 +199,7 @@ class _GeoMapState extends State<GeoMap> {
               ),
             ),
           ),
+          Positioned.fill(child: IgnorePointer(child: MapSkeleton(visible: !_ready))),
           ValueListenableBuilder<CameraPosition>(
             valueListenable: _camera,
             builder: (context, camera, _) {
@@ -231,4 +233,70 @@ class _GeoMapState extends State<GeoMap> {
       );
     });
   }
+}
+
+/// Khung bản đồ giả (khối nhà, đường, sông) hiện trong lúc bản đồ thật đang tải, rồi mờ dần đi (spec 3.3).
+class MapSkeleton extends StatefulWidget {
+  const MapSkeleton({super.key, required this.visible});
+  final bool visible;
+  @override
+  State<MapSkeleton> createState() => _MapSkeletonState();
+}
+
+class _MapSkeletonState extends State<MapSkeleton> with SingleTickerProviderStateMixin {
+  late final _pulse = AnimationController(vsync: this, duration: const Duration(milliseconds: 900));
+  bool _gone = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.visible) _pulse.repeat(reverse: true);
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _gone
+      ? const SizedBox()
+      : AnimatedOpacity(
+          opacity: widget.visible ? 1 : 0,
+          duration: const Duration(milliseconds: 350),
+          onEnd: () {
+            if (widget.visible) return;
+            _pulse.stop();
+            setState(() => _gone = true);
+          },
+          child: CustomPaint(painter: _SkeletonPainter(_pulse), size: Size.infinite),
+        );
+}
+
+class _SkeletonPainter extends CustomPainter {
+  _SkeletonPainter(this.pulse) : super(repaint: pulse);
+  final Animation<double> pulse;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.drawRect(Offset.zero & size, Paint()..color = const Color(0xFFF5F2FA));
+    final block = Paint()..color = Color.lerp(const Color(0xFFEAE5F4), const Color(0xFFE0D9EE), pulse.value)!;
+    canvas.save();
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.rotate(-0.18);
+    const w = 92.0, h = 64.0, road = 14.0;
+    final reach = size.longestSide;
+    for (var y = -reach; y < reach; y += h + road) {
+      for (var x = -reach; x < reach; x += w + road) {
+        canvas.drawRRect(RRect.fromRectAndRadius(Rect.fromLTWH(x, y, w, h), const Radius.circular(8)), block);
+      }
+    }
+    canvas.drawRect(
+        Rect.fromLTWH(-reach, size.height * 0.2, reach * 2, 46), Paint()..color = Color.lerp(const Color(0xFFC9E6F6), const Color(0xFFB9DDF2), pulse.value)!);
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(_SkeletonPainter old) => false;
 }

@@ -1,7 +1,7 @@
 name: zenzy_frontend
 description: "Zenzy - Real-time friends map, privacy-first location sharing, events, and local flash deals."
 publish_to: 'none'
-version: 1.10.1+11001
+version: 1.11.0+11100
 
 environment:
   sdk: '>=3.9.0 <4.0.0'
@@ -30,8 +30,7 @@ dependencies:
   # hive: ^2.2.3   # bật lại khi làm tính năng tương ứng
   # hive_flutter: ^1.1.0   # bật lại khi làm tính năng tương ứng
   # Tier 4: Media Cache (Avatars, Shop menus, Feed photos)
-  # cached_network_image: ^3.3.1   # bật lại khi làm tính năng tương ứng
-  # flutter_cache_manager: ^3.3.2   # bật lại khi làm tính năng tương ứng
+  cached_network_image: ^4.1.1
 
   # 5. Maps, GPS Location & Permissions (UC-03, UC-04, Mục 3.2)
   # Bản đồ thật, miễn phí, không cần API key: MapLibre + tile OpenFreeMap
@@ -84,6 +83,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/map/
     - assets/svg/conv/
     - assets/svg/cshop/
     - assets/svg/flow/

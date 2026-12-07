@@ -164,7 +164,7 @@ class _SelfProfileState extends State<_SelfProfile> {
                               ], fill: true),
                             ),
                             _Interests(m.interests),
-                            PrimaryButton(tr('Edit Profile'), () => Nav.go(const EditProfileRoute())),
+                            SecondaryButton(tr('Edit Profile'), () => Nav.go(const EditProfileRoute()), icon: 's11/pencil'),
                             Rw([
                               Expanded(child: SecondaryButton(tr('Friends'), () => Nav.go(const FriendsRoute(0)), icon: 's03/users')),
                               Expanded(child: SecondaryButton(tr('My events'), () => Nav.go(const MyEventsRoute()), icon: 's03/calendar_check')),

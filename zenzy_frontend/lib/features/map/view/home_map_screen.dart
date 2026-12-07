@@ -17,6 +17,7 @@ import 'map_helpers.dart';
 import '../../shops/view/widgets/shop_reviews.dart' show ratingLabel;
 import 'widgets/map_filter_sheet.dart';
 import 'widgets/map_widgets.dart';
+import 'widgets/place_visuals.dart';
 
 /// UC-03: bản đồ thời gian thực của bạn bè, sự kiện và cửa hàng trong 5 km.
 /// Chỉ vẽ bản đồ và điều khiển camera; dữ liệu, bộ lọc và quyền vị trí nằm ở [MapViewModel].
@@ -101,13 +102,16 @@ class _HomeMapPageState extends State<HomeMapPage> {
               GeoPin(
                   's${sh.id}',
                   LatLon(sh.latitude, sh.longitude),
-                  PlaceMarker('shop/store', Z.navy, sh.name, sh.hasActiveDeal ? (sh.activeDeal?.discount ?? tr('Deal')) : null,
-                      () => vm.select(ShopSelection(sh))),
+                  PlaceMarker(PlaceThumb.shop(sh, selected == 's${sh.id}' ? 48 : 38), Z.navy, sh.name,
+                      sh.hasActiveDeal ? (sh.activeDeal?.discount ?? tr('Deal')) : null, () => vm.select(ShopSelection(sh)),
+                      selected: selected == 's${sh.id}'),
                   color: Z.navy,
                   clusters: selected != 's${sh.id}'),
             for (final e in vm.visibleEvents)
               GeoPin('e${e.id}', eventAt(e),
-                  PlaceMarker(eventIcon(e), e.isLive ? Z.coral : Z.purple, e.title, e.isLive ? 'LIVE' : null, () => vm.select(EventSelection(e))),
+                  PlaceMarker(PlaceThumb.event(e, selected == 'e${e.id}' ? 48 : 38), e.isLive ? Z.coralBright : Z.purple, e.title,
+                      e.isLive ? 'LIVE' : null, () => vm.select(EventSelection(e)),
+                      selected: selected == 'e${e.id}'),
                   color: Z.purple,
                   clusters: !e.isLive && selected != 'e${e.id}'),
             for (final f in vm.visibleFriends)
@@ -247,7 +251,7 @@ class _LiveEventBanner extends StatelessWidget {
     return MapBottomCard(Bx(
       onTap: open,
       child: Rw([
-        Bx(w: 40, h: 40, circle: true, bg: Z.coral, align: Alignment.center, child: Svg(eventIcon(e), w: 20, h: 20, tint: Z.white)),
+        PlaceThumb.event(e, 40),
         Expanded(
           child: Col([
             T(e.title, 13, Z.navy, w: bold, maxLines: 1),
@@ -287,7 +291,7 @@ class _SelectionCard extends StatelessWidget {
         ];
       case EventSelection(event: final e):
         row = [
-          Bx(w: 44, h: 44, circle: true, bg: e.isLive ? Z.coral : Z.purple, align: Alignment.center, child: Svg(eventIcon(e), w: 20, h: 20, tint: Z.white)),
+          PlaceThumb.event(e, 44),
           Expanded(
             child: Col([
               T(e.title, 14, Z.navy, w: bold, maxLines: 1),
@@ -299,7 +303,7 @@ class _SelectionCard extends StatelessWidget {
       case ShopSelection(shop: final s):
         final deal = s.activeDeal;
         row = [
-          const Bx(w: 44, h: 44, circle: true, bg: Z.navy, align: Alignment.center, child: Svg('shop/store', w: 20, h: 20, tint: Z.white)),
+          PlaceThumb.shop(s, 44),
           Expanded(
             child: Col([
               T(s.name, 14, Z.navy, w: bold, maxLines: 1),

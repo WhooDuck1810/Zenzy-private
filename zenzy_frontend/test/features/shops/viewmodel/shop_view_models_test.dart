@@ -229,6 +229,7 @@ void main() {
         'latitude': 11.0,
         'longitude': 107.0,
         'cover_url': 'http://x/c.jpg',
+        'thumb_url': null,
         'menu': [
           {'name': 'Latte', 'price': 45000.0, 'photo_url': 'http://x/latte.jpg'},
         ],

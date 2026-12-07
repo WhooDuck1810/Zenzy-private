@@ -88,6 +88,29 @@ class OfflineAware extends StatelessWidget {
 
 // ---- ảnh (spec 3.2: nén còn tối đa 500 KB trước khi tải lên) -----------------------------------
 
+/// Một ảnh đã tải lên cùng bản thu nhỏ của nó ([thumbUrl] null khi không tạo được).
+typedef UploadedPhoto = ({String url, String? thumbUrl});
+
+/// Như [pickAndUpload], cho ảnh bìa cửa hàng và ảnh sự kiện: tải thêm một bản nhỏ (khoảng 200 px, vài chục KB) để ghim
+/// trên bản đồ không phải tải ảnh lớn.
+Future<UploadedPhoto?> pickAndUploadCover(String purpose, {void Function(String)? onError}) async {
+  try {
+    final file = await ImagePicker().pickImage(source: ImageSource.gallery);
+    if (file == null) return null;
+    final url = await app.api.upload(purpose, await compressImage(file));
+    String? thumb;
+    try {
+      thumb = await app.api.upload(purpose, await compressImage(file, side: 240));
+    } catch (_) {
+      // Thiếu bản nhỏ thì ghim dùng ảnh lớn.
+    }
+    return (url: url, thumbUrl: thumb);
+  } catch (e) {
+    (onError ?? toast)(errorText(e));
+    return null;
+  }
+}
+
 /// Mở thư viện ảnh, nén và tải ảnh đã chọn lên; trả về URL hoặc null nếu người dùng huỷ.
 /// Lỗi được báo qua [onError].
 Future<String?> pickAndUpload(String purpose, {void Function(String)? onError}) async {

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart' show Material, MaterialType, Slider, SliderTheme, SliderThemeData;
 import 'package:flutter/widgets.dart';
 
+import '../../../data/models.dart';
 import '../../../data/session.dart';
 import '../../../ui/components.dart';
 import '../../../ui/design/design.dart';
@@ -9,6 +10,7 @@ import '../../../ui/nav.dart';
 import '../../../ui/time.dart';
 import '../viewmodel/search_view_model.dart';
 import 'map_helpers.dart';
+import 'widgets/place_visuals.dart';
 
 /// Tìm kiếm (UC-04). Chỉ vẽ giao diện; ô tìm, bộ lọc và kết quả nằm ở [SearchViewModel].
 /// Dưới các tab là bộ lọc: loại sự kiện, cửa hàng có ưu đãi và thanh trượt khoảng cách.
@@ -21,6 +23,27 @@ class SearchPage extends StatefulWidget {
 
 class _SearchPageState extends State<SearchPage> {
   late final vm = SearchViewModel(app.map, app.users, app, query: widget.query);
+
+  @override
+  void initState() {
+    super.initState();
+    vm.loadNearby();
+  }
+
+  /// Chưa gõ gì: gợi ý những gì ở gần; mục Mọi người thì nhắc cách tìm.
+  List<Widget> _suggestions() {
+    if (vm.filter == SearchFilter.people) {
+      return [EmptyState('Find people', tr('Type at least 3 letters of a name or username.'), icon: 's03/users')];
+    }
+    final items = vm.suggestions;
+    if (vm.nearby == null) return const [SkeletonList(rows: 3)];
+    if (items.isEmpty) return [EmptyState('Nothing nearby yet', tr('Search by name, or pick a longer distance.'), icon: 's03/search')];
+    return [
+      const T('Near you', 15, Z.navy, w: bold),
+      gap(8),
+      for (final h in items) ...[_HitRow(h), gap(8)],
+    ];
+  }
 
   @override
   void dispose() {
@@ -63,42 +86,8 @@ class _SearchPageState extends State<SearchPage> {
                         Tag(tr('Person')),
                       ], gap: 12, fill: true),
                     ),
-                  for (final h in vm.results ?? const []) ...[
-                    Bx(
-                      w: double.infinity,
-                      minH: 64,
-                      r: 16,
-                      bg: Z.white,
-                      border: Z.line,
-                      pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      onTap: () => showOnMap(LatLon(h.latitude, h.longitude)),
-                      child: Rw([
-                        Bx(
-                          w: 40,
-                          h: 40,
-                          circle: true,
-                          bg: h.type == 'SHOP' ? Z.navy : Z.coral,
-                          align: Alignment.center,
-                          child: Svg(h.type == 'SHOP' ? 'shop/store' : 's03/calendar_check', w: 18, h: 18, tint: Z.white),
-                        ),
-                        Expanded(
-                          child: Col([
-                            T(h.name ?? h.title ?? '', 14, Z.navy, w: bold, maxLines: 1),
-                            T([if (h.distanceM != null) Time.distance(h.distanceM), ?(h.address ?? h.placeName)].join(' · '), 11, Z.secondary,
-                                maxLines: 1),
-                          ], gap: 2),
-                        ),
-                        Bx(
-                          w: 44,
-                          h: 44,
-                          align: Alignment.center,
-                          onTap: () => Nav.go(h.type == 'SHOP' ? ShopDetailRoute(h.id) : EventDetailRoute(h.id)),
-                          child: const Svg('conv/arrow_up_right'),
-                        ),
-                      ], gap: 12, fill: true),
-                    ),
-                    gap(8),
-                  ],
+                  if (vm.idle) ..._suggestions(),
+                  for (final h in vm.results ?? const <SearchHit>[]) ...[_HitRow(h), gap(8)],
                   if (vm.noResults)
                     EmptyState('No results',
                         tr(vm.filtersActive ? 'Try fewer filters or a longer distance.' : 'Try another name or place.'),
@@ -109,6 +98,52 @@ class _SearchPageState extends State<SearchPage> {
           ], fill: true, max: true),
         ),
       );
+}
+
+/// Một cửa hàng hoặc sự kiện: bấm để xem trên bản đồ, mũi tên mở trang chi tiết.
+class _HitRow extends StatelessWidget {
+  const _HitRow(this.h);
+  final SearchHit h;
+
+  @override
+  Widget build(BuildContext context) {
+    final shop = h.type == 'SHOP';
+    return Bx(
+      w: double.infinity,
+      minH: 64,
+      r: 16,
+      bg: Z.white,
+      border: Z.line,
+      pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      onTap: () => showOnMap(LatLon(h.latitude, h.longitude)),
+      child: Rw([
+        PlaceThumb(
+          icon: shop ? 'shop/store' : (h.type == 'SPORTS' ? 'flow/basketball' : 's03/calendar_check'),
+          size: 44,
+          photo: smallPhoto(h.thumbUrl, h.coverUrl),
+          round: !shop,
+          gradient: shop ? shopGradient : eventGradient(h.type),
+        ),
+        Expanded(
+          child: Col([
+            T(h.name ?? h.title ?? '', 14, Z.navy, w: bold, maxLines: 1),
+            T([if (h.distanceM != null) Time.distance(h.distanceM), ?(h.address ?? h.placeName)].join(' · '), 11, Z.secondary, maxLines: 1),
+          ], gap: 2),
+        ),
+        Semantics(
+          button: true,
+          label: tr('View'),
+          child: Bx(
+            w: 44,
+            h: 44,
+            align: Alignment.center,
+            onTap: () => Nav.go(shop ? ShopDetailRoute(h.id) : EventDetailRoute(h.id)),
+            child: const Svg('conv/arrow_up_right'),
+          ),
+        ),
+      ], gap: 12, fill: true),
+    );
+  }
 }
 
 /// Bộ lọc của màn Tìm kiếm: chip loại sự kiện và "Có ưu đãi", rồi thanh trượt khoảng cách.

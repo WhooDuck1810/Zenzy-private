@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../../../data/models.dart';
 import '../../../models/lat_lon.dart';
@@ -29,5 +31,16 @@ String eventIcon(Event e) => switch (e.type) {
       'STUDY' => 's10/calendar',
       _ => e.isLive ? 'flow/pin_fire' : 's03/calendar_check',
     };
+
+/// Chỉ đường tới [p] bằng app bản đồ của máy; không có app nào (hoặc trên web, nơi không hiểu `geo:`) thì mở Google Maps.
+Future<void> openDirections(LatLon p) async {
+  final at = '${p.latitude},${p.longitude}';
+  if (!kIsWeb) {
+    try {
+      if (await launchUrl(Uri.parse('geo:$at?q=$at'))) return;
+    } catch (_) {}
+  }
+  await launchUrl(Uri.parse('https://www.google.com/maps/dir/?api=1&destination=$at'), mode: LaunchMode.externalApplication);
+}
 
 LatLon eventAt(Event e) => LatLon(e.latitude, e.longitude);

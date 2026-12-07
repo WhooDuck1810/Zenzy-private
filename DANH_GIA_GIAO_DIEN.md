@@ -5,6 +5,18 @@ Góc nhìn: designer sản phẩm, xét **dễ dùng**, **đẹp mắt**, **rõ 
 bản đồ, thẻ ghim, chi tiết cửa hàng, tìm kiếm + bộ lọc, menu Tạo, tạo sự kiện, tạo cửa hàng, Feed, Tin nhắn,
 Hồ sơ, Sự kiện của tôi, chi tiết sự kiện.
 
+## Đã làm tới bản 1.11.0 (07/12/2026)
+
+- ✅ Ảnh sự kiện; ghim hiện ảnh cửa hàng / sự kiện; nền màu theo loại khi chưa có ảnh.
+- ✅ Bản đồ màu riêng (`zenzy_frontend/assets/map/zenzy_style.json`), gom cụm ghim (1.10.0).
+- ✅ Thẻ địa điểm và "Đi cùng" trong bài check-in (chưa có bản đồ thu nhỏ); "Chỉ đường" và "Rủ bạn" ở trang cửa hàng.
+- ✅ Icon tim, toạ độ thô, chọn loại sự kiện, nút Edit Profile, màn tìm kiếm trống, "1 requests waiting".
+- ✅ Tương phản: coral cho nút và chữ là `#D32F45`, tím `#6A53CF`, viền ô nhập `#8E91A9`; có test tự động
+  (`test/ui/contrast_test.dart`). `#FF5C5C` chỉ còn để trang trí.
+- Đính chính: ba chip trên bản đồ **có** phân biệt bật (coral) và tắt (trắng); nhận xét "luôn tô đặc" bên dưới là sai.
+- Chưa làm: icon theo từng môn / từng món, chữ 11 px, giọng văn, biểu tượng riêng cho logo, mặc định tiếng Việt, chạm
+  hàng kết quả tìm kiếm để mở chi tiết.
+
 ## Ấn tượng chung
 
 Khung sườn sạch, nhất quán (thẻ bo góc 16, một màu nhấn coral, chữ navy, khoảng trắng hợp lý), luồng chính

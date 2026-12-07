@@ -120,7 +120,7 @@ class _ReviewCard extends StatelessWidget {
       if (r.text.trim().isNotEmpty) T(r.text, 13, Z.navy, lh: 1.45),
       if (mine && r.status == 'PENDING') Tag(tr('Waiting for a moderator · only you can see it'), bg: peach, fg: orange),
       if (mine && r.status == 'REMOVED')
-        Tag('${tr('Removed by a moderator')}${r.removedReason != null ? ': ${r.removedReason}' : ''}', bg: blush, fg: Z.coral),
+        Tag('${tr('Removed by a moderator')}${r.removedReason != null ? ': ${r.removedReason}' : ''}', bg: blush, fg: Z.coralDeep),
     ], pad: 14, border: mine ? Z.purple : Z.line);
   }
 }
