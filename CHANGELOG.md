@@ -7,8 +7,13 @@
 - **PATCH** (`1.5.0` → `1.5.1`): sửa lỗi, chỉnh nhỏ, cập nhật tài liệu hoặc nhật ký.
 
 Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đầu bằng số bản đó. Số bản của app nằm ở
-`zenzy_frontend/pubspec.yaml` (`1.12.0+11200`: số sau dấu `+` là mã bản Android, tính bằng
+`zenzy_frontend/pubspec.yaml` (`1.13.0+11300`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
+
+## 1.13.0 (2026-12-08)
+**Gợi ý lọc khi bản đồ đông**: có từ 20 cửa hàng và sự kiện trở lên quanh đó thì bản đồ hiện thẻ "Quanh đây có N quán và
+kèo" với nút "Bật lọc" (chỉ xem chỗ hợp sở thích) và "Để sau". Ai chưa chọn sở thích thì được mời chọn. App không tự bật
+lọc; chọn nút nào thì thẻ cũng nghỉ 7 ngày. Chỉ thay đổi app, server giữ 1.11.0.
 
 ## 1.12.0 (2026-12-08)
 Làm nốt các điểm trong `DANH_GIA_GIAO_DIEN.md`. **Biểu tượng theo chủ đề**: sự kiện theo môn (chạy bộ, cầu lông, tiếng

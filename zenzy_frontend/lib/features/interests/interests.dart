@@ -51,6 +51,14 @@ const interestGroups = <InterestGroup>[
 /// Mọi mã sở thích hợp lệ.
 final interestIds = {for (final g in interestGroups) ...g.items.keys};
 
+/// Nội dung có [tags] (và [eventType] nếu là sự kiện) có hợp với [interests] không. Cùng luật với server
+/// (`matchesInterests`): trùng một thẻ, hoặc là sự kiện thể thao / học tập và người dùng thích một mục trong nhóm đó.
+bool matchesInterests(List<String> interests, List<String> tags, {String? eventType}) {
+  if (tags.any(interests.contains)) return true;
+  final group = switch (eventType) { 'SPORTS' => 'Sports', 'STUDY' => 'Study', _ => null };
+  return group != null && interestGroups.firstWhere((g) => g.label == group).items.keys.any(interests.contains);
+}
+
 /// Nhãn tiếng Anh của một mã (mã lạ thì trả lại chính nó).
 String interestLabel(String id) {
   for (final g in interestGroups) {

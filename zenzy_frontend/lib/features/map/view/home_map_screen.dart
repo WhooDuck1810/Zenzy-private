@@ -33,7 +33,9 @@ class _HomeMapPageState extends State<HomeMapPage> {
       realtime: app.realtime.events,
       socketConnected: app.realtime.connected,
       filterStorage: const PrefsMapFilterStorage(),
-      privacyRepo: app.privacyRepo);
+      privacyRepo: app.privacyRepo,
+      me: app.me,
+      crowdHint: const PrefsCrowdHintStorage());
   final camera = MapCamera();
   bool centeredOnMe = false;
   late final AppLifecycleListener _life;
@@ -236,6 +238,7 @@ class _HomeMapPageState extends State<HomeMapPage> {
         ),
       MapHint.gpsOff => MapInfoCard('s04/locate_fixed', tr('GPS is off'), tr('Turn on location services so friends can find you.'), tr('Turn on'),
           Geolocator.openLocationSettings),
+      MapHint.crowded => _CrowdedCard(vm),
       MapHint.notSharing => MapInfoCard("s03/users", tr("You're not sharing your location"), tr('Choose who can see you and for how long.'),
           tr('Share'), () => Nav.go(const PrivacyRoute())),
       MapHint.noFriends => MapInfoCard('s03/users', tr('No friends on the map yet'),
@@ -245,6 +248,33 @@ class _HomeMapPageState extends State<HomeMapPage> {
           's06/wifi_off', tr('Let’s reconnect'), errorText(vm.loadError!), tr('Retry'), vm.retry),
       MapHint.none => null,
     };
+  }
+}
+
+/// Quanh đây quá nhiều ghim: mời chỉ xem thứ hợp sở thích, hoặc chọn sở thích nếu chưa có. Không tự bật lọc, để người
+/// dùng khỏi tưởng cửa hàng bị mất.
+class _CrowdedCard extends StatelessWidget {
+  const _CrowdedCard(this.vm);
+  final MapViewModel vm;
+
+  @override
+  Widget build(BuildContext context) {
+    final ready = vm.hasInterests;
+    return MapBottomCard(Col([
+      Rw([
+        const Bx(w: 40, h: 40, circle: true, bg: Z.lavender, align: Alignment.center, child: Svg('s04/sparkles', w: 20, h: 20, tint: Z.purple)),
+        Expanded(
+          child: Col([
+            T(tr('{n} places and events around here').replaceFirst('{n}', '${vm.placesCount}'), 14, Z.navy, w: bold),
+            T(ready ? 'Only show the ones that match your interests?' : 'Tell us what you like and the map shows only that.', 12, Z.secondary, lh: 1.35),
+          ], gap: 2),
+        ),
+      ], gap: 12, fill: true),
+      Rw([
+        Expanded(child: Pill(tr('Not now'), vm.snoozeCrowdHint, filled: false)),
+        Expanded(child: ready ? Pill(tr('Turn on filter'), vm.acceptCrowdHint) : Pill(tr('Choose interests'), () => Nav.go(const InterestsRoute()))),
+      ], gap: 8, fill: true),
+    ], gap: 10, fill: true));
   }
 }
 
