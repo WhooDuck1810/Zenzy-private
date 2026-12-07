@@ -85,7 +85,7 @@ class _ShopCard extends StatelessWidget {
           switch (shop.status) {
             'APPROVED' => Tag(tr('Approved'), bg: mint, fg: green),
             'PENDING' => Tag(tr('Pending review'), bg: peach, fg: orange),
-            _ => Tag(tr('Rejected'), bg: blush, fg: Z.coral),
+            _ => Tag(tr('Rejected'), bg: blush, fg: Z.coralDeep),
           },
         ], gap: 12, fill: true),
       ),

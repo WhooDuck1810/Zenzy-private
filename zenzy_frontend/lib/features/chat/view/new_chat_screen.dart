@@ -12,7 +12,10 @@ import '../viewmodel/new_chat_view_model.dart';
 /// Bắt đầu chat 1-1 với một người bạn, hoặc tạo nhóm bạn bè.
 /// Chỉ vẽ giao diện; lựa chọn và việc tạo hội thoại nằm ở [NewChatViewModel].
 class NewChatPage extends StatefulWidget {
-  const NewChatPage({super.key});
+  const NewChatPage({super.key, this.draft = ''});
+
+  /// Tin soạn sẵn cho cuộc trò chuyện sắp mở (rủ bạn tới một cửa hàng).
+  final String draft;
   @override
   State<NewChatPage> createState() => _NewChatPageState();
 }
@@ -30,7 +33,7 @@ class _NewChatPageState extends State<NewChatPage> {
     if (vm.group) return vm.toggle(f.user.id);
     final c = await vm.openDirect(f.user.id);
     if (c != null) {
-      Nav.replace(ConversationRoute(c.id, f.user.displayName, otherUserId: f.user.id));
+      Nav.replace(ConversationRoute(c.id, f.user.displayName, otherUserId: f.user.id, draft: widget.draft));
     } else if (vm.error != null) {
       toast(errorText(vm.error!));
     }
@@ -39,7 +42,7 @@ class _NewChatPageState extends State<NewChatPage> {
   Future<void> _createGroup() async {
     final c = await vm.createGroup();
     if (c != null) {
-      Nav.replace(ConversationRoute(c.id, c.name ?? vm.groupName));
+      Nav.replace(ConversationRoute(c.id, c.name ?? vm.groupName, draft: widget.draft));
     } else if (vm.error != null) {
       toast(errorText(vm.error!));
     }
@@ -51,7 +54,7 @@ class _NewChatPageState extends State<NewChatPage> {
         builder: (context, _) => Screen(
           bg: Z.white,
           child: Col([
-            const TopBar('New message', onBack: Nav.back),
+            TopBar(widget.draft.isEmpty ? 'New message' : 'Invite a friend', onBack: Nav.back),
             Padding(
               padding: const EdgeInsets.all(16),
               child: Segmented([tr('Direct'), tr('Group')], vm.group ? 1 : 0, (i) => vm.setGroup(i == 1)),

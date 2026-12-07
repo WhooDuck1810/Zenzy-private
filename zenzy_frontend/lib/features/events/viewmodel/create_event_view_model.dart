@@ -49,6 +49,17 @@ class CreateEventViewModel extends ChangeNotifier {
   double latitude;
   double longitude;
 
+  /// Ảnh sự kiện và bản thu nhỏ cho ghim bản đồ; null khi không có ảnh.
+  String? coverUrl;
+  String? thumbUrl;
+  bool coverUploading = false;
+
+  /// Người dùng đã đổi hoặc bỏ ảnh. Khi sửa, chỉ gửi ảnh nếu nó đổi, để không xoá nhầm ảnh đang có.
+  bool _coverChanged = false;
+
+  /// Người dùng đã tự chọn điểm trên bản đồ (không thì là vị trí hiện tại).
+  bool placePicked = false;
+
   bool busy = false;
 
   /// Lỗi của lần gửi gần nhất; dữ liệu đã nhập được giữ lại để thử lại (UC-11).
@@ -78,7 +89,7 @@ class CreateEventViewModel extends ChangeNotifier {
   /// Live pin tự tính giờ kết thúc; sự kiện có lịch thì kết thúc phải sau bắt đầu.
   bool get timesValid => live || end.isAfter(start);
 
-  bool get canSubmit => titleValid && maxValid && timesValid && !busy;
+  bool get canSubmit => titleValid && maxValid && timesValid && !busy && !coverUploading;
 
   // ---- nhập liệu ------------------------------------------------------------------------------
 
@@ -95,6 +106,26 @@ class CreateEventViewModel extends ChangeNotifier {
   void setLocation(double lat, double lng) => _change(() {
         latitude = lat;
         longitude = lng;
+        placePicked = true;
+      });
+
+  // Ảnh do màn hình chọn và tải lên; ViewModel chỉ giữ trạng thái và kết quả.
+
+  void startCoverUpload() => _change(() => coverUploading = true);
+
+  /// [url] là null khi người dùng huỷ hoặc tải lỗi: giữ ảnh cũ.
+  void finishCoverUpload(String? url, [String? thumb]) => _change(() {
+        coverUploading = false;
+        if (url == null) return;
+        coverUrl = url;
+        thumbUrl = thumb;
+        _coverChanged = true;
+      });
+
+  void removeCover() => _change(() {
+        coverUrl = null;
+        thumbUrl = null;
+        _coverChanged = true;
       });
 
   void _change(VoidCallback f) {
@@ -116,6 +147,11 @@ class CreateEventViewModel extends ChangeNotifier {
       live = e.isLive;
       latitude = e.latitude;
       longitude = e.longitude;
+      placePicked = true;
+      if (!_coverChanged) {
+        coverUrl = e.coverUrl;
+        thumbUrl = e.thumbUrl;
+      }
       start = DateTime.tryParse(e.startTime)?.toLocal() ?? start;
       end = DateTime.tryParse(e.endTime)?.toLocal() ?? end;
       _notify();
@@ -136,6 +172,8 @@ class CreateEventViewModel extends ChangeNotifier {
         'longitude': longitude,
         'audience': everyone ? 'EVERYONE' : 'CLOSE_FRIENDS',
         'max_participants': maxParticipants,
+        if (_coverChanged) 'cover_url': coverUrl,
+        if (_coverChanged) 'thumb_url': thumbUrl,
         if (live && !editing) 'end_time': _now().toUtc().add(Duration(hours: durationHours)).toIso8601String(),
         if (!live) 'start_time': start.toUtc().toIso8601String(),
         if (!live) 'end_time': end.toUtc().toIso8601String(),

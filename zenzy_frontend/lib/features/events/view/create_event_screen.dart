@@ -6,6 +6,7 @@ import '../../../ui/components.dart';
 import '../../../ui/design/design.dart';
 import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
+import '../../../ui/shell.dart' show pickAndUploadCover;
 import '../../../ui/time.dart';
 import '../viewmodel/create_event_view_model.dart';
 import 'place_picker.dart';
@@ -50,6 +51,36 @@ class _EventEditorPageState extends State<EventEditorPage> {
     onPicked(DateTime(d.year, d.month, d.day, t.hour, t.minute));
   }
 
+  Future<void> _pickCover() async {
+    if (vm.coverUploading) return;
+    vm.startCoverUpload();
+    final p = await pickAndUploadCover('EVENT_IMAGE');
+    vm.finishCoverUpload(p?.url, p?.thumbUrl);
+  }
+
+  Widget _cover() => Bx(
+        w: double.infinity,
+        h: vm.coverUrl == null ? 96 : 150,
+        r: 16,
+        bg: Z.lavender,
+        clip: true,
+        onTap: _pickCover,
+        child: Stack(alignment: Alignment.center, children: [
+          if (vm.coverUrl != null) Positioned.fill(child: NetImage(vm.coverUrl)),
+          Bx(
+            r: 100,
+            bg: Z.white,
+            pad: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            child: Rw([
+              const Svg('cshop/camera'),
+              T(vm.coverUploading ? 'Uploading…' : (vm.coverUrl == null ? 'Add event photo' : 'Change photo'), 12, Z.navy, w: semiBold),
+            ], gap: 6),
+          ),
+          if (vm.coverUrl != null && !vm.coverUploading)
+            Positioned(right: 8, top: 8, child: IconBtn('cshop/trash_2', 'Remove photo', vm.removeCover, bg: Z.white)),
+        ]),
+      );
+
   Future<void> _submit() async {
     final saved = await vm.submit();
     if (saved == null) return;
@@ -65,7 +96,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
             minH: 52,
             r: 16,
             bg: Z.white,
-            border: bad ? Z.coral : Z.lavender,
+            border: bad ? Z.coral : Z.inputBorder,
             pad: const EdgeInsets.symmetric(horizontal: 12),
             align: Alignment.centerLeft,
             onTap: () => _pick(v, set),
@@ -84,8 +115,14 @@ class _EventEditorPageState extends State<EventEditorPage> {
               TopBar(vm.editing ? 'Edit event' : (vm.live ? 'Create Live Pin' : 'Create event'), onBack: Nav.back),
               PageBody([
                 if (!vm.editing) Segmented([tr('Live now'), tr('Scheduled')], vm.live ? 0 : 1, (i) => vm.setLive(i == 0)),
-                Segmented([for (final t in eventTypeNames) tr(t)], vm.typeIndex, vm.setType),
-                Field(vm.title, vm.setTitle, 'Give your pin a title',
+                _cover(),
+                Col([
+                  const T('Type', 13, Z.navy, w: bold),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final (i, t) in eventTypeNames.indexed) SelectChip(t, vm.typeIndex == i, () => vm.setType(i)),
+                  ]),
+                ], gap: 6, fill: true),
+                Field(vm.title, vm.setTitle, vm.live ? 'Give your pin a title' : 'Give your event a title',
                     label: tr('Title'), maxLength: 80, error: vm.showTitleError ? tr('3 to 80 characters') : null),
                 Field(vm.description, vm.setDescription, "What's happening? Who should come?",
                     label: tr('Description'), singleLine: false, minHeight: 96, maxLength: 1000),
@@ -96,7 +133,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
                     minH: 52,
                     r: 16,
                     bg: Z.white,
-                    border: Z.lavender,
+                    border: Z.inputBorder,
                     pad: const EdgeInsets.symmetric(horizontal: 16),
                     onTap: () async {
                       final p = await pickPlace(LatLon(vm.latitude, vm.longitude));
@@ -104,7 +141,15 @@ class _EventEditorPageState extends State<EventEditorPage> {
                     },
                     child: Rw([
                       const Svg('s14/map_pin'),
-                      Expanded(child: T('${vm.latitude.toStringAsFixed(5)}, ${vm.longitude.toStringAsFixed(5)}', 14, Z.navy)),
+                      Expanded(
+                        child: T(
+                            vm.placePicked
+                                ? '${tr('Chosen on the map')} · ${Time.distance(LatLon(vm.latitude, vm.longitude).distanceTo(app.center))}'
+                                : tr('Current map location'),
+                            14,
+                            Z.navy,
+                            maxLines: 1),
+                      ),
                       const T('Change', 12, Z.coral, w: bold),
                     ], gap: 10, fill: true),
                   ),
@@ -138,7 +183,7 @@ class _EventEditorPageState extends State<EventEditorPage> {
                   child: Col([
                     if (vm.error != null) T(errorText(vm.error!), 13, Z.coral, w: semiBold),
                     PrimaryButton(vm.editing ? tr('Save changes') : tr('Post to Map'), _submit,
-                        enabled: vm.titleValid && vm.maxValid && vm.timesValid, loading: vm.busy),
+                        enabled: vm.titleValid && vm.maxValid && vm.timesValid && !vm.coverUploading, loading: vm.busy),
                     const NavBarSpace(),
                   ], gap: 8, fill: true),
                 ),

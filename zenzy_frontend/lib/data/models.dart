@@ -273,6 +273,8 @@ class Event {
     this.cancelReason,
     this.pendingRequests = 0,
     this.tags = const [],
+    this.coverUrl,
+    this.thumbUrl,
   });
   final String id;
   final String hostId;
@@ -305,9 +307,15 @@ class Event {
   /// Sở thích mà tiêu đề và mô tả khớp (server tính).
   final List<String> tags;
 
+  /// Ảnh sự kiện, và bản thu nhỏ cho ghim bản đồ.
+  final String? coverUrl;
+  final String? thumbUrl;
+
   factory Event.fromJson(Json j) => Event(
         id: str(j['id']),
         hostId: str(j['host_id']),
+        coverUrl: strOrNull(j['cover_url']),
+        thumbUrl: strOrNull(j['thumb_url']),
         title: str(j['title']),
         type: str(j['type'], 'EVENT'),
         description: str(j['description']),
@@ -403,6 +411,7 @@ class Shop {
     required this.longitude,
     this.hours = '',
     this.coverUrl,
+    this.thumbUrl,
     this.hasActiveDeal = false,
     this.activeDeal,
     this.description = '',
@@ -421,6 +430,9 @@ class Shop {
   final double longitude;
   final String hours;
   final String? coverUrl;
+
+  /// Bản thu nhỏ của ảnh bìa, cho ghim bản đồ.
+  final String? thumbUrl;
   final bool hasActiveDeal;
   final Deal? activeDeal;
   final String description;
@@ -444,6 +456,7 @@ class Shop {
         longitude: dbl(j['longitude']),
         hours: str(j['hours']),
         coverUrl: strOrNull(j['cover_url']),
+        thumbUrl: strOrNull(j['thumb_url']),
         hasActiveDeal: boolOf(j['has_active_deal']),
         activeDeal: j['active_deal'] is Map ? Deal.fromJson(asJson(j['active_deal'])) : null,
         description: str(j['description']),
@@ -567,9 +580,11 @@ class SearchHit {
     this.placeName,
     required this.latitude,
     required this.longitude,
+    this.coverUrl,
+    this.thumbUrl,
   });
 
-  /// SHOP | EVENT
+  /// SHOP, hoặc loại sự kiện (EVENT | SPORTS | STUDY | OTHER).
   final String type;
   final double? distanceM;
   final String id;
@@ -579,6 +594,8 @@ class SearchHit {
   final String? placeName;
   final double latitude;
   final double longitude;
+  final String? coverUrl;
+  final String? thumbUrl;
   factory SearchHit.fromJson(Json j) => SearchHit(
         type: str(j['type']),
         distanceM: dblOrNull(j['distance_m']),
@@ -589,6 +606,8 @@ class SearchHit {
         placeName: strOrNull(j['place_name']),
         latitude: dbl(j['latitude']),
         longitude: dbl(j['longitude']),
+        coverUrl: strOrNull(j['cover_url']),
+        thumbUrl: strOrNull(j['thumb_url']),
       );
 }
 
@@ -599,6 +618,8 @@ class Post {
     this.text = '',
     this.photoUrls = const [],
     this.placeName,
+    this.latitude,
+    this.longitude,
     this.likeCount = 0,
     this.commentCount = 0,
     this.likedByMe = false,
@@ -612,6 +633,10 @@ class Post {
   final String text;
   final List<String> photoUrls;
   final String? placeName;
+
+  /// Nơi đăng bài (người lạ chỉ nhận vị trí làm tròn ~100 m); null khi bài không gắn vị trí.
+  final double? latitude;
+  final double? longitude;
   final int likeCount;
   final int commentCount;
   final bool likedByMe;
@@ -630,6 +655,8 @@ class Post {
         text: str(j['text']),
         photoUrls: [for (final u in (j['photo_urls'] as List? ?? const [])) u.toString()],
         placeName: strOrNull(j['place_name']),
+        latitude: dblOrNull(j['latitude']),
+        longitude: dblOrNull(j['longitude']),
         likeCount: intOf(j['like_count']),
         commentCount: intOf(j['comment_count']),
         likedByMe: boolOf(j['liked_by_me']),
@@ -645,6 +672,8 @@ class Post {
         text: text ?? this.text,
         photoUrls: photoUrls,
         placeName: placeName,
+        latitude: latitude,
+        longitude: longitude,
         likeCount: likeCount ?? this.likeCount,
         commentCount: commentCount ?? this.commentCount,
         likedByMe: likedByMe ?? this.likedByMe,

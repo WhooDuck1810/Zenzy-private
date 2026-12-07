@@ -1,10 +1,13 @@
 import 'package:flutter/widgets.dart';
 
+import '../../../../data/api.dart' show ApiException;
 import '../../../../data/models.dart';
+import '../../../../data/session.dart';
 import '../../../../ui/components.dart';
 import '../../../../ui/design/design.dart';
 import '../../../../ui/i18n.dart';
 import '../../../../ui/nav.dart';
+import '../../../map/view/map_helpers.dart' show showOnMap;
 import '../../../report/view/report_sheet.dart';
 import '../../../../ui/time.dart';
 import '../../viewmodel/post_actions.dart';
@@ -56,6 +59,49 @@ class PostCard extends StatelessWidget {
         ], fill: true));
   }
 
+  /// "Đi cùng": mở chat với người đăng, có sẵn lời nhắn (người dùng tự bấm gửi). Chỉ chat được với bạn bè, nên với
+  /// người lạ thì mở trang cá nhân để kết bạn trước.
+  Future<void> _goTogether(PublicUser author, String place) async {
+    try {
+      final c = await app.chat.openDirect(author.id);
+      Nav.go(ConversationRoute(c.id, author.displayName,
+          otherUserId: author.id, draft: tr('Can I join you at {place}?').replaceFirst('{place}', place)));
+    } on ApiException catch (e) {
+      if (e.code == 'NOT_FRIENDS') {
+        toast(tr('Add this person as a friend first, then you can go together.'));
+        Nav.go(ProfileRoute(author.id));
+      } else {
+        toast(errorText(e));
+      }
+    } catch (e) {
+      toast(errorText(e));
+    }
+  }
+
+  /// Thẻ nơi check-in: tên nơi, khoảng cách, bấm để xem trên bản đồ, và nút "Đi cùng".
+  Widget _place(String place) {
+    final at = p.latitude != null && p.longitude != null ? LatLon(p.latitude!, p.longitude!) : null;
+    final author = p.author;
+    return Bx(
+      w: double.infinity,
+      minH: 56,
+      r: 14,
+      bg: Z.lavender,
+      pad: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      onTap: at == null ? null : () => showOnMap(at),
+      child: Rw([
+        const Bx(w: 36, h: 36, r: 11, bg: Z.white, align: Alignment.center, child: Svg('s09/map_pin', tint: Z.coral)),
+        Expanded(
+          child: Col([
+            T(place, 13, Z.navy, w: semiBold, maxLines: 1),
+            if (at != null) T('${Time.distance(at.distanceTo(app.center))} ${tr('away')} · ${tr('View on map')}', 11, Z.purple, maxLines: 1),
+          ], gap: 2),
+        ),
+        if (!p.isMine && author != null) Pill(tr('Go together'), () => _goTogether(author, place), filled: false),
+      ], gap: 10, fill: true),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Bx(
         w: double.infinity,
@@ -70,10 +116,7 @@ class PostCard extends StatelessWidget {
             Expanded(
               child: Col([
                 T(p.author?.displayName ?? '', 14, Z.navy, w: bold),
-                Rw([
-                  T(Time.ago(p.createdAt), 11, Z.purple),
-                  if ((p.placeName ?? '').trim().isNotEmpty) ...[const Svg('s10/dot'), Flexible(child: T(p.placeName!, 11, Z.coral, w: semiBold, maxLines: 1))],
-                ], gap: 6),
+                T(Time.ago(p.createdAt), 11, Z.purple),
               ], gap: 2),
             ),
             Semantics(button: true, label: tr('More'), child: Bx(w: 44, h: 44, align: Alignment.center, onTap: _menu, child: const Svg('s10/ellipsis'))),
@@ -88,6 +131,7 @@ class PostCard extends StatelessWidget {
                   Expanded(child: AspectRatio(aspectRatio: 1, child: Bx(onTap: onOpen, child: NetImage(u, r: 12)))),
                 if (p.photoUrls.length - i == 1) const Expanded(child: SizedBox()),
               ], gap: 6, fill: true),
+          if ((p.placeName ?? '').trim().isNotEmpty) _place(p.placeName!.trim()),
           Rw([
             Bx(
               minH: 44,
@@ -96,7 +140,7 @@ class PostCard extends StatelessWidget {
                 if (!await actions.toggleLike(p, onChange)) toast(errorText(actions.error!));
               },
               child: Rw([
-                Svg('s10/heart_off', tint: p.likedByMe ? Z.coral : null),
+                Svg(p.likedByMe ? 's10/heart_filled' : 's10/heart', tint: p.likedByMe ? Z.coral : null),
                 T('${p.likeCount}', 13, p.likedByMe ? Z.coral : Z.purple, w: semiBold),
               ], gap: 6),
             ),

@@ -92,7 +92,7 @@ class _PostEditorPageState extends State<PostEditorPage> {
                           h: 76,
                           r: 12,
                           bg: Z.canvas,
-                          border: Z.lavender,
+                          border: Z.inputBorder,
                           align: Alignment.center,
                           onTap: _addPhoto,
                           child: Col([

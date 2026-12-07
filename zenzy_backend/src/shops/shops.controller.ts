@@ -23,6 +23,7 @@ const shopFields = {
     .max(100),
   hours: z.string().trim().max(60),
   cover_url: zUrl.nullable(),
+  thumb_url: zUrl.nullable(),
 };
 const zCreateShop = z.object({
   ...shopFields,
@@ -30,6 +31,7 @@ const zCreateShop = z.object({
   menu: shopFields.menu.default([]),
   hours: shopFields.hours.default(''),
   cover_url: shopFields.cover_url.default(null),
+  thumb_url: shopFields.thumb_url.default(null),
 });
 const zUpdateShop = z.object(shopFields).partial();
 
@@ -48,8 +50,8 @@ export class ShopsController {
   ) {}
 
   /** Cover and menu photos must be this server's own uploads (see MediaService.assertOwnMediaUrls). */
-  private checkPhotos(dto: { cover_url?: string | null; menu?: Array<{ photo_url?: string | null }> }) {
-    this.media.assertOwnMediaUrls([dto.cover_url, ...(dto.menu ?? []).map((m) => m.photo_url)]);
+  private checkPhotos(dto: { cover_url?: string | null; thumb_url?: string | null; menu?: Array<{ photo_url?: string | null }> }) {
+    this.media.assertOwnMediaUrls([dto.cover_url, dto.thumb_url, ...(dto.menu ?? []).map((m) => m.photo_url)]);
     return dto;
   }
 

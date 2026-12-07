@@ -7,7 +7,8 @@ import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../../ui/state.dart';
 import '../../../ui/time.dart';
-import '../../map/view/map_helpers.dart' show showOnMap;
+import '../../map/view/map_helpers.dart' show openDirections, showOnMap;
+import '../../map/view/widgets/place_visuals.dart';
 import '../../report/view/report_sheet.dart';
 import '../viewmodel/shop_detail_view_model.dart';
 import '../viewmodel/shop_reviews_view_model.dart';
@@ -49,9 +50,7 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                     width: double.infinity,
                     child: Stack(children: [
                       Positioned.fill(
-                        child: shop.coverUrl != null
-                            ? NetImage(shop.coverUrl)
-                            : Bx(bg: Z.navy, align: Alignment.center, child: Svg('shop/store', w: 56, h: 56, tint: alpha(Z.white, 0.5))),
+                        child: PlaceHero(icon: 'shop/store', photo: shop.coverUrl, gradient: shopGradient),
                       ),
                       Col([
                         const StatusBarSpace(darkIcons: false),
@@ -84,11 +83,14 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                             T('${shop.ratingAverage!.toStringAsFixed(1)} · ${shop.ratingCount} ${tr(shop.ratingCount == 1 ? 'review' : 'reviews')}', 12, Z.secondary,
                                 w: semiBold),
                           ], gap: 6),
-                        Rw([
-                          const Svg('s08/map_pin'),
-                          Flexible(child: T(shop.address, 12, Z.secondary, maxLines: 2)),
-                          T('· ${Time.distance(vm.distanceTo(shop))}', 12, Z.purple, w: semiBold),
-                        ], gap: 5),
+                        Bx(
+                          onTap: () => showOnMap(LatLon(shop.latitude, shop.longitude)),
+                          child: Rw([
+                            const Svg('s08/map_pin'),
+                            Flexible(child: T(shop.address, 12, Z.secondary, maxLines: 2)),
+                            T('· ${Time.distance(vm.distanceTo(shop))}', 12, Z.purple, w: semiBold),
+                          ], gap: 5),
+                        ),
                         if (shop.hours.trim().isNotEmpty)
                           Rw([const Svg('cshop/clock', w: 14, h: 14), T('${tr('Open')} ${shop.hours}', 12, Z.secondary)], gap: 5),
                       ], gap: 7),
@@ -101,11 +103,21 @@ class _ShopDetailPageState extends State<ShopDetailPage> {
                       if (shop.activeDeal != null) DealBanner(shop.activeDeal!),
                       if (shop.description.trim().isNotEmpty) T(shop.description, 13, Z.secondary, lh: 1.5),
                       Rw([
-                        Expanded(
-                          child: SecondaryButton(tr('View on map'), () => showOnMap(LatLon(shop.latitude, shop.longitude)), icon: 's06/navigation'),
-                        ),
+                        Expanded(child: PrimaryButton(tr('Directions'), () => openDirections(LatLon(shop.latitude, shop.longitude)), icon: 's06/navigation')),
+                        // Cửa hàng chưa duyệt thì bạn bè chưa xem được, nên chưa rủ.
+                        if (shop.status == 'APPROVED')
+                          Expanded(
+                            child: SecondaryButton(
+                                tr('Invite friends'),
+                                () => Nav.go(NewChatRoute(
+                                    draft: tr('Want to go to {place} together?').replaceFirst('{place}', [shop.name, if (shop.address.isNotEmpty) '(${shop.address})'].join(' ')))),
+                                icon: 's03/users'),
+                          ),
+                      ], gap: 8, fill: true),
+                      Rw([
+                        Expanded(child: SecondaryButton(tr('View on map'), () => showOnMap(LatLon(shop.latitude, shop.longitude)), icon: 's08/map_pin')),
                         if (ShopDetailViewModel.canCreateDeal(shop))
-                          Expanded(child: PrimaryButton(tr('Flash deal'), () => Nav.go(DealEditorRoute(id)), icon: 's08/zap')),
+                          Expanded(child: SecondaryButton(tr('Flash deal'), () => Nav.go(DealEditorRoute(id)), icon: 's08/zap')),
                       ], gap: 8, fill: true),
                       const Rw([Expanded(child: T('Menu', 18, Z.navy, w: bold)), T('Prices in VND', 10, Z.secondary)], fill: true),
                       if (shop.menu.isEmpty) T(tr('No menu items yet.'), 13, Z.secondary),

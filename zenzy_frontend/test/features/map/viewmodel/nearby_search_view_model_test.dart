@@ -261,6 +261,27 @@ void main() {
       });
     });
 
+    test('before typing, nearby places are suggested and follow the chosen tab; a failure leaves none', () {
+      repo.hits = const [_hit, SearchHit(type: 'SPORTS', id: 'e1', title: 'Football', latitude: 10.8, longitude: 106.7)];
+      withVm((async, vm) {
+        vm.loadNearby();
+        async.flushMicrotasks();
+        expect(repo.calls.last, 'search::null r=5000');
+        expect(vm.idle, isTrue);
+        expect(vm.suggestions.length, 2);
+        vm.setFilter(SearchFilter.events);
+        expect(vm.suggestions.single.id, 'e1');
+        vm.setFilter(SearchFilter.shops);
+        expect(vm.suggestions.single.name, 'Cafe');
+        vm.setQuery('x');
+        expect(vm.idle, isFalse);
+        repo.failWith = Exception('offline');
+        vm.loadNearby();
+        async.flushMicrotasks();
+        expect(vm.suggestions, isEmpty);
+      });
+    });
+
     test('results that arrive after the user typed more are dropped', () {
       repo.hits = const [_hit];
       withVm((async, vm) {

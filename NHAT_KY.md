@@ -2,6 +2,16 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-07 (đợt 20): ảnh trên ghim, ảnh sự kiện, bản đồ màu riêng, sửa theo đánh giá giao diện (1.11.0)
+
+- Server: sự kiện có `cover_url` và `thumb_url`, cửa hàng có thêm `thumb_url`; link ảnh phải là ảnh tải lên server mình.
+  Đổi ảnh mà không gửi ảnh nhỏ thì ảnh nhỏ cũ bị bỏ, để ghim không hiện ảnh cũ. Trang admin có link ảnh của sự kiện bị báo cáo.
+- App: `PlaceThumb` / `PlaceHero` (`place_visuals.dart`) dùng chung cho ghim, danh sách, tìm kiếm và trang chi tiết.
+  Cửa hàng tạo trước 1.11 chưa có ảnh nhỏ nên ghim dùng ảnh bìa; chủ quán đổi ảnh bìa là có ảnh nhỏ.
+- Mạng: chỉ tự thử lại (0,4 s rồi 1,2 s) khi đọc hoặc khi ghi có idempotency key; quá thời gian chờ thì báo lỗi ngay.
+- Đã kiểm tra: test server 112/112, `flutter analyze` sạch, test app; xem trên bản web chạy local: ghim có ảnh, form sự
+  kiện (ảnh 285 KB, ảnh nhỏ 9,5 KB), Đi cùng, Rủ bạn, tìm kiếm. **Chưa** thử trên điện thoại thật.
+
 ## 2026-12-07 (đợt 19): bật thông báo đẩy khi app đã tắt (1.10.1)
 
 - Dự án Firebase đã tạo; `google-services.json` nằm trên máy (không commit), khoá service account nằm trong SSM.

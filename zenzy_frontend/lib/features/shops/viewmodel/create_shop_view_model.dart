@@ -32,6 +32,9 @@ class CreateShopViewModel extends ChangeNotifier {
   String address = '';
   String hours = '';
   String? coverUrl;
+
+  /// Bản thu nhỏ của ảnh bìa, cho ghim bản đồ.
+  String? thumbUrl;
   double latitude;
   double longitude;
   final _menu = <MenuDraft>[];
@@ -78,9 +81,11 @@ class CreateShopViewModel extends ChangeNotifier {
   void startCoverUpload() => _change(() => coverUploading = true);
 
   /// [url] là null khi người dùng huỷ hoặc tải lỗi: giữ ảnh bìa cũ.
-  void finishCoverUpload(String? url) => _change(() {
+  void finishCoverUpload(String? url, [String? thumb]) => _change(() {
         coverUploading = false;
-        if (url != null) coverUrl = url;
+        if (url == null) return;
+        coverUrl = url;
+        thumbUrl = thumb;
       });
 
   void startItemPhotoUpload(int i) => _change(() => photoUploadingFor = i);
@@ -100,6 +105,7 @@ class CreateShopViewModel extends ChangeNotifier {
       address = s.address;
       hours = s.hours;
       coverUrl = s.coverUrl;
+      thumbUrl = s.thumbUrl;
       latitude = s.latitude;
       longitude = s.longitude;
       _menu
@@ -123,6 +129,7 @@ class CreateShopViewModel extends ChangeNotifier {
         'latitude': latitude,
         'longitude': longitude,
         'cover_url': coverUrl,
+        'thumb_url': thumbUrl,
         'menu': [
           for (final m in _menu) {'name': m.name.trim(), 'price': double.tryParse(m.price) ?? 0, 'photo_url': m.photoUrl},
         ],

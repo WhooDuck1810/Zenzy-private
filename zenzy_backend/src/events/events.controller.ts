@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, Headers, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { AbuseService, RateLimit } from '../core/abuse.service';
 import { z } from 'zod';
-import { CurrentUser, oid, parse, zDate, zLat, zLng } from '../common/http';
+import { CurrentUser, oid, parse, zDate, zLat, zLng, zUrl } from '../common/http';
+import { MediaService } from '../core/media.service';
 import { IdempotencyService } from '../core/support.services';
 import { UserDoc } from '../core/types';
 import { EventsService } from './events.service';
@@ -19,6 +20,8 @@ const eventFields = {
   end_time: zDate,
   max_participants: z.number().int().min(1).max(1000).nullable(),
   audience: z.enum(['EVERYONE', 'CLOSE_FRIENDS']),
+  cover_url: zUrl.nullable(),
+  thumb_url: zUrl.nullable(),
 };
 
 const zCreateEvent = z.object({
@@ -28,6 +31,8 @@ const zCreateEvent = z.object({
   start_time: eventFields.start_time.optional(), // omitted = starts now (live pin)
   max_participants: eventFields.max_participants.default(null),
   audience: eventFields.audience.default('EVERYONE'),
+  cover_url: eventFields.cover_url.default(null),
+  thumb_url: eventFields.thumb_url.default(null),
 });
 
 const zUpdateEvent = z.object(eventFields).partial();
@@ -54,6 +59,7 @@ export class EventsController {
     private readonly events: EventsService,
     private readonly idempotency: IdempotencyService,
     private readonly abuse: AbuseService,
+    private readonly media: MediaService,
   ) {}
 
   @Get()
@@ -67,6 +73,7 @@ export class EventsController {
   @Post()
   create(@CurrentUser() user: UserDoc, @Body() body: unknown, @Headers('idempotency-key') key?: string) {
     const dto = parse(zCreateEvent, body);
+    this.media.assertOwnMediaUrls([dto.cover_url, dto.thumb_url]);
     return this.idempotency.run(user._id, 'POST /events', key, () => this.events.create(user, dto));
   }
 
@@ -77,7 +84,9 @@ export class EventsController {
 
   @Patch(':event_id')
   update(@CurrentUser() user: UserDoc, @Param('event_id') eventId: string, @Body() body: unknown) {
-    return this.events.update(user, oid(eventId), parse(zUpdateEvent, body));
+    const dto = parse(zUpdateEvent, body);
+    this.media.assertOwnMediaUrls([dto.cover_url, dto.thumb_url]);
+    return this.events.update(user, oid(eventId), dto);
   }
 
   @Post(':event_id/cancel')

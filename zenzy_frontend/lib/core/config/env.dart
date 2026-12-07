@@ -38,6 +38,7 @@ class Env {
   static const homeLat = 10.8035;
   static const homeLng = 106.7350;
 
-  /// Tile OpenStreetMap miễn phí của OpenFreeMap (không cần API key).
-  static const mapStyle = 'https://tiles.openfreemap.org/styles/positron';
+  /// Kiểu bản đồ riêng của Zenzy (Positron của OpenFreeMap tô lại màu). Tile OpenStreetMap vẫn lấy miễn phí từ
+  /// OpenFreeMap, không cần API key.
+  static const mapStyle = 'assets/map/zenzy_style.json';
 }

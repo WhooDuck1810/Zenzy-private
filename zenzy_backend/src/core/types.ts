@@ -176,6 +176,9 @@ export interface EventDoc {
   max_participants: number | null;
   approved_count: number;
   audience: 'EVERYONE' | 'CLOSE_FRIENDS';
+  /** Event photo, and the small copy of it (about 200 px) that the map pins load. Absent on events made before 1.11. */
+  cover_url?: string | null;
+  thumb_url?: string | null;
   status: EventStatus;
   /** Status to restore when an admin dismisses the reports that hid the event. */
   status_before_hidden?: EventStatus | null;
@@ -220,6 +223,8 @@ export interface ShopDoc {
   /** Free-text opening hours, e.g. "07:00 – 22:00" (shown on the shop screen). */
   hours: string;
   cover_url: string | null;
+  /** Small copy of the cover (about 200 px) that the map pins load. Absent on shops made before 1.11. */
+  thumb_url?: string | null;
   /** Average stars and number of the VISIBLE reviews (kept up to date by ShopsService.refreshRating). */
   rating_avg?: number | null;
   rating_count?: number;

@@ -146,9 +146,9 @@ class TermsText extends StatelessWidget {
         width: double.infinity,
         child: T.rich([
           span('By continuing, you agree to Zenzy’s '),
-          span('Terms of Service', color: Z.rose, w: semiBold, underline: true),
+          span('Terms of Service', color: Z.coral, w: semiBold, underline: true),
           span(' and '),
-          span('Privacy Policy', color: Z.rose, w: semiBold, underline: true),
+          span('Privacy Policy', color: Z.coral, w: semiBold, underline: true),
         ], 12, Z.purple, lh: 1.4, align: TextAlign.center),
       );
 }

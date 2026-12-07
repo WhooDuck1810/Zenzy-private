@@ -92,7 +92,8 @@
     const owner = t.owner ? `${esc(t.owner.display_name)} (@${esc(t.owner.username)})` : 'unknown';
     let body = '';
     if (item.target_type === 'POST') body = `${esc(t.text)}${t.photo_urls?.length ? `\n[${t.photo_urls.length} photo(s)]` : ''}`;
-    if (item.target_type === 'EVENT') body = `<b>${esc(t.title)}</b> · ${esc(t.type)}\n${esc(t.description)}\n${esc(t.place_name)} · ${when(t.start_time)}`;
+    if (item.target_type === 'EVENT') body = `<b>${esc(t.title)}</b> · ${esc(t.type)}\n${esc(t.description)}\n${esc(t.place_name)} · ${when(t.start_time)}${t.cover_url ? `
+<a href="${esc(t.cover_url)}" target="_blank" rel="noreferrer">Event photo</a>` : ''}`;
     if (item.target_type === 'SHOP') body = `<b>${esc(t.name)}</b>\n${esc(t.description)}\n${esc(t.address)}`;
     if (item.target_type === 'USER') body = `Bio: ${esc(t.bio)}\nWarnings: ${t.warnings}`;
     return `<div class="target">${body}</div><div class="muted">Owner: ${owner} · status ${esc(t.status)}${t.hidden ? ' · hidden' : ''}</div>`;

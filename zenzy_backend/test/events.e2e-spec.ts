@@ -44,6 +44,21 @@ describe('Events and live pins', () => {
     expect(first.body).toMatchObject({ status: 'OPEN', is_live: true, host_id: host.id });
   });
 
+  it('keeps an event photo with its map thumbnail, and drops the thumbnail when the photo changes', async () => {
+    const owner = await registerUser(ctx);
+    const cover = 'https://cdn.example.com/e.jpg';
+    const thumb = 'https://cdn.example.com/e-small.jpg';
+    expect((await create(owner, { thumb_url: thumb }).expect(201)).body).toMatchObject({ cover_url: null, thumb_url: null });
+    const e = (await create(owner, { cover_url: cover, thumb_url: thumb }).expect(201)).body;
+    expect(e).toMatchObject({ cover_url: cover, thumb_url: thumb });
+    await create(owner, { cover_url: 'not a link' }).expect(400);
+
+    const patch = async (b: object) => (await ctx.http().patch(`/v1/events/${e.id}`).set(auth(owner)).send(b).expect(200)).body;
+    expect(await patch({ title: 'Another title' })).toMatchObject({ cover_url: cover, thumb_url: thumb });
+    expect(await patch({ cover_url: 'https://cdn.example.com/new.jpg' })).toMatchObject({ cover_url: 'https://cdn.example.com/new.jpg', thumb_url: null });
+    expect(await patch({ cover_url: null, thumb_url: thumb })).toMatchObject({ cover_url: null, thumb_url: null });
+  });
+
   it('refuses a sixth active event with 409 EVENT_LIMIT (BR-02)', async () => {
     const owner = await registerUser(ctx);
     for (let i = 0; i < 5; i++) await create(owner, { title: `Event number ${i}` }).expect(201);

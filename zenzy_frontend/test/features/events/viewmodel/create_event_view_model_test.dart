@@ -66,6 +66,31 @@ void main() {
     });
   });
 
+  group('event photo', () {
+    test('an edit sends the photo only when the user changed it, so it is never wiped by accident', () async {
+      vm = create(editingId: 'e1');
+      await pumpEventQueue();
+      expect(vm.payload.containsKey('cover_url'), isFalse);
+      vm.startCoverUpload();
+      vm.finishCoverUpload(null);
+      expect(vm.payload.containsKey('cover_url'), isFalse, reason: 'cancelled');
+      vm.startCoverUpload();
+      vm.finishCoverUpload('big', 'small');
+      expect((vm.payload['cover_url'], vm.payload['thumb_url']), ('big', 'small'));
+      vm.removeCover();
+      expect(vm.payload.containsKey('cover_url'), isTrue);
+      expect((vm.payload['cover_url'], vm.payload['thumb_url']), (null, null));
+    });
+
+    test('cannot post while the photo is still uploading', () {
+      vm = create()..setTitle('Basketball');
+      vm.startCoverUpload();
+      expect(vm.canSubmit, isFalse);
+      vm.finishCoverUpload('big');
+      expect(vm.canSubmit, isTrue);
+    });
+  });
+
   group('payload', () {
     test('a live pin ends after the chosen duration, in UTC', () {
       vm = create()

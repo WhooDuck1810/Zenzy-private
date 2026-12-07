@@ -20,6 +20,8 @@ export interface EventInput {
   end_time: Date;
   max_participants: number | null;
   audience: 'EVERYONE' | 'CLOSE_FRIENDS';
+  cover_url: string | null;
+  thumb_url: string | null;
 }
 
 export function eventSummary(e: EventDoc, now = new Date()) {
@@ -39,6 +41,8 @@ export function eventSummary(e: EventDoc, now = new Date()) {
     participants_count: e.approved_count,
     spots_left: e.max_participants === null ? null : Math.max(0, e.max_participants - e.approved_count),
     audience: e.audience,
+    cover_url: e.cover_url ?? null,
+    thumb_url: e.thumb_url ?? null,
     status: e.status,
     // Interests the event is about, read from its title and description (see src/core/interests.ts).
     tags: interestTagsOf(e.title, e.description),
@@ -104,6 +108,8 @@ export class EventsService {
       max_participants: input.max_participants,
       approved_count: 0,
       audience: input.audience,
+      cover_url: input.cover_url,
+      thumb_url: input.cover_url ? input.thumb_url : null,
       status: hold ? 'HIDDEN' : 'OPEN',
       ...(hold ? { status_before_hidden: 'OPEN' as const } : {}),
       conversation_id: new ObjectId(),
@@ -162,6 +168,11 @@ export class EventsService {
     if (patch.description !== undefined) set.description = patch.description;
     if (patch.place_name !== undefined) set.place_name = patch.place_name;
     if (patch.audience !== undefined) set.audience = patch.audience;
+    // The thumbnail always belongs to the current photo: a new photo without one clears the old thumbnail.
+    if (patch.cover_url !== undefined) {
+      set.cover_url = patch.cover_url;
+      set.thumb_url = patch.cover_url ? (patch.thumb_url ?? null) : null;
+    }
     if (patch.latitude !== undefined || patch.longitude !== undefined) {
       set.loc = point(patch.latitude ?? event.loc.coordinates[1], patch.longitude ?? event.loc.coordinates[0]);
     }
