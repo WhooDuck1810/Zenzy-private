@@ -7,8 +7,12 @@
 - **PATCH** (`1.5.0` → `1.5.1`): sửa lỗi, chỉnh nhỏ, cập nhật tài liệu hoặc nhật ký.
 
 Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đầu bằng số bản đó. Số bản của app nằm ở
-`zenzy_frontend/pubspec.yaml` (`1.10.0+11000`: số sau dấu `+` là mã bản Android, tính bằng
+`zenzy_frontend/pubspec.yaml` (`1.10.1+11001`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
+
+## 1.10.1 (2026-12-07)
+**Thông báo đẩy khi app đã tắt** (FCM): APK được build kèm cấu hình Firebase, server có khoá để gửi. Cần cài APK mới và
+cho phép thông báo. Chỉ Android; code app và server không đổi.
 
 ## 1.10.0 (2026-12-05)
 **Gom nhóm ghim trên bản đồ**: cửa hàng và sự kiện nằm sát nhau trên màn hình (dưới 52 px) được gom thành một vòng tròn

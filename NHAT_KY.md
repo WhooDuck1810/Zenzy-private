@@ -2,6 +2,13 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-07 (đợt 19): bật thông báo đẩy khi app đã tắt (1.10.1)
+
+- Dự án Firebase đã tạo; `google-services.json` nằm trên máy (không commit), khoá service account nằm trong SSM.
+  `deploy-site.ps1` đọc file đó khi build APK, và gọi `update.sh` trên máy chủ nên API nạp luôn khoá.
+- APK từng bản được giữ ở `releases/apk/` (không commit).
+- Còn lại: thử trên điện thoại thật (tắt app, gửi tin nhắn từ tài khoản khác).
+
 ## 2026-12-05 (đợt 18): gom nhóm ghim trên bản đồ (1.10.0)
 
 - **Cách làm**: ghim là widget Flutter vẽ đè lên MapLibre (để nghiêng 3D vẫn đúng), nên gom nhóm làm trên máy, theo
