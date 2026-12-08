@@ -694,6 +694,16 @@ const viStrings = <String, String>{
   'Turn on filter': 'Bật lọc',
   'Choose interests': 'Chọn sở thích',
   'Show results': 'Xem kết quả',
+  'Done': 'Xong',
+  'Shop topics': 'Chủ đề của quán',
+  'What is your shop about?': 'Quán của bạn về gì?',
+  'Pick up to 3 topics': 'Chọn tối đa 3 chủ đề thôi nhé',
+  'Pick up to 3 topics. People who like them still see your shop when they filter the map.':
+      'Chọn tối đa 3 chủ đề. Ai thích chủ đề đó vẫn thấy quán khi lọc bản đồ theo sở thích.',
+  'Guessed from your text': 'Đang tự đoán',
+  'Helps people who like it find your shop': 'Giúp người có cùng gu tìm thấy quán',
+  'No topic yet, so people who filter the map by interests do not see this shop. Tap Edit shop to choose.':
+      'Quán chưa có chủ đề nên ai lọc bản đồ theo sở thích sẽ không thấy. Bấm "Sửa cửa hàng" để chọn.',
   'Coffee nearby': 'Cà phê gần đây',
   'Quick search': 'Tìm nhanh',
   'Sharing your location': 'Đang chia sẻ vị trí',

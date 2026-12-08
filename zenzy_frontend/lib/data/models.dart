@@ -422,6 +422,7 @@ class Shop {
     this.ratingAverage,
     this.ratingCount = 0,
     this.tags = const [],
+    this.topics = const [],
   });
   final String id;
   final String name;
@@ -446,7 +447,12 @@ class Shop {
   /// Số sao trung bình (1 chữ số thập phân) của các đánh giá đang hiện; null khi chưa có đánh giá.
   final double? ratingAverage;
   final int ratingCount;
+
+  /// Chủ đề của quán: [topics] nếu chủ quán đã chọn, không thì server đoán từ tên, mô tả và thực đơn.
   final List<String> tags;
+
+  /// Chủ đề do chủ quán chọn (chỉ có ở chi tiết và "Cửa hàng của tôi").
+  final List<String> topics;
 
   factory Shop.fromJson(Json j) => Shop(
         id: str(j['id']),
@@ -467,6 +473,7 @@ class Shop {
         ratingAverage: dblOrNull(asJson(j['rating'])['average']),
         ratingCount: intOf(asJson(j['rating'])['count']),
         tags: strList(j['tags']),
+        topics: strList(j['topics']),
       );
 }
 

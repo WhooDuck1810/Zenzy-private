@@ -225,6 +225,8 @@ export interface ShopDoc {
   cover_url: string | null;
   /** Small copy of the cover (about 200 px) that the map pins load. Absent on shops made before 1.11. */
   thumb_url?: string | null;
+  /** What the shop is about, picked by its owner from INTEREST_IDS. Absent or empty: read from its text (shopTags). */
+  topics?: string[];
   /** Average stars and number of the VISIBLE reviews (kept up to date by ShopsService.refreshRating). */
   rating_avg?: number | null;
   rating_count?: number;

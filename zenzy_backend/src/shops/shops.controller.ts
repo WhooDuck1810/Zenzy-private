@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Put, Query
 import { z } from 'zod';
 import { CurrentUser, oid, parse, zDate, zLat, zLng, zUrl } from '../common/http';
 import { RateLimit } from '../core/abuse.service';
+import { INTEREST_IDS } from '../core/interests';
 import { MediaService } from '../core/media.service';
 import { UserDoc } from '../core/types';
 import { ShopsService } from './shops.service';
@@ -24,6 +25,11 @@ const shopFields = {
   hours: z.string().trim().max(60),
   cover_url: zUrl.nullable(),
   thumb_url: zUrl.nullable(),
+  // Few on purpose: a shop that picks everything would pass every interests filter.
+  topics: z
+    .array(z.enum(INTEREST_IDS))
+    .max(3)
+    .transform((a) => [...new Set(a)]),
 };
 const zCreateShop = z.object({
   ...shopFields,
@@ -32,6 +38,7 @@ const zCreateShop = z.object({
   hours: shopFields.hours.default(''),
   cover_url: shopFields.cover_url.default(null),
   thumb_url: shopFields.thumb_url.default(null),
+  topics: shopFields.topics.default([]),
 });
 const zUpdateShop = z.object(shopFields).partial();
 

@@ -7,8 +7,16 @@
 - **PATCH** (`1.5.0` → `1.5.1`): sửa lỗi, chỉnh nhỏ, cập nhật tài liệu hoặc nhật ký.
 
 Mỗi bản có một tag `vX.Y.Z` trên GitHub, và tiêu đề commit bắt đầu bằng số bản đó. Số bản của app nằm ở
-`zenzy_frontend/pubspec.yaml` (`1.13.0+11300`: số sau dấu `+` là mã bản Android, tính bằng
+`zenzy_frontend/pubspec.yaml` (`1.14.0+11400`: số sau dấu `+` là mã bản Android, tính bằng
 `MAJOR*10000 + MINOR*100 + PATCH`, luôn tăng), của server ở `zenzy_backend/package.json` và `docs/openapi.yaml`.
+
+## 1.14.0 (2026-12-08)
+**Chủ quán tự chọn chủ đề** (tối đa 3) khi tạo hoặc sửa cửa hàng; lựa chọn này thay cho phần server đoán từ tên, mô tả và
+thực đơn, dùng cho bộ lọc sở thích và biểu tượng của quán. Chưa chọn thì server vẫn đoán. "Cửa hàng của tôi" nhắc khi quán
+chưa có chủ đề nào, và tải lại sau khi sửa. Phần đoán nhận thêm phở bò, phở gà, cơm gà, bánh xèo, gỏi cuốn, tiệm kem, chè
+thập cẩm, hiệu sách...
+API: `topics` ở `POST /shops`, `PATCH /shops/{id}` và chi tiết cửa hàng. Cần deploy server 1.14.0 trước khi phát hành app
+này; app cũ vẫn chạy.
 
 ## 1.13.0 (2026-12-08)
 **Gợi ý lọc khi bản đồ đông**: có từ 20 cửa hàng và sự kiện trở lên quanh đó thì bản đồ hiện thẻ "Quanh đây có N quán và

@@ -127,7 +127,8 @@ class Nav {
         transitionsBuilder: (_, animation, _, child) => FadeTransition(opacity: animation, child: child),
       );
 
-  static void go(AppRoute r) => _n.push(page(r));
+  /// Mở màn mới; Future xong khi màn đó đóng.
+  static Future<void> go(AppRoute r) => _n.push(page(r));
   static void back() => _n.maybePop();
 
   /// Thay cả ngăn xếp (tab, đăng nhập/đăng xuất).

@@ -37,6 +37,13 @@ class CreateShopViewModel extends ChangeNotifier {
   String? thumbUrl;
   double latitude;
   double longitude;
+
+  /// Server nhận nhiều nhất chừng này chủ đề cho một quán.
+  static const maxTopics = 3;
+  final _topics = <String>[];
+
+  /// Chủ đề server đang đoán cho quán này; chỉ có nghĩa khi chủ quán chưa chọn gì.
+  List<String> guessedTopics = const [];
   final _menu = <MenuDraft>[];
 
   bool busy = false;
@@ -55,6 +62,9 @@ class CreateShopViewModel extends ChangeNotifier {
 
   List<MenuDraft> get menu => List.unmodifiable(_menu);
 
+  /// Mã sở thích chủ quán đã chọn, theo thứ tự chọn.
+  List<String> get topics => List.unmodifiable(_topics);
+
   bool get canSubmit => name.trim().length >= 2 && address.trim().length >= 3 && _menu.every((m) => m.valid);
 
   // ---- nhập liệu ------------------------------------------------------------------------------
@@ -67,6 +77,16 @@ class CreateShopViewModel extends ChangeNotifier {
         latitude = lat;
         longitude = lng;
       });
+
+  /// Bỏ hoặc thêm một chủ đề; đã đủ [maxTopics] thì không thêm và trả về false.
+  bool toggleTopic(String id) {
+    if (!_topics.remove(id)) {
+      if (_topics.length >= maxTopics) return false;
+      _topics.add(id);
+    }
+    _notify();
+    return true;
+  }
 
   void addItem() => _change(() => _menu.add(MenuDraft()));
   void setItemName(int i, String v) => _change(() => _menu[i].name = v);
@@ -108,6 +128,10 @@ class CreateShopViewModel extends ChangeNotifier {
       thumbUrl = s.thumbUrl;
       latitude = s.latitude;
       longitude = s.longitude;
+      _topics
+        ..clear()
+        ..addAll(s.topics);
+      guessedTopics = s.topics.isEmpty ? s.tags : const [];
       _menu
         ..clear()
         ..addAll([for (final m in s.menu) MenuDraft(m.name, m.price.round().toString(), m.photoUrl)]);
@@ -130,6 +154,7 @@ class CreateShopViewModel extends ChangeNotifier {
         'longitude': longitude,
         'cover_url': coverUrl,
         'thumb_url': thumbUrl,
+        'topics': _topics,
         'menu': [
           for (final m in _menu) {'name': m.name.trim(), 'price': double.tryParse(m.price) ?? 0, 'photo_url': m.photoUrl},
         ],

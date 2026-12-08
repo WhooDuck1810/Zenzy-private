@@ -18,6 +18,7 @@ export interface ShopInput {
   hours?: string;
   cover_url?: string | null;
   thumb_url?: string | null;
+  topics?: string[];
 }
 
 export function dealView(d: DealDoc, now = new Date()) {
@@ -35,8 +36,9 @@ export function dealView(d: DealDoc, now = new Date()) {
   };
 }
 
-/** The interests a shop is about, read from its name, description and menu (see src/core/interests.ts). */
-export const shopTags = (s: Pick<ShopDoc, 'name' | 'description' | 'menu'>) => interestTagsOf(s.name, s.description, ...s.menu.map((m) => m.name));
+/** The interests a shop is about: the owner's choice, or else a guess from its name, description and menu (src/core/interests.ts). */
+export const shopTags = (s: Pick<ShopDoc, 'name' | 'description' | 'menu' | 'topics'>) =>
+  s.topics?.length ? s.topics : interestTagsOf(s.name, s.description, ...s.menu.map((m) => m.name));
 
 export function shopSummary(s: ShopDoc, activeDeal: DealDoc | null) {
   return {
@@ -118,6 +120,7 @@ export class ShopsService {
       owner_id: shop.owner_id.toHexString(),
       description: shop.description,
       menu: shop.menu,
+      topics: shop.topics ?? [],
       status: shop.status,
       is_owner: isOwner,
       ...(isOwner || viewer.role === 'ADMIN' ? { reject_reason: shop.reject_reason, hidden: shop.hidden } : {}),
@@ -158,6 +161,7 @@ export class ShopsService {
       hours: input.hours ?? '',
       cover_url: input.cover_url ?? null,
       thumb_url: input.cover_url ? (input.thumb_url ?? null) : null,
+      topics: input.topics ?? [],
       created_at: now,
       updated_at: now,
     };
@@ -177,6 +181,7 @@ export class ShopsService {
     if (patch.address !== undefined) set.address = patch.address;
     if (patch.menu !== undefined) set.menu = menuOf(patch.menu);
     if (patch.hours !== undefined) set.hours = patch.hours;
+    if (patch.topics !== undefined) set.topics = patch.topics;
     // The thumbnail always belongs to the current cover: a new cover without one clears the old thumbnail.
     if (patch.cover_url !== undefined) {
       set.cover_url = patch.cover_url;
