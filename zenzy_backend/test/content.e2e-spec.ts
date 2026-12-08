@@ -34,6 +34,8 @@ describe('Shop reviews, interests and the admin Manage tab', () => {
       expect(interestTagsOf('Cà Phê Muối Chú Long')).toEqual(['coffee']);
       expect(interestTagsOf('Học nhóm IELTS Speaking', 'Ôn tiếng Anh')).toEqual(['english']);
       expect(interestTagsOf('Đá banh 5 người, sân cỏ nhân tạo')).toEqual(['football']);
+      expect(['Phở Bò Gia Truyền Bà Tư', 'Hiệu Sách Gió Mùa', 'Chè Thập Cẩm'].map((t) => interestTagsOf(t))).toEqual([['street_food'], ['reading'], ['bakery']]);
+      expect(interestTagsOf('Tiệm Sửa Xe Hùng Máy', 'Sửa chữa xe máy, thợ kém tuổi vẫn giỏi')).toEqual([]);
       // "phố" (street) is not "phở", "nhắc" is not music, "chạy" alone is not running.
       expect(interestTagsOf('Phố đi bộ, nhắc nhau chạy deadline')).toEqual([]);
       expect(matchesInterests(['badminton'], [], 'SPORTS')).toBe(true); // any sport matches a sports event
@@ -145,6 +147,18 @@ describe('Shop reviews, interests and the admin Manage tab', () => {
       await ctx.http().patch('/v1/me').set(auth(host)).send({ interests: ['football'] }).expect(200);
       const owner = await ctx.http().get(`${url}&personalized=true`).set(auth(host)).expect(200);
       expect(owner.body.shops.map((s: any) => s.name)).toContain('Tiệm Bánh Ngọt Nhỏ');
+
+      // The owner's topics replace the guess from the text; an empty list goes back to the guess.
+      const bakery = all.body.shops.find((s: any) => s.name === 'Tiệm Bánh Ngọt Nhỏ');
+      expect(bakery.tags).toEqual(['bakery']);
+      const topics = (t: unknown) => ctx.http().patch(`/v1/shops/${bakery.id}`).set(auth(host)).send({ topics: t });
+      expect((await topics(['coffee', 'coffee', 'reading']).expect(200)).body).toMatchObject({ topics: ['coffee', 'reading'], tags: ['coffee', 'reading'] });
+      expect((await ctx.http().patch(`/v1/shops/${bakery.id}`).set(auth(host)).send({ hours: '07:00 – 22:00' }).expect(200)).body.topics).toEqual(['coffee', 'reading']);
+      const coffee = await ctx.http().get(`${url}&personalized=true`).set(auth(a)).expect(200);
+      expect(coffee.body.shops.map((s: any) => s.name)).toContain('Tiệm Bánh Ngọt Nhỏ');
+      await topics(['coffee', 'music', 'reading', 'bakery']).expect(400); // at most 3
+      await topics(['karate']).expect(400);
+      expect((await topics([]).expect(200)).body).toMatchObject({ topics: [], tags: ['bakery'] });
 
       // No interests: the flag changes nothing.
       const plain = await ctx.http().get(`${url}&personalized=true`).set(auth(b)).expect(200);

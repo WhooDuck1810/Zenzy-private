@@ -7,6 +7,7 @@ import '../../../ui/i18n.dart';
 import '../../../ui/nav.dart';
 import '../../../ui/shell.dart';
 import '../../events/view/place_picker.dart' show pickPlace;
+import '../../interests/interests.dart';
 import '../viewmodel/create_shop_view_model.dart';
 
 /// UC-14: tạo hoặc sửa cửa hàng. Chỉ vẽ form, mở thư viện ảnh và bản đồ chọn vị trí; dữ liệu nhập,
@@ -50,6 +51,15 @@ class _ShopEditorPageState extends State<ShopEditorPage> {
     if (p != null) vm.setLocation(p.latitude, p.longitude);
   }
 
+  void _pickTopics() => showSheet<void>((context, _) => ListenableBuilder(listenable: vm, builder: (context, _) => _TopicSheet(vm)));
+
+  String get _topicText {
+    String names(List<String> ids) => ids.map((id) => tr(interestLabel(id))).join(', ');
+    if (vm.topics.isNotEmpty) return names(vm.topics);
+    if (vm.guessedTopics.isNotEmpty) return '${tr('Guessed from your text')}: ${names(vm.guessedTopics)}';
+    return tr('Helps people who like it find your shop');
+  }
+
   @override
   Widget build(BuildContext context) => ListenableBuilder(
         listenable: vm,
@@ -84,6 +94,20 @@ class _ShopEditorPageState extends State<ShopEditorPage> {
                 Field(vm.name, vm.setName, 'Shop name', label: tr('Shop name'), maxLength: 80),
                 Field(vm.description, vm.setDescription, 'What makes your place special?',
                     label: tr('Description'), singleLine: false, minHeight: 90, maxLength: 1000),
+                Bx(
+                  w: double.infinity,
+                  minH: 52,
+                  r: 16,
+                  bg: Z.white,
+                  border: Z.inputBorder,
+                  pad: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  onTap: _pickTopics,
+                  child: Rw([
+                    Svg(vm.topics.isEmpty ? 't/other' : 't/${vm.topics.first}', w: 18, h: 18, tint: Z.purple),
+                    Expanded(child: Col([T(tr('Shop topics'), 14, Z.navy), T(_topicText, 12, Z.secondary, lh: 1.35)], gap: 2)),
+                    T(vm.topics.isEmpty ? 'Choose' : 'Change', 12, Z.coral, w: bold),
+                  ], gap: 10, fill: true),
+                ),
                 Field(vm.address, vm.setAddress, 'Street, ward, district', label: tr('Address'), maxLength: 200),
                 Bx(
                   w: double.infinity,
@@ -130,4 +154,31 @@ class _ShopEditorPageState extends State<ShopEditorPage> {
           ),
         ),
       );
+}
+
+/// Chọn chủ đề của quán (cùng danh sách với sở thích của người dùng), đồ ăn uống trước.
+class _TopicSheet extends StatelessWidget {
+  const _TopicSheet(this.vm);
+  final CreateShopViewModel vm;
+
+  void _toggle(String id) {
+    if (!vm.toggleTopic(id)) toast(tr('Pick up to 3 topics'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final food = interestGroups.firstWhere((g) => g.label == 'Food & drink');
+    return Col([
+      const T('What is your shop about?', 20, Z.navy, w: extraBold, ls: -0.4),
+      const T('Pick up to 3 topics. People who like them still see your shop when they filter the map.', 13, Z.secondary, lh: 1.45),
+      for (final g in [food, ...interestGroups.where((g) => g != food)])
+        Col([
+          T(g.label, 13, Z.secondary, w: bold),
+          Wrap(spacing: 8, runSpacing: 8, children: [
+            for (final e in g.items.entries) SelectChip(e.value, vm.topics.contains(e.key), () => _toggle(e.key), icon: 't/${e.key}'),
+          ]),
+        ], gap: 8, fill: true),
+      PrimaryButton(tr('Done'), () => closeSheet(context)),
+    ], gap: 14, fill: true);
+  }
 }

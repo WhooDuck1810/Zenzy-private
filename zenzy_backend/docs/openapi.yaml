@@ -1,7 +1,7 @@
 openapi: 3.0.3
 info:
   title: Zenzy API
-  version: 1.11.0
+  version: 1.14.0
   description: |
     REST API of the Zenzy server (NestJS + MongoDB + Socket.IO). Every client (Android, iOS, web) uses
     these same routes.
@@ -2102,6 +2102,7 @@ components:
         hours: { type: string, maxLength: 60, example: '07:00 – 22:00' }
         cover_url: { type: string, format: uri, nullable: true }
         thumb_url: { type: string, format: uri, nullable: true, description: Small copy of the photo (about 200 px) for the map pins; ignored without cover_url }
+        topics: { type: array, maxItems: 3, items: { $ref: '#/components/schemas/Interest' }, description: "What the shop is about, for the interests filter and its icon. Empty: guessed from the name, description and menu" }
     ShopSummary:
       type: object
       properties:
@@ -2122,7 +2123,7 @@ components:
           properties:
             average: { type: number, nullable: true }
             count: { type: integer }
-        tags: { type: array, items: { $ref: '#/components/schemas/Interest' }, description: Interests the name, description and menu match }
+        tags: { type: array, items: { $ref: '#/components/schemas/Interest' }, description: "The owner's topics, or else the interests the name, description and menu match" }
     ShopDetail:
       allOf:
         - $ref: '#/components/schemas/ShopSummary'
@@ -2131,6 +2132,7 @@ components:
             owner_id: { $ref: '#/components/schemas/Id' }
             description: { type: string }
             menu: { type: array, items: { $ref: '#/components/schemas/MenuItem' } }
+            topics: { type: array, items: { $ref: '#/components/schemas/Interest' }, description: Picked by the owner; empty when not picked }
             status: { type: string, enum: [PENDING, APPROVED, REJECTED] }
             is_owner: { type: boolean }
             created_at: { type: string, format: date-time }

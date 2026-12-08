@@ -25,7 +25,7 @@ class MyShopViewModel extends ChangeNotifier {
   /// Deal đang chạy của một cửa hàng; rỗng khi chưa tải xong hoặc cửa hàng chưa được duyệt.
   List<Deal> dealsOf(String shopId) => _deals[shopId] ?? const [];
 
-  Future<void> reload() => _shops.reload();
+  Future<void> reload({bool silent = false}) => _shops.reload(silent: silent);
 
   void _onShops() {
     if (_shops.state is Ready<List<Shop>>) {

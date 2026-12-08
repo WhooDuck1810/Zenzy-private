@@ -230,6 +230,7 @@ void main() {
         'longitude': 107.0,
         'cover_url': 'http://x/c.jpg',
         'thumb_url': null,
+        'topics': <String>[],
         'menu': [
           {'name': 'Latte', 'price': 45000.0, 'photo_url': 'http://x/latte.jpg'},
         ],
@@ -258,6 +259,27 @@ void main() {
       expect(vm.formVersion, before + 1, reason: 'the fields are rebuilt with the loaded values');
       expect(await vm.submit(), isNotNull);
       expect(repo.calls, ['detail:s1', 'update:s1']);
+    });
+
+    test('topics: at most three, loaded when editing, and the guess only shows when none is picked', () async {
+      vm = create();
+      expect(['coffee', 'bakery', 'music'].map(vm.toggleTopic), everyElement(isTrue));
+      expect(vm.toggleTopic('reading'), isFalse);
+      expect(vm.toggleTopic('bakery'), isTrue);
+      expect(vm.payload['topics'], ['coffee', 'music']);
+      vm.dispose();
+
+      const base = Shop(id: 's1', name: 'Shop', latitude: 10.8, longitude: 106.7, tags: ['milk_tea'], topics: ['milk_tea']);
+      repo.shop = base;
+      vm = create(editingId: 's1');
+      await pumpEventQueue();
+      expect((vm.topics.single, vm.guessedTopics.isEmpty), ('milk_tea', true));
+      vm.dispose();
+
+      repo.shop = const Shop(id: 's1', name: 'Shop', latitude: 10.8, longitude: 106.7, tags: ['coffee']);
+      vm = create(editingId: 's1');
+      await pumpEventQueue();
+      expect((vm.topics.isEmpty, vm.guessedTopics.single), (true, 'coffee'));
     });
 
     test('keeps an empty form when the shop cannot be loaded', () async {

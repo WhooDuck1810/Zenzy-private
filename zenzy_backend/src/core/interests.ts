@@ -6,7 +6,7 @@ import { EventType } from './types';
  * Each interest has the words that mark a shop or an event as being about it. Words are matched on whole
  * words of the text with accents removed and lower-cased, so "Cà Phê Muối" and "ca phe" both mean coffee.
  * Avoid short words that are also common Vietnamese words without accents ("pho" is also "phố", "lau" is also
- * "lầu", "chay" is also "chạy", "nhac" is also "nhắc", "sach" is also "sạch").
+ * "lầu", "chay" is also "chạy", "nhac" is also "nhắc", "sach" is also "sạch", "sua chua" is also "sửa chữa", "kem tuoi" is also "kém tuổi").
  */
 export const INTEREST_GROUPS = {
   SPORTS: {
@@ -31,16 +31,16 @@ export const INTEREST_GROUPS = {
   FOOD: {
     coffee: ['ca phe', 'cafe', 'coffee', 'latte', 'espresso', 'bac xiu', 'cold brew'],
     milk_tea: ['tra sua', 'milk tea', 'tra dao', 'tra chanh', 'bubble tea', 'tran chau'],
-    street_food: ['an vat', 'banh trang', 'banh mi', 'com tam', 'bun bo', 'bun dau', 'banh canh', 'hu tieu', 'pha lau', 'xien que', 'street food', 'oc'],
+    street_food: ['an vat', 'banh trang', 'banh mi', 'com tam', 'bun bo', 'bun dau', 'banh canh', 'hu tieu', 'pha lau', 'xien que', 'street food', 'oc', 'pho bo', 'pho ga', 'banh xeo', 'com ga', 'goi cuon', 'bo bia'],
     restaurant: ['nha hang', 'restaurant', 'buffet', 'bbq', 'do nuong', 'lau thai', 'lau nuong', 'sushi', 'steak', 'dimsum'],
-    bakery: ['banh ngot', 'bakery', 'tiem banh', 'croissant', 'banh kem', 'cake', 'banh flan'],
+    bakery: ['banh ngot', 'bakery', 'tiem banh', 'croissant', 'banh kem', 'cake', 'banh flan', 'ice cream', 'gelato', 'tiem kem', 'kem dua', 'kem vani', 'che thap cam', 'che khuc bach'],
   },
   HOBBIES: {
     music: ['am nhac', 'music', 'acoustic', 'guitar', 'karaoke', 'concert', 'ban nhac', 'nghe nhac', 'nhac song'],
     games: ['game', 'board game', 'boardgame', 'esport', 'esports', 'co vua', 'chess', 'ma soi'],
     photography: ['chup anh', 'nhiep anh', 'photography', 'photo walk', 'film'],
     movies: ['xem phim', 'movie', 'cinema', 'rap phim'],
-    reading: ['doc sach', 'book', 'book club', 'thu vien', 'library', 'sach cu', 'hoi sach'],
+    reading: ['doc sach', 'book', 'book club', 'thu vien', 'library', 'sach cu', 'hoi sach', 'hieu sach'],
     shopping: ['mua sam', 'shopping', 'thrift', 'second hand', 'cho dem', 'hoi cho', 'handmade'],
     volunteering: ['tinh nguyen', 'volunteer', 'tu thien', 'nhat rac', 'phat com'],
     travel: ['du lich', 'travel', 'phuot', 'camping', 'trekking', 'da ngoai'],

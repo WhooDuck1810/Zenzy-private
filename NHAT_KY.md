@@ -2,6 +2,17 @@
 
 Ghi lại các đợt thay đổi lớn và lý do. Mục mới nhất ở trên cùng.
 
+## 2026-12-08 (đợt 23): chủ quán tự chọn chủ đề (1.14.0)
+
+- Soát 20 quán demo trên máy: 8 quán không có chủ đề. Bốn quán (hoa, giặt ủi, cắt tóc, sửa xe) không thuộc sở thích nào
+  trong danh sách; bốn quán (phở, kem, chè, hiệu sách) là đoán sót. Nên con số "19 quán còn 1" ở đợt 22 phần lớn là đúng,
+  vì quanh đó ít quán cà phê.
+- Chủ đề do chủ quán chọn **thay** phần đoán (không cộng thêm), để sửa được khi đoán sai. Tối đa 3, để không quán nào lọt
+  mọi bộ lọc. Không phải duyệt lại.
+- Từ khoá thêm vào là cụm khó nhầm khi bỏ dấu; không thêm "sua chua" (sửa chữa), "kem tuoi" (kém tuổi), "lau de" (lâu để).
+- Đã kiểm tra: 112 test server, 399 test app, `flutter analyze` sạch; trên bản web chạy local: chọn, chặn chủ đề thứ 4,
+  lưu, lời nhắc hiện rồi mất. **Chưa** thử trên điện thoại thật.
+
 ## 2026-12-08 (đợt 22): gợi ý lọc theo sở thích khi bản đồ đông (1.13.0)
 
 - Bộ lọc "Theo sở thích của tôi" có từ 1.9.0 nhưng nằm trong sheet và tắt sẵn, nên ít người biết. Giờ bản đồ tự gợi ý khi

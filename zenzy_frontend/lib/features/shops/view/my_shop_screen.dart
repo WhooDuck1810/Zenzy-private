@@ -26,6 +26,12 @@ class _MyShopsPageState extends State<MyShopsPage> {
     super.dispose();
   }
 
+  /// Mở form rồi tải lại khi quay về, để thẻ hiện đúng thứ vừa sửa.
+  Future<void> _open(AppRoute form) async {
+    await Nav.go(form);
+    if (mounted) await vm.reload(silent: true);
+  }
+
   Future<void> _endDeal(Shop shop, Deal d) async {
     if (!await vm.endDeal(shop.id, d.id) && vm.error != null) toast(errorText(vm.error!));
   }
@@ -47,7 +53,7 @@ class _MyShopsPageState extends State<MyShopsPage> {
                     ),
                   Ready(:final value) => ListView(padding: const EdgeInsets.fromLTRB(20, 8, 20, 96), children: [
                       for (final shop in value) ...[
-                        _ShopCard(shop, vm.dealsOf(shop.id), (d) => _endDeal(shop, d)),
+                        _ShopCard(shop, vm.dealsOf(shop.id), (d) => _endDeal(shop, d), _open),
                         gap(12),
                       ],
                     ]),
@@ -61,10 +67,11 @@ class _MyShopsPageState extends State<MyShopsPage> {
 }
 
 class _ShopCard extends StatelessWidget {
-  const _ShopCard(this.shop, this.deals, this.onEndDeal);
+  const _ShopCard(this.shop, this.deals, this.onEndDeal, this.onOpen);
   final Shop shop;
   final List<Deal> deals;
   final ValueChanged<Deal> onEndDeal;
+  final ValueChanged<AppRoute> onOpen;
 
   @override
   Widget build(BuildContext context) {
@@ -90,6 +97,8 @@ class _ShopCard extends StatelessWidget {
         ], gap: 12, fill: true),
       ),
       if (shop.status == 'REJECTED' && shop.rejectReason != null) T('${tr('Reason')}: ${shop.rejectReason}', 12, Z.coral),
+      if (shop.tags.isEmpty)
+        const T('No topic yet, so people who filter the map by interests do not see this shop. Tap Edit shop to choose.', 12, Z.secondary, lh: 1.4),
       for (final d in deals) ...[
         DealBanner(d),
         Align(
@@ -98,8 +107,8 @@ class _ShopCard extends StatelessWidget {
         ),
       ],
       Rw([
-        Expanded(child: SecondaryButton(tr('Edit shop'), () => Nav.go(ShopEditorRoute(shop.id)))),
-        if (shop.status == 'APPROVED') Expanded(child: PrimaryButton(tr('New deal'), () => Nav.go(DealEditorRoute(shop.id)), icon: 's08/zap')),
+        Expanded(child: SecondaryButton(tr('Edit shop'), () => onOpen(ShopEditorRoute(shop.id)))),
+        if (shop.status == 'APPROVED') Expanded(child: PrimaryButton(tr('New deal'), () => onOpen(DealEditorRoute(shop.id)), icon: 's08/zap')),
       ], gap: 8, fill: true),
     ]);
   }
