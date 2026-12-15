@@ -83,3 +83,6 @@ key.properties
 google-services.json
 # Khoá service account Firebase: chỉ nằm trong SSM
 *firebase-adminsdk*.json
+
+# Thư mục làm lại cá nhân, chỉ giữ trên máy
+zenzy_fromzero/
