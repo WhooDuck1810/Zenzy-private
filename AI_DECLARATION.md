@@ -19,6 +19,7 @@
 - **Viết tài liệu nháp**: README, CHANGELOG, tài liệu API (`zenzy_backend/docs/API.md`), và file `docs/code-review/` (tài liệu review do AI viết, em đã đọc và dùng để đối chiếu).
 - **Hướng dẫn cấu hình**: các bước deploy AWS, tạo tài khoản và cấu hình Google Cloud Console, nút đăng nhập (Sign-in) và Firebase được làm theo hướng dẫn của AI.
 - **Giải thích lỗi và đề xuất sửa**: AI đọc log và gợi ý hướng sửa. Em kiểm tra lại từng gợi ý trước khi giữ.
+- **Trình bày báo cáo và sửa mockup**: AI giúp dàn trang báo cáo A02 trên Overleaf (LaTeX, bảng, hình), đối chiếu nội dung báo cáo với app đang chạy, thêm bìa, danh sách thành viên và mục lục cho bản A01 (nội dung A01 giữ nguyên bản gốc của nhóm), và sửa lỗi chữ nhỏ trong file mockup Figma (chính tả, tên màn hình, địa điểm cho khớp TP.HCM).
 - **Lập kế hoạch**: AI soạn bản nháp kế hoạch, em đọc và chỉnh lại (ví dụ `KE_HOACH_THANG12.md`).
 
 ## 4. Phần em trực tiếp làm
